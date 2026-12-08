@@ -8,6 +8,7 @@ use App\Models\SiteComailDomain;
 use App\Models\SiteDomain;
 use App\Services\Cloudflare\CloudflareAccounts;
 use App\Services\Cloudflare\CloudflareHostname;
+use App\Services\Cloudflare\SharedDnsZones;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -23,7 +24,9 @@ class ComailDomainProvisioner
 
     /**
      * Mail-capable hosts of the site: non-temporary, not www, not a preview host
-     * under the Plane wildcard domain. Primary first.
+     * under the Plane wildcard domain, not on a shared demo / test zone
+     * (SharedDnsZones: demos send no mail and the zone's record quota is shared).
+     * Primary first.
      *
      * @return list<string>
      */
@@ -42,6 +45,7 @@ class ComailDomainProvisioner
             $wildcards[] = $account->resolvedWildcardDomain();
         }
         $wildcards[] = CloudflareHostname::normalize((string) config('ops.cloudflare.wildcard_domain', 'codron.co'));
+        array_push($wildcards, ...SharedDnsZones::all());
         $wildcards = array_values(array_unique(array_filter($wildcards)));
 
         $out = [];

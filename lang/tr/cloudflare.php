@@ -92,6 +92,8 @@ return [
         'zone_exists_elsewhere' => 'Bu alan adı başka bir Cloudflare hesabında zaten kayıtlı. Önce orada silinmeli ya da o hesap Plane’e bağlanmalı.',
         'token_rejected' => 'Cloudflare API anahtarı reddedildi. Cloudflare menüsünden token’ı kontrol edin.',
         'this_domain' => 'Girilen değer',
+        'record_quota' => 'Cloudflare DNS kayıt kotası doldu (zone :zone): yeni kayıt açılamadı. Ortak demo/test bölgesiyse joker kayıt (*) yeterli olmalı; değilse zone’daki kullanılmayan kayıtları temizleyin ya da planı yükseltin, sonra kurulumu yeniden başlatın.',
+        'this_zone' => 'bu zone',
     ],
     'defaults' => [
         'nav' => 'Deamon DNS',

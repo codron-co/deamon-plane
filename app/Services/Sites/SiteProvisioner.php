@@ -117,7 +117,13 @@ class SiteProvisioner
             throw new SiteProvisionException(__('cloudflare.errors.not_configured'));
         }
 
-        $result = $this->cloudflare->ensureZoneAndDns($site, $settings);
+        try {
+            $result = $this->cloudflare->ensureZoneAndDns($site, $settings);
+        } catch (SiteProvisionException $exception) {
+            $this->auditRecordQuota($site, $exception, $actorUserId, $ip);
+
+            throw $exception;
+        }
         $site->refresh();
         $this->landing->afterCloudflare($site, $settings, $result['zone']);
 
@@ -528,6 +534,31 @@ class SiteProvisioner
             'site_id' => $site->id,
             'site_slug' => $site->slug,
             'error' => $safe,
+        ]);
+    }
+
+    /**
+     * A full Cloudflare zone (record quota) gets its own activity row next to
+     * `site.provision_failed`, so list_site_activity names the zone and the way out.
+     */
+    private function auditRecordQuota(Site $site, Throwable $exception, ?int $actorUserId, ?string $ip): void
+    {
+        $cloudflare = $exception->getPrevious();
+        if (! $cloudflare instanceof CloudflareApiException || ! $cloudflare->isRecordQuotaExceeded()) {
+            return;
+        }
+
+        $site->auditLogs()->create([
+            'actor_user_id' => $actorUserId,
+            'action' => 'site.dns_record_quota',
+            'after' => [
+                'slug' => $site->slug,
+                'primary_domain' => $site->primary_domain,
+                'cloudflare_code' => CloudflareApiException::RECORD_QUOTA_CODE,
+                'cloudflare_message' => $cloudflare->cloudflareMessage(),
+                'error' => $this->redactSecrets($site, $exception->getMessage()),
+            ],
+            'ip' => $ip,
         ]);
     }
 

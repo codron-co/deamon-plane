@@ -353,6 +353,7 @@ return [
                 'updated' => 'Site güncellendi',
                 'deleted' => 'Site silindi',
                 'provision_failed' => 'Kurulum başarısız',
+                'dns_record_quota' => 'Cloudflare DNS kayıt kotası doldu',
                 'auto_deploy_updated' => 'Oto-deploy güncellendi',
                 'git_pinned' => 'Git pin',
                 'git_follow_head' => 'HEAD’i izle / en yeni imaj',

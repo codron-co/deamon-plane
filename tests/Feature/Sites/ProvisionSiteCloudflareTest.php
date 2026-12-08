@@ -362,6 +362,159 @@ class ProvisionSiteCloudflareTest extends TestCase
         });
     }
 
+    public function test_shared_demo_zone_with_wildcard_writes_no_site_record(): void
+    {
+        $this->seedCloudflare();
+
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'api.cloudflare.com')) {
+                return $this->cloudflareResponse($request, zonesByName: [
+                    'sitedemo.tr' => $this->zonePayload('zone-demo', 'sitedemo.tr'),
+                ], dnsRecords: [
+                    ['id' => 'star-1', 'type' => 'A', 'name' => '*.sitedemo.tr', 'content' => '72.62.117.147', 'proxied' => false],
+                ]);
+            }
+
+            return $this->coolifyHappyPath($request);
+        });
+
+        $site = $this->draftSite(['primary_domain' => 'makine-tarim2.sitedemo.tr']);
+
+        $this->actingAs($this->user(OpsRole::Operator))
+            ->post(route('ops.sites.provision', $site))
+            ->assertRedirect(route('ops.sites.show', $site));
+
+        $site->refresh();
+        $this->assertSame(SiteStatus::Active, $site->status);
+        $this->assertSame('zone-demo', $site->cloudflare_zone_id);
+        $this->assertSame([], $this->postedANames());
+        Http::assertNotSent(fn (Request $request): bool => in_array($request->method(), ['POST', 'PUT', 'PATCH', 'DELETE'], true)
+            && str_contains($request->url(), '/dns_records'));
+        $this->assertNoZoneCreate();
+    }
+
+    public function test_shared_test_zone_without_wildcard_creates_only_the_wildcard(): void
+    {
+        $this->seedCloudflare();
+
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'api.cloudflare.com')) {
+                return $this->cloudflareResponse($request, zonesByName: [
+                    'testdomain.tr' => $this->zonePayload('zone-test', 'testdomain.tr'),
+                ]);
+            }
+
+            return $this->coolifyHappyPath($request);
+        });
+
+        $site = $this->draftSite(['primary_domain' => 'yeni.testdomain.tr']);
+
+        $this->actingAs($this->user(OpsRole::Operator))
+            ->post(route('ops.sites.provision', $site))
+            ->assertRedirect(route('ops.sites.show', $site));
+
+        $this->assertSame(SiteStatus::Active, $site->fresh()->status);
+        $names = $this->postedANames();
+        $this->assertNotSame([], $names);
+        $this->assertSame(['*'], array_values(array_unique($names)));
+    }
+
+    public function test_shared_zone_keeps_an_existing_site_record_and_gives_www_its_own_when_the_wildcard_cannot_reach(): void
+    {
+        $this->seedCloudflare();
+
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'api.cloudflare.com')) {
+                return $this->cloudflareResponse($request, zonesByName: [
+                    'sitedemo.tr' => $this->zonePayload('zone-demo', 'sitedemo.tr'),
+                ], dnsRecords: [
+                    ['id' => 'star-1', 'type' => 'A', 'name' => '*.sitedemo.tr', 'content' => '72.62.117.147', 'proxied' => false],
+                    ['id' => 'old-1', 'type' => 'A', 'name' => 'eski.sitedemo.tr', 'content' => '72.62.117.147', 'proxied' => false],
+                ]);
+            }
+
+            return $this->coolifyHappyPath($request);
+        });
+
+        $site = $this->draftSite(['primary_domain' => 'eski.sitedemo.tr']);
+
+        $this->actingAs($this->user(OpsRole::Operator))
+            ->post(route('ops.sites.provision', $site))
+            ->assertRedirect(route('ops.sites.show', $site));
+
+        $this->assertSame(SiteStatus::Active, $site->fresh()->status);
+        // `eski` has a record, so `*` no longer answers for `www.eski`.
+        $this->assertSame(['www.eski'], $this->postedANames());
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'DELETE');
+    }
+
+    public function test_customer_zone_still_gets_star_and_site_records(): void
+    {
+        $this->seedCloudflare();
+
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'api.cloudflare.com')) {
+                return $this->cloudflareResponse($request, zonesByName: [
+                    'codron.co' => $this->zonePayload('zone-codron', 'codron.co'),
+                ]);
+            }
+
+            return $this->coolifyHappyPath($request);
+        });
+
+        $site = $this->draftSite(['primary_domain' => 'firma.codron.co']);
+
+        $this->actingAs($this->user(OpsRole::Operator))
+            ->post(route('ops.sites.provision', $site))
+            ->assertRedirect(route('ops.sites.show', $site));
+
+        $this->assertSame(['*', 'firma', '*', 'www.firma'], $this->postedANames());
+    }
+
+    public function test_record_quota_error_fails_with_a_clear_message_and_activity_row(): void
+    {
+        $this->seedCloudflare();
+
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'api.cloudflare.com')) {
+                return $this->cloudflareResponse($request, zonesByName: [
+                    'codron.co' => $this->zonePayload('zone-codron', 'codron.co'),
+                ], dnsCreateStatus: 400);
+            }
+
+            return Http::response(['error' => 'coolify must not be called'], 500);
+        });
+
+        $site = $this->draftSite(['primary_domain' => 'makine-tarim2.codron.co']);
+
+        $this->actingAs($this->user(OpsRole::Operator, ['locale' => 'tr']))
+            ->post(route('ops.sites.provision', $site))
+            ->assertRedirect(route('ops.sites.show', $site));
+
+        $site->refresh();
+        $this->assertSame(SiteStatus::Error, $site->status);
+        $this->assertNull($site->coolify_app_uuid);
+
+        $failure = (string) $site->deployments()->latest('id')->value('error_message');
+        $this->assertStringContainsString('kayıt kotası doldu', $failure);
+        $this->assertStringContainsString('codron.co', $failure);
+        $this->assertStringContainsString('joker', $failure);
+        $this->assertStringNotContainsString(self::CF_TOKEN, $failure);
+
+        $quota = AuditLog::query()->where('subject_id', $site->id)->where('action', 'site.dns_record_quota')->first();
+        $this->assertNotNull($quota);
+        $this->assertSame(81045, $quota->after['cloudflare_code']);
+        $this->assertSame('Record quota exceeded.', $quota->after['cloudflare_message']);
+        $this->assertStringContainsString('codron.co', (string) $quota->after['error']);
+
+        $failed = AuditLog::query()->where('subject_id', $site->id)->where('action', 'site.provision_failed')->first();
+        $this->assertNotNull($failed);
+        $this->assertStringContainsString('kayıt kotası doldu', (string) $failed->after['error']);
+
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'coolify.test')
+            && $request->method() === 'POST');
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      */
@@ -489,6 +642,13 @@ class ProvisionSiteCloudflareTest extends TestCase
                     'success' => false,
                     'errors' => [['code' => 9109, 'message' => 'Unauthorized to edit DNS']],
                 ], 403);
+            }
+
+            if ($dnsCreateStatus === 400) {
+                return Http::response([
+                    'success' => false,
+                    'errors' => [['code' => 81045, 'message' => 'Record quota exceeded.']],
+                ], 400);
             }
 
             return Http::response([

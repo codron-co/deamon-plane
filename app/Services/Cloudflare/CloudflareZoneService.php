@@ -475,14 +475,90 @@ class CloudflareZoneService
     ): void {
         $origin = $settings->resolvedOriginIpv4();
 
-        if (strcasecmp($host, $zoneName) === 0) {
-            $this->upsertTemplate($client, $zoneId, $zoneName, $settings);
+        try {
+            if (strcasecmp($host, $zoneName) === 0) {
+                $this->upsertTemplate($client, $zoneId, $zoneName, $settings);
+
+                return;
+            }
+
+            if (SharedDnsZones::covers($host)) {
+                $this->applySharedZoneHost($client, $zoneId, $zoneName, $host, $origin);
+
+                return;
+            }
+
+            $this->ensureStarA($client, $zoneId, $zoneName, $origin);
+            $this->upsertRecord($client, $zoneId, $zoneName, $this->originA(CloudflareDnsRecord::relative($host, $zoneName), $origin));
+        } catch (CloudflareApiException $exception) {
+            if ($exception->isRecordQuotaExceeded()) {
+                throw $exception->withRecordQuotaZone($zoneName);
+            }
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * Shared demo / test zone (SharedDnsZones): the zone's `*` record serves the
+     * host, so no per-site A record is added (a Free zone holds 200 records). A
+     * record the host already has is kept and kept on the origin, never deleted.
+     * The host gets its own A record only when the wildcard cannot answer for it:
+     * the `*` record points elsewhere, or a name between the host and the zone
+     * already has records (a wildcard does not answer below an existing name).
+     */
+    private function applySharedZoneHost(
+        CloudflareClient $client,
+        string $zoneId,
+        string $zoneName,
+        string $host,
+        string $origin,
+    ): void {
+        $relative = CloudflareDnsRecord::relative($host, $zoneName);
+        $own = $this->originA($relative, $origin);
+
+        $existing = $this->findExisting($client, $zoneId, $zoneName, $own);
+        if ($existing !== null) {
+            $this->updateIfChanged($client, $zoneId, $existing, $this->recordPayload($own));
 
             return;
         }
 
-        $this->ensureStarA($client, $zoneId, $zoneName, $origin);
-        $this->upsertRecord($client, $zoneId, $zoneName, $this->originA(CloudflareDnsRecord::relative($host, $zoneName), $origin));
+        $star = $this->findExisting($client, $zoneId, $zoneName, $this->originA('*', $origin));
+        if ($star === null) {
+            $this->ensureStarA($client, $zoneId, $zoneName, $origin);
+        } elseif ((string) ($star['content'] ?? '') !== $origin) {
+            // Someone else's wildcard: leave it, give this host its own record.
+            $this->upsertRecord($client, $zoneId, $zoneName, $own);
+
+            return;
+        }
+
+        if (! $this->wildcardReaches($client, $zoneId, $zoneName, $relative)) {
+            $this->upsertRecord($client, $zoneId, $zoneName, $own);
+
+            return;
+        }
+
+        Log::info('cloudflare.shared_zone_wildcard_used', ['zone' => $zoneName, 'host' => $host]);
+    }
+
+    /**
+     * Whether `*.<zone>` answers for the relative name: no name between it and the
+     * zone apex may exist (RFC 4592), e.g. `www.demo` needs `demo` to have no records.
+     */
+    private function wildcardReaches(CloudflareClient $client, string $zoneId, string $zoneName, string $relative): bool
+    {
+        $labels = explode('.', $relative);
+        for ($i = 1, $n = count($labels); $i < $n; $i++) {
+            $between = implode('.', array_slice($labels, $i)).'.'.$zoneName;
+            $rows = $client->listDnsRecords($zoneId, ['name' => $between, 'per_page' => 5]);
+            if ($rows !== []) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function ensureStarA(CloudflareClient $client, string $zoneId, string $zoneName, string $origin): void
