@@ -52,6 +52,8 @@ class DemoDnsDeleteTest extends TestCase
             'dmarc' => ['TXT', '_dmarc.kuafor.sitedemo.tr', 'v=DMARC1; p=none'],
             'verify' => ['TXT', 'kuafor.sitedemo.tr', 'google-site-verification=abc'],
             'other' => ['MX', 'restoran.sitedemo.tr', 'mx1.hostinger.com'],
+            'mtasts' => ['A', 'mta-sts.kuafor.sitedemo.tr', '31.97.79.49'],
+            'zonedmarc' => ['TXT', '_dmarc.sitedemo.tr', 'v=DMARC1; p=none'],
         ] as $key => [$type, $name, $content]) {
             $this->ids[$key] = $this->cloudflare->record('sitedemo.tr', $type, $name, $content);
         }
@@ -83,10 +85,10 @@ class DemoDnsDeleteTest extends TestCase
 
         $this->assertTrue($preview['preview']);
         $this->assertEqualsCanonicalizing(
-            [$this->ids['mx'], $this->ids['spf'], $this->ids['dmarc']],
+            [$this->ids['mx'], $this->ids['spf'], $this->ids['dmarc'], $this->ids['mtasts']],
             array_column($preview['would_delete'], 'id'),
         );
-        $this->assertSame(3, $preview['count']);
+        $this->assertSame(4, $preview['count']);
         $this->assertEqualsCanonicalizing(
             ['web address record', 'www host', 'verification TXT'],
             array_column($preview['protected'], 'reason'),
@@ -130,6 +132,14 @@ class DemoDnsDeleteTest extends TestCase
 
         $this->assertArrayHasKey($this->ids['apex'], $this->cloudflare->records);
         $this->assertArrayNotHasKey($this->ids['other'], $this->cloudflare->records);
+    }
+
+    public function test_mta_sts_hosts_may_go_but_the_zone_dmarc_stays(): void
+    {
+        $preview = $this->tool(['zone' => 'sitedemo.tr', 'record_ids' => [$this->ids['mtasts'], $this->ids['zonedmarc']]])['structuredContent'];
+
+        $this->assertSame([$this->ids['mtasts']], array_column($preview['would_delete'], 'id'));
+        $this->assertSame(['zone DMARC policy'], array_column($preview['protected'], 'reason'));
     }
 
     public function test_unknown_record_ids_are_refused(): void

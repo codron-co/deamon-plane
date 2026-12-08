@@ -17,8 +17,9 @@ use App\Services\Cloudflare\CloudflareZoneService;
  * Delete DNS records in the demo and test zones only (sitedemo.tr, testdomain.tr),
  * e.g. the mail records a demo site no longer needs. Two calls: the first returns
  * a preview and a token; the second deletes exactly that list with confirmed:true.
- * Records a site depends on (apex, wildcard, web A/AAAA, www, NS, verification
- * TXT) are never selected.
+ * Records a site depends on (apex, wildcard, web A/AAAA, www, NS, the zone's own
+ * DMARC, verification TXT) are never selected; mta-sts.<host> A records only
+ * serve the mail policy file and may go.
  */
 class DeleteDemoDnsRecordsTool implements McpTool
 {
@@ -34,7 +35,7 @@ class DeleteDemoDnsRecordsTool implements McpTool
         return 'Delete DNS records in the demo/test zones only ('.implode(', ', self::zones()).'), e.g. leftover mail records of a demo site. '
             .'First call without `confirmed`: returns the records that would go (name, type, content, count), the protected ones with the reason, and a `preview_token`. '
             .'Show that list to the user; delete only after they approve, by calling again with the same selection, `confirmed: true` and the `preview_token`. '
-            .'Never deleted: apex, wildcard, web A/AAAA, www, NS/SOA and verification TXT records. Every deletion is audited.';
+            .'Never deleted: NS/SOA, the zone apex, the zone DMARC record, wildcard, web A/AAAA (mta-sts.<host> mail-policy hosts excepted), www and verification TXT records. Every deletion is audited.';
     }
 
     public function ability(): string
@@ -50,7 +51,7 @@ class DeleteDemoDnsRecordsTool implements McpTool
                 'zone' => ['type' => 'string', 'enum' => self::zones()],
                 'record_ids' => ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => self::MAX_RECORDS, 'description' => 'Exact records (ids from list_dns_records).'],
                 'name_contains' => ['type' => 'string', 'description' => 'Records whose name contains this, e.g. "kuafor" or "_domainkey".'],
-                'types' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['MX', 'TXT', 'CNAME', 'SRV', 'CAA']], 'description' => 'Only these record types.'],
+                'types' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['MX', 'TXT', 'CNAME', 'SRV', 'CAA', 'A', 'AAAA']], 'description' => 'Only these record types.'],
                 'confirmed' => ['type' => 'boolean', 'description' => 'true only after the user approved the preview.'],
                 'preview_token' => ['type' => 'string', 'description' => 'From the preview call; proves the list did not change.'],
             ],
@@ -186,8 +187,10 @@ class DeleteDemoDnsRecordsTool implements McpTool
         return match (true) {
             in_array($type, ['NS', 'SOA'], true) => 'nameserver record',
             $name === $zone => 'zone apex',
+            $name === '_dmarc.'.$zone => 'zone DMARC policy',
             str_starts_with($name, '*.') => 'wildcard',
-            in_array($type, ['A', 'AAAA'], true) => 'web address record',
+            // mta-sts.<host> only serves the mail policy file, it is not a web host.
+            in_array($type, ['A', 'AAAA'], true) && ! str_starts_with($name, 'mta-sts.') => 'web address record',
             str_starts_with($name, 'www.') => 'www host',
             $type === 'TXT' && preg_match('/verification|verify|challenge/i', $name.' '.$content) === 1 => 'verification TXT',
             default => null,
