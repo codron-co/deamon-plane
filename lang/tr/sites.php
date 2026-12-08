@@ -692,6 +692,7 @@ return [
         'assign_started' => 'Tema ataması CMS tema agent’ı üzerinden başlatıldı. Plane Coolify volume’una ZIP veya PHP kopyalamaz.',
         'update_queued' => 'Son sürüme güncelleme CMS tema agent’ı için kuyruğa alındı.',
         'sync_deferred' => 'Tema senkronu, açık Coolify deploy’u bitince çalışacak.',
+        'resync_on_hold' => 'Bu temanın içeriği bu siteye daha önce aktarıldı; içerik senkronu geçici olarak durduruldu, çünkü CMS ekip, ilan ve hizmet kayıtlarını çoğaltıyor. Tema dosyası güncellemesi çalışmaya devam ediyor.',
         'sync_requested' => 'Tema senkronu CMS’te başlatıldı. Site yöneticisinin düzenlediği kayıtlar korunur.',
         'sync_overwrite_requested' => 'Üzerine yazan tema senkronu CMS’te başlatıldı.',
         'sync_overwrite_needs_confirm' => 'Üzerine yazan senkron onay olmadan çalıştırılamaz.',

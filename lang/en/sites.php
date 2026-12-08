@@ -691,6 +691,7 @@ return [
         'assign_started' => 'Theme assign started via the CMS theme agent. Plane does not copy ZIP or PHP onto Coolify volumes.',
         'update_queued' => 'Update to latest queued for the CMS theme agent.',
         'sync_deferred' => 'Theme sync deferred until the open Coolify deploy finishes.',
+        'resync_on_hold' => 'Theme content sync is on hold for sites that already imported this theme: the CMS would duplicate team, listing and service records. Theme file updates still work.',
         'sync_requested' => 'Theme sync requested on the CMS instance. Rows the site owner edited are kept.',
         'sync_overwrite_requested' => 'Overwriting theme sync requested on the CMS instance.',
         'sync_overwrite_needs_confirm' => 'An overwriting sync cannot run without confirmation.',

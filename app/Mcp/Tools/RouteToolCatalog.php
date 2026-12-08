@@ -517,7 +517,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'assign_theme',
-                description: 'Install a catalog theme on a site over the signed agent (files, then optional demo data sync and activation). `ref` defaults to the theme\'s default ref. `confirmed` is needed when the theme asks a newer CMS or replaces the active theme. Background; follow with get_site.themes.',
+                description: 'Install a catalog theme on a site over the signed agent (files, then optional demo data sync and activation). `ref` defaults to the theme\'s default ref. `confirmed` is needed when the theme asks a newer CMS or replaces the active theme. Background; follow with get_site.themes. Content hold: `sync: true` is refused on a non-test site that already imported this theme (the CMS duplicates team/listing/service rows); pass `sync: false` to change the ref.',
                 route: 'ops.sites.themes.assign',
                 ability: McpToken::ABILITY_WRITE,
                 properties: [
@@ -551,7 +551,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'sync_theme_content',
-                description: 'Push the theme\'s content/settings into the site. `merge` keeps edits the customer made; `overwrite` replaces them (needs confirmed and a recent CMS).',
+                description: 'Push the theme\'s content/settings into the site. `merge` keeps edits the customer made; `overwrite` replaces them (needs confirmed and a recent CMS). On hold for non-test sites that already imported the theme: the CMS duplicates team/listing/service rows on a re-run.',
                 route: 'ops.sites.themes.sync',
                 ability: McpToken::ABILITY_WRITE,
                 properties: $installation + [

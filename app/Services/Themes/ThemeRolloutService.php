@@ -76,6 +76,11 @@ class ThemeRolloutService
             $ref = strtolower($ref);
         }
 
+        $sync = (bool) ($options['sync'] ?? $activate);
+        if ($sync) {
+            $this->assertContentSyncAllowed($site, $theme);
+        }
+
         $installation = DB::transaction(function () use ($site, $theme, $ref, $actor, $ip): SiteThemeInstallation {
             $installation = SiteThemeInstallation::query()->firstOrNew([
                 'site_id' => $site->id,
@@ -110,7 +115,7 @@ class ThemeRolloutService
         ThemeInstallJob::dispatch(
             $installation->id,
             $activate,
-            (bool) ($options['sync'] ?? $activate),
+            $sync,
             $actor?->id,
             $ip,
         );
@@ -200,6 +205,18 @@ class ThemeRolloutService
 
         if (! $site->hasAgentSecret()) {
             throw new ThemeRolloutException('Site has no agent secret.');
+        }
+
+        try {
+            $this->assertContentSyncAllowed($site, $theme);
+        } catch (ThemeRolloutException $exception) {
+            // A deferred sync refused here must not fire on a later deploy once the hold lifts.
+            if ($installation->pending_sync_after_deploy) {
+                $installation->pending_sync_after_deploy = false;
+                $installation->save();
+            }
+
+            throw $exception;
         }
 
         if ($mode === ControlPlaneAgentContract::SYNC_MODE_MERGE && $this->deferSyncIfDeployOpen($installation, $site)) {
@@ -894,6 +911,36 @@ class ThemeRolloutService
      *
      * @param  callable(): ThemeAgentResult  $call
      */
+    /**
+     * Temporary hold (2026-12-08): the CMS content importer keys team members,
+     * listings and appointment services by a unique slug, so every re-run adds
+     * "-2", "-3" copies instead of updating. Until the CMS fix ships, a theme's
+     * content is imported once per site (its first install) and only test sites
+     * may sync again. OPS_THEME_CONTENT_RESYNC=on lifts the hold.
+     */
+    private function assertContentSyncAllowed(Site $site, Theme $theme): void
+    {
+        if (config('ops.themes.content_resync') === 'on' || self::isTestSite($site)) {
+            return;
+        }
+
+        $imported = $site->auditLogs()
+            ->whereIn('action', ['theme.assign_started', 'theme.sync_succeeded'])
+            ->where('after->theme_id', $theme->theme_id)
+            ->exists();
+
+        if ($imported) {
+            throw new ThemeRolloutException((string) __('sites.theme_flash.resync_on_hold'));
+        }
+    }
+
+    public static function isTestSite(Site $site): bool
+    {
+        $host = strtolower((string) $site->primary_domain);
+
+        return $site->slug === 'test' || str_ends_with($host, '.testdomain.tr');
+    }
+
     private function healMissing(Site $site, Theme $theme, ?User $actor, ?string $ip, callable $call): ThemeAgentResult
     {
         $result = $call();

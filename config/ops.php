@@ -119,6 +119,9 @@ return [
         'org' => env('GITHUB_ORG', 'deamon-themes'),
         'repo_prefix' => env('GITHUB_THEME_REPO_PREFIX', 'deamon-theme-'),
         'auto_update_default' => false,
+        // test_only: a theme's content is imported once per site; re-sync only on
+        // test sites until the CMS importer stops duplicating rows. on: no hold.
+        'content_resync' => env('OPS_THEME_CONTENT_RESYNC', 'test_only'),
         'fanout_concurrency' => (int) env('GITHUB_THEME_FANOUT_CONCURRENCY', 3),
         'manifest_paths' => ['theme.json', 'theme/theme.json'],
         // After install / update / sync Plane GETs "/" + theme.json `smoke_paths`; a 5xx
