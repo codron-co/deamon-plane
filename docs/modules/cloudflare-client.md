@@ -43,6 +43,21 @@ Operators can create the zone first from the site detail card (`POST /sites/{sit
 5. If the hostname **is** the zone apex, also upsert the Deamon DNS template (`@` / `www` / mail). Do **not** apply that template when attaching onto a shared parent/wildcard zone.
 6. Duplicate-record responses (record already exists) are treated as success: re-read and skip or update.
 
+### Shared demo / test zones (`ops.cloudflare.shared_zones`)
+
+`sitedemo.tr` and `testdomain.tr` are shared Free zones: every demo / test site is a subdomain there and a Free zone holds **200 records**. The list comes from `config('ops.cloudflare.shared_zones')` (env `CLOUDFLARE_SHARED_ZONES`, comma separated; default `sitedemo.tr,testdomain.tr`; `App\Services\Cloudflare\SharedDnsZones`). For a host under one of them (`CloudflareZoneService::applySharedZoneHost`):
+
+- An A record the host already has is kept (updated to the origin if it differs), never deleted.
+- Otherwise the zone's `*` A record serves the host: no per-site A record. A missing `*` is created once.
+- The host gets its own A record only when the wildcard cannot answer: the `*` record points at another address (left as is), or a name between the host and the zone already has records (RFC 4592: `www.eski` is not covered once `eski` exists).
+- CoMail writes no mail records there (see [comail.md](comail.md)).
+
+Records written before this rule (per-site A, CoMail MX/SPF/DKIM/DMARC/autodiscover…) stay; cleaning them up is a separate, operator-approved job.
+
+### Record quota (Cloudflare 81045)
+
+A full zone answers `81045 Record quota exceeded.` `CloudflareApiException::isRecordQuotaExceeded()` recognises it (code or text); the operator message names the zone (`cloudflare.errors.record_quota`). A provision that hits it fails before Coolify (no app is created), `latest_deployment.failure` / `site.provision_failed` carry that message, and a `site.dns_record_quota` activity row (zone message, Cloudflare code and text) shows in `list_site_activity`. CoMail's "DNS uygula" shows the same message.
+
 ## Customer zone (unbound apex)
 
 When no covering zone exists, Plane creates a **Free** full zone (`POST /zones` `{ account.id, name, type: full }` — no paid plan) on the registrable apex (`shop.customer.example` → `customer.example`; `www.firma.com.tr` → `firma.com.tr`). `CloudflareHostname::MULTI_LABEL_SUFFIXES` lists the `.tr` second levels (`com.tr`, `net.tr`, `gen.tr`, `k12.tr`, …) and common foreign ones (`co.uk`, `com.au`, …); a zone is never created on one of them, and `zoneName('com.tr')` is refused in Turkish before the API. Known Cloudflare errors (TLD instead of a domain, not registered, zone in another account, bad token) are shown in the operator's language; `CloudflareApiException::cloudflareMessage()` keeps Cloudflare's English text for logs and pattern checks. Deamon DNS defaults are applied. The site keeps the requested hostname. Cloudflare returns `name_servers`; store them on `sites.cloudflare_nameservers` and show them as copyable values. Zone status is usually `pending` until the registrar NS change propagates.

@@ -92,6 +92,8 @@ return [
         'zone_exists_elsewhere' => 'This domain is already a zone in another Cloudflare account. Remove it there or connect that account to Plane.',
         'token_rejected' => 'Cloudflare rejected the API token. Check the token under Cloudflare.',
         'this_domain' => 'The value',
+        'record_quota' => 'Cloudflare DNS record quota is full (zone :zone): no new record could be created. On a shared demo/test zone the wildcard (*) record should be enough; otherwise remove unused records in the zone or upgrade the plan, then provision again.',
+        'this_zone' => 'this zone',
     ],
     'defaults' => [
         'nav' => 'Deamon DNS',

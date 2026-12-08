@@ -8,6 +8,8 @@ use Throwable;
 
 class CloudflareApiException extends RuntimeException
 {
+    public const RECORD_QUOTA_CODE = 81045;
+
     /**
      * @param  array<string, mixed>|null  $payload
      */
@@ -45,6 +47,32 @@ class CloudflareApiException extends RuntimeException
 
         return str_contains($message, 'already exists')
             || str_contains($message, 'record with that host');
+    }
+
+    /**
+     * The zone is out of DNS records (Free plan: 200). Cloudflare answers code 81045,
+     * "Record quota exceeded."
+     */
+    public function isRecordQuotaExceeded(): bool
+    {
+        if ($this->hasErrorCode(self::RECORD_QUOTA_CODE)) {
+            return true;
+        }
+
+        return str_contains(strtolower($this->cloudflareMessage()), 'record quota exceeded');
+    }
+
+    /**
+     * The same error with the operator message naming the zone that is full.
+     */
+    public function withRecordQuotaZone(string $zoneName): self
+    {
+        return new self(
+            (string) __('cloudflare.errors.record_quota', ['zone' => $zoneName !== '' ? $zoneName : __('cloudflare.errors.this_zone')]),
+            $this->status,
+            $this->payload,
+            $this,
+        );
     }
 
     public function hasErrorCode(int $code): bool
@@ -109,10 +137,14 @@ class CloudflareApiException extends RuntimeException
             str_contains($lower, 'not a registered domain'), in_array(1049, $codes, true) => 'cloudflare.errors.not_registered',
             str_contains($lower, 'already exists') && str_contains($lower, 'zone'), in_array(1061, $codes, true) => 'cloudflare.errors.zone_exists_elsewhere',
             str_contains($lower, 'authentication error'), in_array(10000, $codes, true) => 'cloudflare.errors.token_rejected',
+            str_contains($lower, 'record quota exceeded'), in_array(self::RECORD_QUOTA_CODE, $codes, true) => 'cloudflare.errors.record_quota',
             default => null,
         };
 
-        return $key === null ? $message : (string) __($key, ['domain' => __('cloudflare.errors.this_domain')]);
+        return $key === null ? $message : (string) __($key, [
+            'domain' => __('cloudflare.errors.this_domain'),
+            'zone' => __('cloudflare.errors.this_zone'),
+        ]);
     }
 
     public static function redact(string $text, ?string $token = null): string

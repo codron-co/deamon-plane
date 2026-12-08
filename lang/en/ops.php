@@ -349,6 +349,7 @@ return [
                 'updated' => 'Site updated',
                 'deleted' => 'Site deleted',
                 'provision_failed' => 'Provision failed',
+                'dns_record_quota' => 'Cloudflare DNS record quota full',
                 'auto_deploy_updated' => 'Auto-deploy updated',
                 'git_pinned' => 'Git pin',
                 'git_follow_head' => 'Follow HEAD / newest image',

@@ -10,6 +10,7 @@ use App\Services\Cloudflare\CloudflareAccounts;
 use App\Services\Cloudflare\CloudflareApiException;
 use App\Services\Cloudflare\CloudflareClient;
 use App\Services\Cloudflare\CloudflareHostname;
+use App\Services\Cloudflare\SharedDnsZones;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -93,6 +94,12 @@ class ComailDns
      */
     public function zoneFor(SiteComailDomain $row): ?array
     {
+        // Shared demo / test zones never get mail records (record quota); a row
+        // enrolled there before is treated as unmanaged and its DNS left as is.
+        if (SharedDnsZones::covers($row->domain)) {
+            return null;
+        }
+
         $site = $row->site;
 
         return $this->zoneForName($row->domain, $site instanceof Site ? $site : null);
@@ -411,6 +418,10 @@ class ComailDns
      */
     private function requireZone(SiteComailDomain $row): array
     {
+        if (SharedDnsZones::covers($row->domain)) {
+            throw ComailException::validation('Bu alan adı ortak demo/test bölgesinde ('.SharedDnsZones::covering($row->domain).'); bu bölgede e-posta DNS kaydı açılmaz.');
+        }
+
         $zone = $this->zoneFor($row);
         if ($zone === null) {
             throw ComailException::validation('Bu alan adının DNS’i bizim tarafımızdan yönetilmiyor; kayıtları alan adı sağlayıcınızda elle ekleyin.');
@@ -506,9 +517,11 @@ class ComailDns
 
             throw new ComailException(
                 'provider_error',
-                $exception->isForbidden()
-                    ? 'DNS kayıtları yazılamadı: Cloudflare jetonunda DNS düzenleme izni yok.'
-                    : 'DNS kayıtları yazılamadı. Biraz sonra tekrar deneyin.',
+                match (true) {
+                    $exception->isForbidden() => 'DNS kayıtları yazılamadı: Cloudflare jetonunda DNS düzenleme izni yok.',
+                    $exception->isRecordQuotaExceeded() => $exception->withRecordQuotaZone($zone['zone_name'])->getMessage(),
+                    default => 'DNS kayıtları yazılamadı. Biraz sonra tekrar deneyin.',
+                },
             );
         }
     }

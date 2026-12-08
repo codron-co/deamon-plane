@@ -278,6 +278,11 @@ return [
         'timeout' => (int) env('CLOUDFLARE_HTTP_TIMEOUT', 20),
         'default_origin_ipv4' => env('CLOUDFLARE_ORIGIN_IPV4', '72.62.117.147'),
         'wildcard_domain' => env('CLOUDFLARE_WILDCARD_DOMAIN', 'codron.co'),
+        // Shared demo / test zones (comma separated): sites under them get no CoMail
+        // mail records and no own A record while the zone's `*` record answers
+        // (Free zone limit: 200 records). Existing records are never deleted.
+        // `?:` so an empty line in .env keeps the default.
+        'shared_zones' => env('CLOUDFLARE_SHARED_ZONES') ?: 'sitedemo.tr,testdomain.tr',
     ],
 
     // Cloudflare Turnstile bot koruması: yeni site provision edilince kendiliğinden kaydolur.
