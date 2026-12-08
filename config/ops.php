@@ -157,6 +157,8 @@ return [
         'enabled' => (bool) env('OPS_MCP_ENABLED', true),
         'ip_allowlist' => env('OPS_MCP_IP_ALLOWLIST'),
         'rate_limit_per_minute' => 240,
+        // delete_demo_dns_records works only in these zones (demo and test sites).
+        'demo_dns_zones' => ['sitedemo.tr', 'testdomain.tr'],
     ],
 
     /*

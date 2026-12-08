@@ -3,6 +3,7 @@
 namespace App\Mcp;
 
 use App\Mcp\Tools\BulkSitesTool;
+use App\Mcp\Tools\DeleteDemoDnsRecordsTool;
 use App\Mcp\Tools\GetDeploymentTool;
 use App\Mcp\Tools\GetSetupOptionsTool;
 use App\Mcp\Tools\GetSiteTool;
@@ -45,6 +46,7 @@ class McpToolRegistry
             ...RouteToolCatalog::tools(),
             new BulkSitesTool,
             new UpdateThemeFleetTool,
+            new DeleteDemoDnsRecordsTool,
         ];
 
         $this->tools = [];
