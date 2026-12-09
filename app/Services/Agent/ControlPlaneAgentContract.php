@@ -46,6 +46,19 @@ final class ControlPlaneAgentContract
     /** Restores the rows one theme sync task changed (CMS snapshot batch). */
     public const THEME_SYNC_ROLLBACK_PATH = '/internal/control/v1/themes/sync-rollback';
 
+    /**
+     * CMS (deamon PR #126): HTTP 409 `{error: theme_sync_locked, retryable: true}` from
+     * themes/install, update, activate, data-install, sync and sync-rollback while
+     * another theme sync or cleanup holds the site's lock. Nothing changed on the site.
+     */
+    public const ERROR_THEME_SYNC_LOCKED = 'theme_sync_locked';
+
+    /** Queued theme jobs wait this long before asking a locked site again. */
+    public const THEME_SYNC_LOCK_RETRY_SECONDS = 60;
+
+    /** Retries after the first locked answer; the job then fails with a clear message. */
+    public const THEME_SYNC_LOCK_MAX_RETRIES = 10;
+
     public const MAIL_CONFIGURE_PATH = '/internal/control/v1/mail/configure';
 
     /** CoMail (shared mailcow): enables the CMS `comail` module and tells it where Plane's site API is. */

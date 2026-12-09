@@ -16,6 +16,9 @@ return [
         'http' => 'CMS tema isteğine HTTP :status ile yanıt verdi.',
         'active' => 'Sitenin aktif teması kaldırılamaz. Önce başka bir temayı aktifleştirin.',
         'protected' => 'Sistem teması kaldırılamaz.',
+        'sync_locked' => 'Bu sitede başka bir tema senkronu ya da temizlik sürüyor; site değişmedi. 1-2 dakika sonra yeniden deneyin.',
+        'sync_locked_exhausted' => 'Sitede tema senkronu ya da temizlik sürdüğü için işlem yapılamadı (:attempts deneme). Biraz sonra yeniden deneyin.',
+        'sync_locked_will_retry' => 'Sitede tema senkronu ya da temizlik sürüyor; güncelleme kuyrukta, :seconds sn arayla en çok :retries kez yeniden denenecek.',
     ],
     'admin' => [
         'too_old' => 'Sitenin CMS’i yönetici işlemleri için eski (Deamon 1.2.13+ gerekir).',

@@ -3,9 +3,12 @@
 namespace App\Jobs;
 
 use App\Enums\ThemeInstallationStatus;
+use App\Jobs\Concerns\RetriesThemeSyncLock;
 use App\Models\SiteThemeInstallation;
 use App\Models\User;
+use App\Services\Agent\ControlPlaneAgentContract;
 use App\Services\Themes\ThemeRolloutService;
+use App\Services\Themes\ThemeSyncLockedException;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -14,12 +17,20 @@ use Throwable;
 class ThemeUpdateJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
+    use RetriesThemeSyncLock;
 
-    public int $tries = 1;
+    /** First try plus the sync-lock retries; see RetriesThemeSyncLock. */
+    public int $tries = ControlPlaneAgentContract::THEME_SYNC_LOCK_MAX_RETRIES + 1;
+
+    /** Any thrown error fails the job at once (only a sync lock is retried). */
+    public int $maxExceptions = 1;
+
+    public bool $failOnTimeout = true;
 
     public int $timeout = 120;
 
-    public int $uniqueFor = 300;
+    /** Outlasts the sync-lock retries (10 × 60 s) plus the runs themselves. */
+    public int $uniqueFor = 900;
 
     public function __construct(
         public readonly string $installationId,
@@ -44,12 +55,20 @@ class ThemeUpdateJob implements ShouldBeUnique, ShouldQueue
             ? User::query()->find($this->actorUserId)
             : null;
 
-        $rollout->performUpdate($installation, $actor, $this->ip, $this->fromWebhook);
+        try {
+            $rollout->performUpdate($installation, $actor, $this->ip, $this->fromWebhook);
+        } catch (ThemeSyncLockedException) {
+            // CMS 409 theme_sync_locked: nothing changed on the site; ask again later.
+            if (! $this->releaseForSyncLock()) {
+                $rollout->failAfterSyncLock($installation, 'theme.update_failed', $this->attempts(), $actor, $this->ip);
+            }
+        }
     }
 
     /**
-     * Timeout or worker restart left the installation mid-way; mark it so the
-     * operator sees it and it can be retried (audit P09).
+     * Timeout, an unexpected error or exhausted attempts left the installation
+     * mid-way; mark it so the operator sees it and it can be retried (audit P09).
+     * A sync-locked job that runs out of retries is marked by failAfterSyncLock.
      */
     public function failed(?Throwable $exception): void
     {

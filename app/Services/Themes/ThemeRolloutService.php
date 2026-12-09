@@ -225,6 +225,12 @@ class ThemeRolloutService
 
         $result = $this->syncWithDataRepair($site, $theme, $actor, $ip, $mode);
 
+        // Locked: nothing ran on the site. Keep the row (and a deferred sync's flag)
+        // as it was; the caller retries (ThemeSyncAfterDeployJob) or the operator does.
+        if ($result->isSyncLocked()) {
+            $this->syncLocked($site, $theme, $actor, $ip, 'sync', $result);
+        }
+
         $site->auditLogs()->create([
             'actor_user_id' => $actor?->id,
             'action' => $result->ok ? 'theme.sync_succeeded' : 'theme.sync_failed',
@@ -412,6 +418,10 @@ class ThemeRolloutService
         $payload = $this->themePayload($theme, $installation);
         $result = $this->agent->installTheme($site, $payload);
 
+        if ($result->isSyncLocked()) {
+            $this->syncLocked($site, $theme, $actor, $ip, 'install', $result);
+        }
+
         if (! $result->ok) {
             $this->markError($installation, $site, $theme, $actor, $ip, 'theme.install_failed', $result->safeMessage);
 
@@ -429,6 +439,9 @@ class ThemeRolloutService
         if ($sync) {
             if (! $this->deferSyncIfDeployOpen($installation, $site)) {
                 $syncResult = $this->syncWithDataRepair($site, $theme, $actor, $ip);
+                if ($syncResult->isSyncLocked()) {
+                    $this->syncLocked($site, $theme, $actor, $ip, 'sync', $syncResult);
+                }
                 if (! $syncResult->ok) {
                     $this->markError($installation, $site, $theme, $actor, $ip, 'theme.sync_failed', $syncResult->safeMessage);
 
@@ -486,6 +499,10 @@ class ThemeRolloutService
 
         $payload = $this->themePayload($theme, $installation, preferLatest: true);
         $result = $this->healMissing($site, $theme, $actor, $ip, fn (): ThemeAgentResult => $this->agent->updateTheme($site, $payload));
+
+        if ($result->isSyncLocked()) {
+            $this->syncLocked($site, $theme, $actor, $ip, 'update', $result);
+        }
 
         if (! $result->ok) {
             $this->markError($installation, $site, $theme, $actor, $ip, 'theme.update_failed', $result->safeMessage);
@@ -672,6 +689,10 @@ class ThemeRolloutService
         // The repair is a best-effort side quest, so its own failure mode (a 404 on
         // a CMS older than 1.2.14, a pruned clone) is only audit detail. Surface the
         // original sync error, which names the missing data package for the operator.
+        if ($repair->isSyncLocked()) {
+            return $repair;
+        }
+
         if (! $repair->ok) {
             return $result;
         }
@@ -776,6 +797,13 @@ class ThemeRolloutService
         }
 
         $result = $this->healMissing($site, $theme, $actor, $ip, fn (): ThemeAgentResult => $this->agent->activateTheme($site, ['theme_id' => $theme->theme_id]));
+
+        // Also inside an install (persistError false): the job retries the whole
+        // install, which is idempotent at the pinned SHA, instead of leaving the row
+        // installed-but-not-active.
+        if ($result->isSyncLocked()) {
+            $this->syncLocked($site, $theme, $actor, $ip, 'activate', $result);
+        }
 
         if (! $result->ok) {
             if ($persistError) {
@@ -981,6 +1009,58 @@ class ThemeRolloutService
         }
 
         return $call();
+    }
+
+    /**
+     * A queued install / update / deferred sync gave up after
+     * THEME_SYNC_LOCK_MAX_RETRIES retries on a locked site: park the row in
+     * error with a message that names the cause.
+     */
+    public function failAfterSyncLock(SiteThemeInstallation $installation, string $action, int $attempts, ?User $actor, ?string $ip): void
+    {
+        $installation->loadMissing(['site', 'theme']);
+        $site = $installation->site;
+        $theme = $installation->theme;
+
+        if ($site === null || $theme === null) {
+            return;
+        }
+
+        $installation->pending_sync_after_deploy = false;
+        $this->markError(
+            $installation,
+            $site,
+            $theme,
+            $actor,
+            $ip,
+            $action,
+            (string) __('agent.theme.sync_locked_exhausted', ['attempts' => $attempts]),
+        );
+    }
+
+    /**
+     * Audits the lock (list_site_activity `theme.sync_locked`) and stops the
+     * current operation without touching the installation row.
+     *
+     * @param  'install'|'update'|'activate'|'sync'  $operation
+     *
+     * @throws ThemeSyncLockedException always
+     */
+    private function syncLocked(Site $site, Theme $theme, ?User $actor, ?string $ip, string $operation, ThemeAgentResult $result): never
+    {
+        $site->auditLogs()->create([
+            'actor_user_id' => $actor?->id,
+            'action' => 'theme.sync_locked',
+            'after' => [
+                'theme_id' => $theme->theme_id,
+                'operation' => $operation,
+                'http_status' => $result->httpStatus,
+                'retryable' => $result->retryable,
+            ],
+            'ip' => $ip,
+        ]);
+
+        throw new ThemeSyncLockedException($result->safeMessage, $operation);
     }
 
     private function markError(

@@ -8,7 +8,7 @@
 - **Write tools** are one panel route each (`App\Mcp\Tools\RouteToolCatalog`). `App\Mcp\OpsRouteInvoker` runs the route **in-process** as the token's user: same FormRequest validation, policies, services, audit rows and background jobs as an operator's click. Nothing is reimplemented. The request asks for JSON, so controllers that offer it queue an `ops_background_jobs` row (the agent follows it with `list_jobs job_id=…`); redirects are read back like `ConvertOpsAjaxRedirect` (`status` / `warning` / `error` flash, plus one-time values such as a generated admin password under `once`).
 - Arguments name things the way people do: a site by slug, domain or id; a theme install by its catalog `theme_id`; a Cloudflare zone by id or apex name (`App\Mcp\McpModels`).
 - `update_site` and `update_theme_settings` fill the fields the agent leaves out with the current values. The edit form posts every field and a missing one is cleared (aliases released from DNS, mail server detached).
-- Custom tools: `bulk_sites` (one action on many sites through the panel bulk routes, always with explicit `site_ids`) and `update_theme_fleet` (every site behind the catalog, dry run by default).
+- Custom tools: `bulk_sites` (one action on many sites through the panel bulk routes, always with explicit `site_ids`) and `update_theme_fleet` (every site behind the catalog, dry run by default; each row `status: queued | will_retry | failed`, `will_retry` when the CMS answered `theme_sync_locked`, see [theme-agent-client.md](theme-agent-client.md)).
 - Prompt `launch_site` is the new-site checklist; server instructions repeat the house rules (test site first, batch deploys on the shared host, ask before offline/delete).
 
 ## Tokens and permissions
