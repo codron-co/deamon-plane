@@ -50,6 +50,13 @@ Route::middleware(['throttle:site-comail-ip', EnsureSiteMailSignature::class, 't
     Route::patch('/aliases/{id}', [SiteComailController::class, 'updateAlias']);
     Route::delete('/aliases/{id}', [SiteComailController::class, 'destroyAlias']);
 
+    // Toplayıcı: catch-all + outgoing copies, targets only the site's own mailboxes (docs/modules/comail.md).
+    Route::get('/collector', [SiteComailController::class, 'collector']);
+    Route::put('/collector/catch-all', [SiteComailController::class, 'updateCatchAll']);
+    Route::post('/collector/copies', [SiteComailController::class, 'storeCopy']);
+    Route::patch('/collector/copies/{id}', [SiteComailController::class, 'updateCopy']);
+    Route::delete('/collector/copies/{id}', [SiteComailController::class, 'destroyCopy']);
+
     Route::get('/migrations/hposta', [SiteComailController::class, 'hpostaMailboxes']);
     Route::post('/migrations/hposta', [SiteComailController::class, 'hpostaMigrate']);
     Route::get('/migrations', [SiteComailController::class, 'migrations']);

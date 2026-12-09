@@ -41,6 +41,9 @@ class FakeMailcow
     /** @var array<int, array<string, mixed>> app passwords by id (password kept in `app_passwd` for assertions) */
     public array $appPasswords = [];
 
+    /** @var array<int, array<string, mixed>> BCC maps by id {id, local_dest, bcc_dest, active, type, domain} */
+    public array $bcc = [];
+
     /** @var list<array<string, mixed>> mailcow alias domains {alias_domain, target_domain, active} */
     public array $aliasDomains = [];
 
@@ -130,6 +133,23 @@ class FakeMailcow
         $this->nextId++;
     }
 
+    /**
+     * An alias, forward or catch-all (`@domain`) as mailcow stores it; returns its id.
+     */
+    public function addAlias(string $address, string $goto, int $active = 1): int
+    {
+        $id = $this->nextId++;
+        $this->aliases[$id] = [
+            'id' => $id,
+            'address' => $address,
+            'goto' => $goto,
+            'domain' => substr((string) strrchr($address, '@'), 1),
+            'active' => $active,
+        ];
+
+        return $id;
+    }
+
     public function quarantineItem(int $id, string $rcpt, array $attributes = []): void
     {
         $this->quarantine[$id] = $attributes + [
@@ -210,6 +230,9 @@ class FakeMailcow
         }
         if ($path === '/get/alias/all') {
             return array_values($this->aliases);
+        }
+        if ($path === '/get/bcc/all') {
+            return array_values($this->bcc);
         }
         if ($path === '/get/syncjobs/all/no_log') {
             return array_values($this->syncjobs);
@@ -379,6 +402,41 @@ class FakeMailcow
                 }
 
                 return [$this->success('alias_removed', $body[0])];
+            case '/add/bcc':
+                $local = strtolower((string) ($body['local_dest'] ?? ''));
+                $type = (string) ($body['type'] ?? 'sender');
+                foreach ($this->bcc as $row) {
+                    // mailcow: one map per local_dest and type.
+                    if ($row['local_dest'] === $local && $row['type'] === $type) {
+                        return [$this->danger('bcc_exists', $local)];
+                    }
+                }
+                $id = $this->nextId++;
+                $this->bcc[$id] = [
+                    'id' => $id,
+                    'local_dest' => $local,
+                    'bcc_dest' => (string) ($body['bcc_dest'] ?? ''),
+                    // mailcow defaults to inactive when `active` is left out.
+                    'active' => (int) ($body['active'] ?? 0),
+                    'type' => $type,
+                    'domain' => str_contains($local, '@') ? substr((string) strrchr($local, '@'), 1) : $local,
+                ];
+
+                return [$this->success('bcc_saved', $local)];
+            case '/edit/bcc':
+                foreach ($body['items'] as $id) {
+                    // local_dest never changes on edit.
+                    $attr = array_diff_key((array) $body['attr'], ['local_dest' => true]);
+                    $this->bcc[(int) $id] = array_merge($this->bcc[(int) $id], $attr);
+                }
+
+                return [$this->success('bcc_edited', (string) $body['items'][0])];
+            case '/delete/bcc':
+                foreach ($body as $id) {
+                    unset($this->bcc[(int) $id]);
+                }
+
+                return [$this->success('bcc_deleted', (string) $body[0])];
             case '/add/syncjob':
                 $id = $this->nextId++;
                 $this->syncjobs[$id] = [

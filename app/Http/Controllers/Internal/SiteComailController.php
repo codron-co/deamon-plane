@@ -9,17 +9,18 @@ use App\Models\Site;
 use App\Models\SiteComailDomain;
 use App\Services\Billing\MailBilling;
 use App\Services\Comail\ComailAutoreply;
+use App\Services\Comail\ComailCollector;
 use App\Services\Comail\ComailDirectory;
 use App\Services\Comail\ComailDns;
 use App\Services\Comail\ComailDomainProvisioner;
 use App\Services\Comail\ComailException;
 use App\Services\Comail\ComailLimits;
 use App\Services\Comail\ComailMailboxActions;
+use App\Services\Comail\ComailMailboxService;
 use App\Services\Comail\ComailSiteConfigurer;
 use App\Services\Comail\ComailSmtpCredentials;
 use App\Services\Comail\ComailWebmailHost;
 use App\Services\Comail\ComailWebmailSso;
-use App\Services\Comail\ComailWelcome;
 use App\Services\Comail\MailcowClient;
 use App\Services\Comail\MailcowException;
 use App\Services\Hostinger\HostingerMailClient;
@@ -55,6 +56,8 @@ class SiteComailController extends Controller
         private readonly ComailWebmailSso $sso,
         private readonly MailBilling $billing,
         private readonly ComailWebmailHost $webmailHost,
+        private readonly ComailMailboxService $mailboxes,
+        private readonly ComailCollector $collector,
     ) {}
 
     // ── Overview ────────────────────────────────────────────────────────
@@ -229,40 +232,21 @@ class SiteComailController extends Controller
                 throw ComailException::validation('Bu adresle bir posta kutusu zaten var.');
             }
 
-            // Counted on the package of the site that owns the domain.
-            $quota = $this->limits->quotaForNewMailbox($directory->forDomain($data['domain']), isset($data['quota_mb']) ? (int) $data['quota_mb'] : null);
-            $name = trim((string) ($data['name'] ?? ''));
+            // H-Posta migrations create mailboxes elsewhere and send no welcome mail: those users already had mail.
+            $created = $this->mailboxes->create(
+                $directory,
+                (string) $data['local_part'],
+                (string) $data['domain'],
+                isset($data['name']) ? (string) $data['name'] : null,
+                (string) $data['password'],
+                isset($data['quota_mb']) ? (int) $data['quota_mb'] : null,
+                $forceChange,
+                filter_var($data['send_welcome'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            );
 
-            $directory->client->addMailbox([
-                'local_part' => $data['local_part'],
-                'domain' => $data['domain'],
-                'name' => $name !== '' ? $name : $data['local_part'],
-                'quota' => $quota,
-                'password' => $data['password'],
-                'password2' => $data['password'],
-                'active' => 1,
-                'force_pw_update' => $forceChange ? 1 : 0,
-                'tls_enforce_in' => 0,
-                'tls_enforce_out' => 0,
-            ]);
+            $this->audit($site, $request, 'comail.mailbox_created', ['address' => $address, 'quota_mb' => $created['quota_mb'], 'welcome_mail' => $created['welcome_mail']]);
 
-            // Setup guide to the new mailbox (queued, off unless switched on; never the password).
-            // H-Posta migrations create mailboxes elsewhere and send nothing: those users already had mail.
-            $welcome = filter_var($data['send_welcome'] ?? true, FILTER_VALIDATE_BOOLEAN)
-                && app(ComailWelcome::class)->queue($address, $name !== '' ? $name : null, $forceChange);
-
-            $this->audit($site, $request, 'comail.mailbox_created', ['address' => $address, 'quota_mb' => $quota, 'welcome_mail' => $welcome]);
-
-            $row = $directory->client->mailbox($address) ?? [
-                'username' => $address,
-                'local_part' => $data['local_part'],
-                'domain' => $data['domain'],
-                'name' => $name !== '' ? $name : $data['local_part'],
-                'quota' => $quota * 1048576,
-                'active' => 1,
-            ];
-
-            return $this->ok($this->mailboxRow($row), 201, 'mailbox');
+            return $this->ok($this->mailboxRow($created['row']), 201, 'mailbox');
         });
     }
 
@@ -662,9 +646,13 @@ class SiteComailController extends Controller
                     throw ComailException::validation('Bu adres için zaten bir yönlendirme var.');
                 }
             }
+            $goto = ComailDirectory::gotoList($data['goto']);
+            // A catch-all only delivers into the site's own mailboxes (Toplayıcı rule, 09.12).
+            if ($catchAll) {
+                $this->collector->assertOwnTargets($directory, $goto);
+            }
             $this->limits->assertCanAddAlias($directory->forDomain($domain));
 
-            $goto = ComailDirectory::gotoList($data['goto']);
             $directory->client->addAlias($address, implode(',', $goto));
             $this->audit($site, $request, 'comail.alias_created', ['address' => $address, 'goto' => $goto]);
 
@@ -691,7 +679,14 @@ class SiteComailController extends Controller
 
             $attributes = [];
             if (array_key_exists('goto', $data)) {
-                $attributes['goto'] = implode(',', ComailDirectory::gotoList($data['goto']));
+                $goto = ComailDirectory::gotoList($data['goto']);
+                // A catch-all's new target must be the site's own mailbox; an older
+                // catch-all to an outside address keeps it while only `active` changes.
+                if (str_starts_with(strtolower((string) $alias['address']), '@')
+                    && $goto !== ComailDirectory::gotoList($alias['goto'] ?? '')) {
+                    $this->collector->assertOwnTargets($directory, $goto);
+                }
+                $attributes['goto'] = implode(',', $goto);
             }
             if (array_key_exists('active', $data)) {
                 $attributes['active'] = filter_var($data['active'], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
@@ -716,6 +711,119 @@ class SiteComailController extends Controller
             $this->audit($site, $request, 'comail.alias_deleted', ['alias_id' => (int) $alias['id'], 'address' => (string) $alias['address']]);
 
             return $this->ok([]);
+        });
+    }
+
+    // ── Toplayıcı: catch-all and outgoing copies (ComailCollector) ──────
+
+    public function collector(Request $request): JsonResponse
+    {
+        return $this->run($request, function (Site $site, ComailDirectory $directory): JsonResponse {
+            return $this->ok($this->collector->state($directory));
+        });
+    }
+
+    /**
+     * `PUT /collector/catch-all {domain, target, enabled}`: only on the site's own
+     * domain (a share-group domain answers domain_not_owned), target one of the
+     * site's own mailboxes; an older outside target may only be switched on/off.
+     */
+    public function updateCatchAll(Request $request): JsonResponse
+    {
+        return $this->run($request, function (Site $site, ComailDirectory $directory) use ($request): JsonResponse {
+            $data = $this->validated($request, [
+                'domain' => ['required', 'string', 'max:253'],
+                'target' => ['nullable', 'string', 'email', 'max:320'],
+                'enabled' => ['required', 'boolean'],
+            ]);
+
+            $result = $this->collector->setCatchAll(
+                $directory,
+                (string) $data['domain'],
+                isset($data['target']) ? (string) $data['target'] : null,
+                filter_var($data['enabled'], FILTER_VALIDATE_BOOLEAN),
+            );
+
+            if ($result['action'] !== 'unchanged') {
+                $this->audit($site, $request, 'comail.catch_all_updated', [
+                    'domain' => strtolower(trim((string) $data['domain'])),
+                    'action' => $result['action'],
+                    'target' => $result['catch_all']['target'],
+                    'active' => $result['catch_all']['active'],
+                    'before' => $result['before'] === null ? null : [
+                        'target' => $result['before']['target'],
+                        'active' => $result['before']['active'],
+                    ],
+                ]);
+            }
+
+            return $this->ok(['catch_all' => $result['catch_all']]);
+        });
+    }
+
+    public function storeCopy(Request $request): JsonResponse
+    {
+        return $this->run($request, function (Site $site, ComailDirectory $directory) use ($request): JsonResponse {
+            $data = $this->validated($request, [
+                'mailbox' => ['required', 'string', 'email', 'max:320'],
+                'target' => ['required', 'string', 'email', 'max:320'],
+            ]);
+
+            $copy = $this->collector->addCopy($directory, (string) $data['mailbox'], (string) $data['target']);
+            $this->audit($site, $request, 'comail.copy_created', [
+                'copy_id' => $copy['id'],
+                'mailbox' => $copy['mailbox'],
+                'target' => $copy['target'],
+                'active' => $copy['active'],
+            ]);
+
+            return $this->ok(['copy' => $copy], 201);
+        });
+    }
+
+    public function updateCopy(Request $request, string $id): JsonResponse
+    {
+        return $this->run($request, function (Site $site, ComailDirectory $directory) use ($request, $id): JsonResponse {
+            $copy = $this->ownedCopy($directory, $id);
+            $data = $this->validated($request, [
+                'active' => ['sometimes', 'boolean'],
+                'target' => ['sometimes', 'string', 'email', 'max:320'],
+            ]);
+
+            $result = $this->collector->updateCopy(
+                $directory,
+                $copy,
+                array_key_exists('active', $data) ? filter_var($data['active'], FILTER_VALIDATE_BOOLEAN) : null,
+                isset($data['target']) ? (string) $data['target'] : null,
+            );
+
+            if ($result['changed'] !== []) {
+                $this->audit($site, $request, 'comail.copy_updated', [
+                    'copy_id' => $result['copy']['id'],
+                    'mailbox' => $result['copy']['mailbox'],
+                    'target' => $result['copy']['target'],
+                    'active' => $result['copy']['active'],
+                    'changed' => $result['changed'],
+                ]);
+            }
+
+            return $this->ok(['copy' => $result['copy']]);
+        });
+    }
+
+    public function destroyCopy(Request $request, string $id): JsonResponse
+    {
+        return $this->run($request, function (Site $site, ComailDirectory $directory) use ($request, $id): JsonResponse {
+            $copy = $this->ownedCopy($directory, $id);
+            $this->collector->deleteCopy($directory, $copy);
+            $row = $this->collector->copyRow($copy);
+            $this->audit($site, $request, 'comail.copy_deleted', [
+                'copy_id' => $row['id'],
+                'mailbox' => $row['mailbox'],
+                'target' => $row['target'],
+            ]);
+
+            return response()->json(null, 204);
         });
     }
 
@@ -1009,28 +1117,7 @@ class SiteComailController extends Controller
      */
     public static function generatePassword(): string
     {
-        $upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-        $lower = 'abcdefghijkmnopqrstuvwxyz';
-        $digits = '23456789';
-        $special = '!#%*-_+=';
-        $all = $upper.$lower.$digits;
-
-        $chars = [
-            $upper[random_int(0, strlen($upper) - 1)],
-            $lower[random_int(0, strlen($lower) - 1)],
-            $digits[random_int(0, strlen($digits) - 1)],
-            $special[random_int(0, strlen($special) - 1)],
-        ];
-        while (count($chars) < 16) {
-            $chars[] = $all[random_int(0, strlen($all) - 1)];
-        }
-
-        for ($i = count($chars) - 1; $i > 0; $i--) {
-            $j = random_int(0, $i);
-            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
-        }
-
-        return implode('', $chars);
+        return ComailMailboxService::generatePassword();
     }
 
     /**
@@ -1143,6 +1230,7 @@ class SiteComailController extends Controller
         'force_password_change' => 'İlk girişte şifre değiştirme',
         'from' => 'Gönderen adresi',
         'keep' => 'Saklanacak şifre',
+        'target' => 'Hedef posta kutusu',
     ];
 
     private const MESSAGES = [
@@ -1213,6 +1301,23 @@ class SiteComailController extends Controller
         }
 
         return $alias;
+    }
+
+    /**
+     * An outgoing copy (sender BCC map) of one of the site's own mailboxes.
+     *
+     * @return array<string, mixed>
+     */
+    private function ownedCopy(ComailDirectory $directory, string $id): array
+    {
+        $copy = $this->collector->copy($directory, $id);
+        if ($copy === null) {
+            $this->denied($directory->site, 'copy', $id);
+
+            throw ComailException::notFound('Giden kopya bulunamadı.');
+        }
+
+        return $copy;
     }
 
     /**

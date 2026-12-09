@@ -328,6 +328,57 @@ class MailcowClient
         return $this->write('/delete/alias', [(string) $id]);
     }
 
+    // ── BCC maps (outgoing copy) ────────────────────────────────────────
+
+    /**
+     * Every BCC map on the server (filter client side):
+     * `{id, local_dest, bcc_dest, active, type: sender|rcpt, domain, created, modified}`.
+     * mailcow applies them in rspamd: no spam scan of the copy, no bounce on failure.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function bccMaps(): array
+    {
+        return $this->rows($this->get('/get/bcc/all'));
+    }
+
+    /**
+     * `local_dest` is an existing mailbox address (or a bare domain; CoMail only
+     * uses full addresses). `active` defaults to 0 on mailcow, so it is always
+     * sent. A second map with the same local_dest and type is refused.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function addBcc(string $localDest, string $bccDest, string $type = 'sender', int $active = 1): array
+    {
+        return $this->write('/add/bcc', [
+            'local_dest' => $localDest,
+            'bcc_dest' => $bccDest,
+            'type' => $type,
+            'active' => $active,
+        ]);
+    }
+
+    /**
+     * `attr`: bcc_dest, active, type. mailcow never changes local_dest on edit.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return list<array<string, mixed>>
+     */
+    public function editBcc(int $id, array $attributes): array
+    {
+        return $this->write('/edit/bcc', ['items' => [(string) $id], 'attr' => $attributes]);
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return list<array<string, mixed>>
+     */
+    public function deleteBcc(array $ids): array
+    {
+        return $this->write('/delete/bcc', array_map('strval', $ids));
+    }
+
     // ── Sync jobs (IMAP migration) ──────────────────────────────────────
 
     /**
