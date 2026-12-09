@@ -17,9 +17,12 @@ use App\Services\Agent\ControlPlaneAgentContract;
 use App\Services\Agent\ThemeAgentResult;
 use App\Services\Themes\ThemeRolloutService;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Bus\UniqueLock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /**
@@ -87,16 +90,17 @@ class ThemeSyncLockedTest extends TestCase
 
         $job = (new ThemeUpdateJob($installation->id))->withFakeQueueInteractions();
         $job->job->attempts = ControlPlaneAgentContract::THEME_SYNC_LOCK_MAX_RETRIES + 1;
+        Cache::put('theme-sync-lock-retries:'.$job->uniqueId(), ControlPlaneAgentContract::THEME_SYNC_LOCK_MAX_RETRIES);
         $job->handle(app(ThemeRolloutService::class));
 
         $job->assertNotReleased();
         $job->assertNotFailed();
         $installation->refresh();
         $this->assertSame(ThemeInstallationStatus::Error, $installation->status);
-        $this->assertSame(__('agent.theme.sync_locked_exhausted', ['attempts' => 11]), $installation->last_error);
-        $this->assertStringContainsString(
-            'Sitede tema senkronu ya da temizlik sürdüğü için işlem yapılamadı',
-            __('agent.theme.sync_locked_exhausted', ['attempts' => 11], 'tr'),
+        $this->assertSame(__('agent.theme.sync_locked_exhausted', ['attempts' => 11, 'operation' => __('agent.theme.sync_lock_operations.update')]), $installation->last_error);
+        $this->assertSame(
+            'Sitede tema senkronu ya da temizlik sürdüğü için işlem yapılamadı (güncelleme, 11 deneme). Biraz sonra yeniden deneyin.',
+            __('agent.theme.sync_locked_exhausted', ['attempts' => 11, 'operation' => __('agent.theme.sync_lock_operations.update', [], 'tr')], 'tr'),
         );
         $this->assertTrue($site->auditLogs()->where('action', 'theme.update_failed')->exists());
     }
@@ -108,7 +112,8 @@ class ThemeSyncLockedTest extends TestCase
         $this->assertSame(11, $job->tries);
         $this->assertSame(1, $job->maxExceptions);
         $this->assertTrue($job->failOnTimeout);
-        $this->assertGreaterThanOrEqual(11 * 60, $job->uniqueFor);
+        // Worst case: 11 runs × 120 s timeout + 10 × 60 s waits.
+        $this->assertGreaterThan(11 * 120 + 10 * 60, $job->uniqueFor);
     }
 
     public function test_install_job_retries_when_install_activate_or_sync_is_locked(): void
@@ -149,6 +154,140 @@ class ThemeSyncLockedTest extends TestCase
 
         $job->assertReleased(60);
         $this->assertNull($installation->fresh()->last_error);
+        $this->assertFalse($site->auditLogs()->where('action', 'theme.data_install_failed')->exists());
+        $this->assertSame(1, $site->auditLogs()->where('action', 'theme.sync_locked')->count());
+    }
+
+    public function test_install_retry_resumes_after_the_steps_that_already_ran(): void
+    {
+        [$site, $installation] = $this->installation(status: ThemeInstallationStatus::Pending, active: false);
+        $installation->forceFill(['pinned_sha' => null])->save();
+        $calls = ['install' => 0, 'activate' => 0, 'sync' => 0];
+        $syncLocked = true;
+
+        Http::fake(function (Request $request) use (&$calls, &$syncLocked) {
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+
+            return match ($path) {
+                ControlPlaneAgentContract::THEME_INSTALL_PATH => (function () use (&$calls) {
+                    $calls['install']++;
+
+                    return Http::response(['ok' => true, 'theme_id' => 'wetsan', 'sha' => 'sha-run-'.$calls['install']], 200);
+                })(),
+                ControlPlaneAgentContract::THEME_ACTIVATE_PATH => (function () use (&$calls) {
+                    $calls['activate']++;
+
+                    return Http::response(['ok' => true, 'active_theme_id' => 'wetsan'], 200);
+                })(),
+                ControlPlaneAgentContract::THEME_SYNC_PATH => (function () use (&$calls, $syncLocked) {
+                    $calls['sync']++;
+
+                    return $syncLocked
+                        ? Http::response(self::LOCKED, 409)
+                        : Http::response(['ok' => true, 'queued' => true, 'task_id' => 't-2'], 200);
+                })(),
+                default => Http::response('ok', 200),
+            };
+        });
+
+        $first = (new ThemeInstallJob($installation->id, activate: true, sync: true))->withFakeQueueInteractions();
+        $first->handle(app(ThemeRolloutService::class));
+        $first->assertReleased(60);
+
+        // The installed SHA is on the row, not only in memory.
+        $this->assertSame('sha-run-1', $installation->fresh()->pinned_sha);
+
+        $syncLocked = false;
+        $second = (new ThemeInstallJob($installation->id, activate: true, sync: true))->withFakeQueueInteractions();
+        $second->job->attempts = 2;
+        $second->handle(app(ThemeRolloutService::class));
+
+        $second->assertNotReleased();
+        $second->assertNotFailed();
+        $this->assertSame(['install' => 1, 'activate' => 1, 'sync' => 2], $calls);
+        $this->assertSame(1, $site->auditLogs()->where('action', 'theme.activated')->count());
+        $installation->refresh();
+        $this->assertSame('sha-run-1', $installation->pinned_sha);
+        $this->assertSame(ThemeInstallationStatus::Active, $installation->status);
+        $this->assertTrue($installation->is_active);
+        $this->assertTrue($site->auditLogs()->where('action', 'theme.install_succeeded')->exists());
+    }
+
+    public function test_install_that_runs_out_at_the_sync_step_says_so(): void
+    {
+        [$site, $installation] = $this->installation(status: ThemeInstallationStatus::Pending, active: false);
+        $this->fakeCms([ControlPlaneAgentContract::THEME_SYNC_PATH => [self::LOCKED, 409]]);
+
+        $job = (new ThemeInstallJob($installation->id, activate: true, sync: true))->withFakeQueueInteractions();
+        $job->job->attempts = 11;
+        Cache::put('theme-sync-lock-retries:'.$job->uniqueId(), 10);
+        $job->handle(app(ThemeRolloutService::class));
+
+        $installation->refresh();
+        $this->assertSame(ThemeInstallationStatus::Error, $installation->status);
+        $this->assertSame(__('agent.theme.sync_locked_exhausted', ['attempts' => 11, 'operation' => __('agent.theme.sync_lock_operations.sync')]), $installation->last_error);
+        $this->assertTrue($site->auditLogs()->where('action', 'theme.sync_failed')->exists());
+        $this->assertFalse($site->auditLogs()->where('action', 'theme.install_failed')->exists());
+    }
+
+    public function test_a_failed_activation_inside_an_install_is_an_activate_error(): void
+    {
+        [$site, $installation] = $this->installation(status: ThemeInstallationStatus::Pending, active: false);
+        $this->fakeCms([ControlPlaneAgentContract::THEME_ACTIVATE_PATH => [['ok' => false, 'error' => 'server_error'], 500]]);
+
+        $job = (new ThemeInstallJob($installation->id, activate: true, sync: false))->withFakeQueueInteractions();
+        $job->handle(app(ThemeRolloutService::class));
+
+        $job->assertNotReleased();
+        $installation->refresh();
+        $this->assertSame(ThemeInstallationStatus::Error, $installation->status);
+        $this->assertFalse($installation->is_active);
+        $this->assertTrue($site->auditLogs()->where('action', 'theme.activate_failed')->exists());
+        $this->assertFalse($site->auditLogs()->where('action', 'theme.install_succeeded')->exists());
+    }
+
+    public function test_assign_and_reinstall_are_refused_while_the_job_waits_on_the_lock(): void
+    {
+        [$site, $installation] = $this->installation(status: ThemeInstallationStatus::Installing);
+        Queue::fake();
+        $held = Cache::lock(UniqueLock::getKey(new ThemeInstallJob($installation->id)), 2400);
+        $this->assertTrue($held->get());
+
+        $this->actingAs($this->operator())
+            ->from(route('ops.sites.show', $site))
+            ->post(route('ops.sites.themes.assign', $site), ['theme_id' => 'wetsan'])
+            ->assertRedirect()
+            ->assertSessionHas('error', __('sites.theme_flash.job_busy'));
+
+        $this->actingAs($this->operator())
+            ->from(route('ops.sites.show', $site))
+            ->post(route('ops.sites.themes.reinstall', [$site, $installation]))
+            ->assertSessionHas('error', __('sites.theme_flash.job_busy'));
+
+        Queue::assertNothingPushed();
+        $this->assertFalse($site->auditLogs()->whereIn('action', ['theme.assign_started', 'theme.reinstall_started'])->exists());
+        $this->assertSame(ThemeInstallationStatus::Installing, $installation->fresh()->status);
+
+        // A row left in `installing` with no job behind it does not block a new assign.
+        $held->release();
+        $this->actingAs($this->operator())
+            ->from(route('ops.sites.show', $site))
+            ->post(route('ops.sites.themes.assign', $site), ['theme_id' => 'wetsan'])
+            ->assertSessionHas('status');
+        Queue::assertPushed(ThemeInstallJob::class);
+    }
+
+    public function test_a_retry_the_lock_did_not_cause_fails_the_job(): void
+    {
+        [, $installation] = $this->installation();
+        Http::fake();
+
+        $job = (new ThemeUpdateJob($installation->id))->withFakeQueueInteractions();
+        $job->job->attempts = 2;
+        $job->handle(app(ThemeRolloutService::class));
+
+        $job->assertFailed();
+        Http::assertNothingSent();
     }
 
     public function test_sync_now_from_the_panel_shows_the_lock_and_keeps_the_row(): void
@@ -213,13 +352,15 @@ class ThemeSyncLockedTest extends TestCase
 
         $last = (new ThemeSyncAfterDeployJob($site->id))->withFakeQueueInteractions();
         $last->job->attempts = 11;
+        Cache::put('theme-sync-lock-retries:'.$last->uniqueId(), 10);
         $last->handle(app(ThemeRolloutService::class));
 
         $last->assertNotReleased();
         $installation->refresh();
         $this->assertFalse($installation->pending_sync_after_deploy);
         $this->assertSame(ThemeInstallationStatus::Error, $installation->status);
-        $this->assertSame(__('agent.theme.sync_locked_exhausted', ['attempts' => 11]), $installation->last_error);
+        $this->assertSame(__('agent.theme.sync_locked_exhausted', ['attempts' => 11, 'operation' => __('agent.theme.sync_lock_operations.sync')]), $installation->last_error);
+        $this->assertTrue($site->auditLogs()->where('action', 'theme.sync_failed')->exists());
     }
 
     public function test_fleet_update_reports_a_locked_site_as_will_retry(): void

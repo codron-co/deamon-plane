@@ -29,8 +29,8 @@ class ThemeSyncAfterDeployJob implements ShouldBeUnique, ShouldQueue
 
     public int $timeout = 120;
 
-    /** Outlasts the sync-lock retries (10 × 60 s) plus the runs themselves. */
-    public int $uniqueFor = 900;
+    /** Outlasts the worst case: 11 runs × 120 s timeout + 10 × 60 s waits ≈ 1920 s. */
+    public int $uniqueFor = 2400;
 
     public function __construct(
         public readonly string $siteId,
@@ -43,6 +43,10 @@ class ThemeSyncAfterDeployJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(ThemeRolloutService $rollout): void
     {
+        if ($this->failUnexpectedRetry()) {
+            return;
+        }
+
         $site = Site::query()->find($this->siteId);
         if ($site === null) {
             return;
@@ -79,12 +83,19 @@ class ThemeSyncAfterDeployJob implements ShouldBeUnique, ShouldQueue
             }
         }
 
-        if ($locked === [] || $this->releaseForSyncLock()) {
+        if ($locked === []) {
+            $this->forgetSyncLockRetries();
+
+            return;
+        }
+
+        $attempts = $this->syncLockAttempts();
+        if ($this->releaseForSyncLock()) {
             return;
         }
 
         foreach ($locked as $installation) {
-            $rollout->failAfterSyncLock($installation, 'theme.sync_failed', $this->attempts(), null, null);
+            $rollout->failAfterSyncLock($installation, 'sync', $attempts, null, null);
         }
     }
 

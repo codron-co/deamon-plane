@@ -6,6 +6,7 @@ use App\Enums\Channel;
 use App\Enums\OpsRole;
 use App\Enums\SiteStatus;
 use App\Enums\ThemeInstallationStatus;
+use App\Jobs\ThemeRollbackJob;
 use App\Models\CoolifyConnection;
 use App\Models\Site;
 use App\Models\SiteThemeInstallation;
@@ -15,9 +16,11 @@ use App\Services\Agent\CoreThemeHealer;
 use App\Services\Agent\SiteHealthChecker;
 use App\Services\GitHub\ThemeManifest;
 use App\Services\Sites\SiteAppHealthInspector;
+use App\Services\Themes\ThemeRolloutService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -85,6 +88,62 @@ class ThemeStorefrontGuardTest extends TestCase
         $this->assertSame('files', $audit->after['rolled_back']);
         $this->assertSame(['/timeline' => 500], $audit->after['failures']);
         $this->assertFalse($audit->after['core_theme_stale']);
+    }
+
+    public function test_a_rollback_that_meets_the_sync_lock_is_queued_and_retried(): void
+    {
+        [$site, $installation] = $this->installation(['pinned_sha' => 'aaa111'], ['latest_sha' => 'bbb222']);
+        Bus::fake([ThemeRollbackJob::class]);
+        $updates = [];
+        $locked = true;
+
+        Http::fake(function (Request $request) use (&$updates, &$locked) {
+            $url = $request->url();
+            if (str_ends_with($url, '/internal/control/v1/themes/update')) {
+                $updates[] = $request->data()['sha'] ?? null;
+                if (count($updates) > 1 && $locked) {
+                    return Http::response(['ok' => false, 'error' => 'theme_sync_locked', 'retryable' => true, 'message' => 'kilit'], 409);
+                }
+
+                return Http::response(['ok' => true, 'theme_id' => 'moonagro', 'sha' => $request->data()['sha'] ?? null], 200);
+            }
+            if (str_ends_with($url, '/internal/control/v1/health')) {
+                return Http::response($this->healthPayload(inSync: true), 200);
+            }
+            if ($url === self::HOST.'/timeline') {
+                return Http::response('Server Error', 500);
+            }
+
+            return Http::response('ok', 200);
+        });
+
+        $this->actingAs($this->operator())
+            ->post(route('ops.sites.themes.update', [$site, $installation]))
+            ->assertRedirect();
+
+        $installation->refresh();
+        $this->assertSame('bbb222', $installation->pinned_sha);
+        $this->assertSame(__('sites.theme_flash.smoke_rolled_back_queued', ['pages' => '/timeline → 500']), $installation->last_error);
+        $this->assertSame('queued', $site->auditLogs()->where('action', 'theme.smoke_failed')->first()?->after['rolled_back']);
+        $this->assertSame('rollback_files', $site->auditLogs()->where('action', 'theme.sync_locked')->first()?->after['operation']);
+        $this->assertFalse($site->auditLogs()->where('action', 'theme.files_rollback_failed')->exists());
+
+        $queued = null;
+        Bus::assertDispatched(ThemeRollbackJob::class, function (ThemeRollbackJob $job) use ($installation, &$queued): bool {
+            $queued = $job;
+
+            return $job->installationId === $installation->id && $job->change === 'files';
+        });
+
+        // The lock is gone: the queued rollback puts the previous commit back.
+        $locked = false;
+        $retry = (new ThemeRollbackJob($queued->installationId, $queued->change, $queued->pages))->withFakeQueueInteractions();
+        $retry->handle(app(ThemeRolloutService::class));
+
+        $installation->refresh();
+        $this->assertSame('aaa111', $installation->pinned_sha);
+        $this->assertSame(ThemeInstallationStatus::Error, $installation->status);
+        $this->assertSame(__('sites.theme_flash.smoke_rolled_back_files', ['pages' => '/timeline → 500']), $installation->last_error);
     }
 
     public function test_update_with_a_healthy_storefront_stays_active(): void

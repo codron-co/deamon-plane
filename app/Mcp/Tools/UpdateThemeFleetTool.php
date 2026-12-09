@@ -8,6 +8,7 @@ use App\Mcp\McpException;
 use App\Mcp\McpModels;
 use App\Mcp\McpTool;
 use App\Mcp\OpsRouteInvoker;
+use App\Models\AuditLog;
 use App\Models\McpToken;
 use App\Models\SiteThemeInstallation;
 use App\Services\Agent\ControlPlaneAgentContract;
@@ -116,8 +117,10 @@ class UpdateThemeFleetTool implements McpTool
     /**
      * The site's update job met CMS 409 theme_sync_locked and released itself for
      * a later attempt (or was already waiting from an earlier run): the row is still
-     * mid-update and its latest theme audit is the lock. A sync queue runs the job
-     * inline, an async one shows it from the second fleet run on.
+     * mid-update and its latest theme audit is the update's lock. A sync queue runs
+     * the job inline; on an async queue the job has not run when this answers, so
+     * the first fleet run shows `queued` and `will_retry` appears from the next run
+     * (or in list_site_activity) while the job waits.
      */
     private function waitingOnSyncLock(SiteThemeInstallation $installation): bool
     {
@@ -129,12 +132,13 @@ class UpdateThemeFleetTool implements McpTool
         $latest = $installation->site?->auditLogs()
             ->where('action', 'like', 'theme.%')
             ->where('after->theme_id', $installation->theme?->theme_id)
-            ->where('created_at', '>=', now()->subSeconds(
-                ControlPlaneAgentContract::THEME_SYNC_LOCK_RETRY_SECONDS * (ControlPlaneAgentContract::THEME_SYNC_LOCK_MAX_RETRIES + 1)
-            ))
+            // As long as an update job may still be waiting (its unique lock).
+            ->where('created_at', '>=', now()->subSeconds(2400))
             ->latest('id')
-            ->value('action');
+            ->first(['action', 'after']);
 
-        return $latest === 'theme.sync_locked';
+        return $latest instanceof AuditLog
+            && $latest->action === 'theme.sync_locked'
+            && ($latest->after['operation'] ?? null) === 'update';
     }
 }
