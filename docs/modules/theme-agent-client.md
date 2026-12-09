@@ -60,6 +60,7 @@ CMS `auto_update` is always `false` in agent JSON. Opt-in lives on Plane `site_t
 | 401 | `unauthorized` |
 | 404 | `theme_not_found` |
 | 409 | `theme_active` / `theme_protected` (remove) |
+| 409 | `theme_sync_locked` + `retryable: true` (install, update, activate, data-install, sync, sync-rollback; CMS PR #126) — see below |
 | 422 | `unsupported_source` / `path_traversal` / `system_theme` / `validation_failed` |
 | 502 | `git_failed` |
 
@@ -76,6 +77,24 @@ Allowlist/public/private enforced in `ThemeVisibilityGate`.
 ### A theme the site lost is sent again, not parked as an error
 
 A site whose theme files are gone (volume reset, fresh DB, re-created app) answers `theme_not_found` to update, activate, sync and files rollback. `ThemeRolloutService::healMissing` wraps those four calls: on `theme_not_found` it sends the theme through `/themes/install` (pinned SHA) and retries the call once. Audit `theme.reinstalled_missing` / `theme.reinstall_missing_failed`; a failed install surfaces its own error, not the original 404. The system theme is never re-sent.
+
+### A locked site is retried, not parked as an error (`theme_sync_locked`)
+
+While another theme sync or cleanup holds a site's lock, the CMS answers `409 {"ok":false,"error":"theme_sync_locked","retryable":true,"message":"…"}` and changes nothing. `ThemeAgentResult::fromCmsError` reads it as `errorCode = theme_sync_locked`, `retryable = true`, `isSyncLocked()`, message `agent.theme.sync_locked` (Plane's own, actionable).
+
+- `ThemeRolloutService` (install, update, activate, sync, the data-install repair inside sync, files rollback, sync rollback) writes audit `theme.sync_locked` (`after.operation` = install / update / activate / sync / rollback_files / rollback_sync; shown by MCP `list_site_activity`) and throws `ThemeSyncLockedException` (a `ThemeRolloutException`). The installation row is **not** set to `error` and a deferred sync keeps `pending_sync_after_deploy`. A locked data-install repair writes no `theme.data_install_failed`.
+- Queued jobs (`ThemeInstallJob` incl. assign and reinstall, `ThemeUpdateJob` incl. Update to latest, webhook auto-update and `update_theme_fleet`, `ThemeSyncAfterDeployJob`, `ThemeRollbackJob`) catch it and `release(60)` (`RetriesThemeSyncLock`; `ControlPlaneAgentContract::THEME_SYNC_LOCK_RETRY_SECONDS` / `THEME_SYNC_LOCK_MAX_RETRIES` = 60 s / 10). Settings: `$tries = 11`, `$maxExceptions = 1`, `$failOnTimeout = true`, `$uniqueFor = 2400` (worst case 11 × 120 s + 10 × 60 s ≈ 1920 s; the released job keeps its unique lock).
+- Lock deferrals are counted in the cache (`theme-sync-lock-retries:<uniqueId>`). An attempt the lock did not cause (worker killed mid-run, reservation expired) fails the job at once, as the old `$tries = 1` did, instead of silently running again.
+- An install resumes where it stopped: the installed SHA is saved on the row right after `/themes/install`, and the finished steps (`install`, `activate`) are kept in the cache (`theme-install-progress:<installation id>`, cleared by a new assign / reinstall and when the install ends). A retry after `install OK, activate OK, sync 409` only sends the sync; `theme.activated` is written once.
+- A non-lock activation failure inside an install now parks the row in `error` with `theme.activate_failed` (before: stuck in `installing` with `theme.install_succeeded`).
+- After the 10th retry the row goes to `error` with `agent.theme.sync_locked_exhausted`, naming the step ("… işlem yapılamadı (içerik senkronu, 11 deneme)…"), and the audit of that step (`theme.install_failed` / `update_failed` / `activate_failed` / `sync_failed` / `files_rollback_failed` / `sync_rollback_failed`).
+- While an install or update job of an installation is queued, running or waiting (row `pending` / `installing` / `updating` **and** its unique job lock held), a new assign or reinstall is refused with `sites.theme_flash.job_busy` and writes no audit (the unique job would have dropped it). A row left in those states with no job behind it does not block.
+- Synchronous calls (panel Sync now / Activate / Roll back, MCP `sync_theme_content`, `activate_theme`, `rollback_theme_*`) return the lock message as the error; the operator runs it again a minute later.
+- The storefront guard: when the automatic rollback after a 5xx smoke result meets the lock, `ThemeRollbackJob` is queued (60 s delay, same limit) and the row says `smoke_rolled_back_queued`; audit `theme.smoke_failed.rolled_back = queued`.
+- `ThemeRollbackJob` carries the state it was decided on (files: the broken `pinned_sha` and the target `previous_pinned_sha`; sync: the `last_sync_task_id` to undo). If the row changed before it runs (a newer update or sync), it does nothing and writes `theme.rollback_skipped_stale`, so a healthy newer change is never undone.
+- While a rollback is pending (its unique lock held), update (panel, MCP `update_theme`, fleet), sync, assign and reinstall are refused with `sites.theme_flash.rollback_pending`; webhook auto-update skips the site.
+- Assign / reinstall probe the install, update and rollback unique locks whatever the row status says (a queued update on an `active` row also blocks). A row in `installing` / `updating` that no attempt touched for `max(300 s, 2 × retry_after)` has no live job: its install / update locks are force-released and audited `theme.job_lock_released_stale` (each attempt `touch()`es the row). `ThemeInstallJob::failed()` also drops the install progress.
+- `update_theme_fleet` (`dry_run: false`) reports each site `status: queued | will_retry | failed`; `will_retry` = the row is mid-update and its latest theme audit is `theme.sync_locked` with `operation = update`. On an async queue the job has not run when the tool answers, so the first run shows `queued`; `will_retry` shows from the next run (and in `list_site_activity`).
 
 ### Send to site again and Remove
 

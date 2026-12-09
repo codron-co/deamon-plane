@@ -16,6 +16,17 @@ return [
         'http' => 'Theme agent returned HTTP :status.',
         'active' => 'The active theme cannot be removed. Activate another theme on the site first.',
         'protected' => 'The system theme cannot be removed.',
+        'sync_locked' => 'Another theme sync or cleanup is running on this site; nothing changed. Try again in a minute or two.',
+        'sync_locked_exhausted' => 'The site’s theme sync or cleanup kept running, so the operation could not run (:operation, :attempts attempts). Try again later.',
+        'sync_lock_operations' => [
+            'install' => 'install',
+            'update' => 'update',
+            'activate' => 'activation',
+            'sync' => 'content sync',
+            'rollback_files' => 'theme files rollback',
+            'rollback_sync' => 'sync rollback',
+        ],
+        'sync_locked_will_retry' => 'A theme sync or cleanup is running on the site; the update is queued and retries every :seconds s, at most :retries times.',
     ],
     'admin' => [
         'too_old' => 'CMS agent is too old for admin management (needs Deamon 1.2.13+).',

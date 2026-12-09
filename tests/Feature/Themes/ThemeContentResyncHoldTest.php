@@ -4,14 +4,17 @@ namespace Tests\Feature\Themes;
 
 use App\Enums\OpsRole;
 use App\Enums\SiteStatus;
+use App\Enums\ThemeInstallationStatus;
 use App\Jobs\ThemeInstallJob;
 use App\Models\Site;
 use App\Models\SiteThemeInstallation;
 use App\Models\Theme;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Bus\UniqueLock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -83,12 +86,21 @@ class ThemeContentResyncHoldTest extends TestCase
             ->assertSessionHas('error', __('sites.theme_flash.resync_on_hold'));
         Bus::assertDispatchedTimes(ThemeInstallJob::class, 1);
 
-        // Files only (sync off) still go through: a new ref without a content import.
+        // The first install job is still queued (faked bus): a new assign would be
+        // dropped by the unique job, so it is refused instead of audited as started.
+        $installation = SiteThemeInstallation::query()->where('theme_id', $theme->id)->firstOrFail();
+        $this->actingAs($this->operator())
+            ->post(route('ops.sites.themes.assign', $site), ['theme_id' => 'izyem', 'ref' => 'v2', 'activate' => true, 'confirmed' => true, 'sync' => false])
+            ->assertSessionHas('error', __('sites.theme_flash.job_busy'));
+
+        // Once that job finished, files only (sync off) still go through: a new ref without a content import.
+        Cache::lock(UniqueLock::getKey(new ThemeInstallJob($installation->id)))->forceRelease();
+        $installation->forceFill(['status' => ThemeInstallationStatus::Active])->save();
         $this->actingAs($this->operator())
             ->post(route('ops.sites.themes.assign', $site), ['theme_id' => 'izyem', 'ref' => 'v2', 'activate' => true, 'confirmed' => true, 'sync' => false])
             ->assertSessionHas('status');
-        // (ThemeInstallJob is unique per installation, so the faked bus keeps one push.)
-        $this->assertSame('v2', SiteThemeInstallation::query()->where('theme_id', $theme->id)->value('ref'));
+        Bus::assertDispatchedTimes(ThemeInstallJob::class, 2);
+        $this->assertSame('v2', $installation->fresh()->ref);
     }
 
     public function test_hold_off_restores_the_old_behaviour(): void

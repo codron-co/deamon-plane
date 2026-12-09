@@ -2,13 +2,16 @@
 
 namespace App\Mcp\Tools;
 
+use App\Enums\ThemeInstallationStatus;
 use App\Mcp\McpContext;
 use App\Mcp\McpException;
 use App\Mcp\McpModels;
 use App\Mcp\McpTool;
 use App\Mcp\OpsRouteInvoker;
+use App\Models\AuditLog;
 use App\Models\McpToken;
 use App\Models\SiteThemeInstallation;
+use App\Services\Agent\ControlPlaneAgentContract;
 
 /**
  * Update one theme on every site whose active install is behind the catalog.
@@ -23,7 +26,7 @@ class UpdateThemeFleetTool implements McpTool
 
     public function description(): string
     {
-        return 'Update a theme to the catalog\'s latest version on every site whose active install is behind (or only `sites`). Dry run unless `dry_run: false`. Update the `test` site first with update_theme, check it, then run this. Each site queues its own theme update job.';
+        return 'Update a theme to the catalog\'s latest version on every site whose active install is behind (or only `sites`). Dry run unless `dry_run: false`. Update the `test` site first with update_theme, check it, then run this. Each site queues its own theme update job; a site whose CMS answers theme_sync_locked is reported `status: will_retry` and its job retries by itself (every 60 s, at most 10 times).';
     }
 
     public function ability(): string
@@ -85,6 +88,15 @@ class UpdateThemeFleetTool implements McpTool
                 );
                 $row['ok'] = $result['ok'];
                 $row['message'] = $result['message'];
+                $row['status'] = $result['ok'] ? 'queued' : 'failed';
+
+                if ($result['ok'] && $this->waitingOnSyncLock($installation)) {
+                    $row['status'] = 'will_retry';
+                    $row['message'] = (string) __('agent.theme.sync_locked_will_retry', [
+                        'seconds' => ControlPlaneAgentContract::THEME_SYNC_LOCK_RETRY_SECONDS,
+                        'retries' => ControlPlaneAgentContract::THEME_SYNC_LOCK_MAX_RETRIES,
+                    ]);
+                }
             }
 
             $rows[] = $row;
@@ -100,5 +112,33 @@ class UpdateThemeFleetTool implements McpTool
                 ? 'Show the user this list; after they agree call again with dry_run: false.'
                 : null,
         ];
+    }
+
+    /**
+     * The site's update job met CMS 409 theme_sync_locked and released itself for
+     * a later attempt (or was already waiting from an earlier run): the row is still
+     * mid-update and its latest theme audit is the update's lock. A sync queue runs
+     * the job inline; on an async queue the job has not run when this answers, so
+     * the first fleet run shows `queued` and `will_retry` appears from the next run
+     * (or in list_site_activity) while the job waits.
+     */
+    private function waitingOnSyncLock(SiteThemeInstallation $installation): bool
+    {
+        $installation->refresh();
+        if (! in_array($installation->status, [ThemeInstallationStatus::Installing, ThemeInstallationStatus::Updating], true)) {
+            return false;
+        }
+
+        $latest = $installation->site?->auditLogs()
+            ->where('action', 'like', 'theme.%')
+            ->where('after->theme_id', $installation->theme?->theme_id)
+            // As long as an update job may still be waiting (its unique lock).
+            ->where('created_at', '>=', now()->subSeconds(2400))
+            ->latest('id')
+            ->first(['action', 'after']);
+
+        return $latest instanceof AuditLog
+            && $latest->action === 'theme.sync_locked'
+            && ($latest->after['operation'] ?? null) === 'update';
     }
 }
