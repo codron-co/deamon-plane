@@ -49,7 +49,14 @@ class ThemeWebhookFanout
             }
 
             $delay = (int) floor($index / $concurrency) * 10;
-            $this->rollout->updateToLatest($installation, null, null, fromWebhook: true, delaySeconds: $delay);
+            try {
+                $this->rollout->updateToLatest($installation, null, null, fromWebhook: true, delaySeconds: $delay);
+            } catch (ThemeRolloutException) {
+                // A storefront rollback is pending on this site; the next push updates it.
+                $skipped++;
+
+                continue;
+            }
             $fanout++;
             $index++;
 

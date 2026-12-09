@@ -137,13 +137,63 @@ class ThemeStorefrontGuardTest extends TestCase
 
         // The lock is gone: the queued rollback puts the previous commit back.
         $locked = false;
-        $retry = (new ThemeRollbackJob($queued->installationId, $queued->change, $queued->pages))->withFakeQueueInteractions();
+        $this->assertSame('bbb222', $queued->expectedSha);
+        $this->assertSame('aaa111', $queued->targetSha);
+        $retry = $queued->withFakeQueueInteractions();
         $retry->handle(app(ThemeRolloutService::class));
 
         $installation->refresh();
         $this->assertSame('aaa111', $installation->pinned_sha);
         $this->assertSame(ThemeInstallationStatus::Error, $installation->status);
         $this->assertSame(__('sites.theme_flash.smoke_rolled_back_files', ['pages' => '/timeline → 500']), $installation->last_error);
+    }
+
+    public function test_a_delayed_rollback_does_not_undo_a_newer_update(): void
+    {
+        [$site, $installation] = $this->installation(['pinned_sha' => 'aaa111'], ['latest_sha' => 'bbb222']);
+        Bus::fake([ThemeRollbackJob::class]);
+        $updates = [];
+
+        Http::fake(function (Request $request) use (&$updates) {
+            $url = $request->url();
+            if (str_ends_with($url, '/internal/control/v1/themes/update')) {
+                $updates[] = $request->data()['sha'] ?? null;
+
+                return count($updates) > 1
+                    ? Http::response(['ok' => false, 'error' => 'theme_sync_locked', 'retryable' => true], 409)
+                    : Http::response(['ok' => true, 'theme_id' => 'moonagro', 'sha' => 'bbb222'], 200);
+            }
+            if (str_ends_with($url, '/internal/control/v1/health')) {
+                return Http::response($this->healthPayload(inSync: true), 200);
+            }
+
+            return Http::response('ok', $url === self::HOST.'/timeline' ? 500 : 200);
+        });
+
+        $this->actingAs($this->operator())
+            ->post(route('ops.sites.themes.update', [$site, $installation]))
+            ->assertRedirect();
+
+        $queued = null;
+        Bus::assertDispatched(ThemeRollbackJob::class, function (ThemeRollbackJob $job) use (&$queued): bool {
+            $queued = $job;
+
+            return true;
+        });
+
+        // Meanwhile the theme moved on to a healthy C.
+        $installation->refresh()->forceFill(['pinned_sha' => 'ccc333', 'previous_pinned_sha' => 'bbb222', 'status' => ThemeInstallationStatus::Active, 'last_error' => null])->save();
+        $sent = count($updates);
+
+        $queued->withFakeQueueInteractions()->handle(app(ThemeRolloutService::class));
+
+        $this->assertCount($sent, $updates, 'no rollback call reached the site');
+        $installation->refresh();
+        $this->assertSame('ccc333', $installation->pinned_sha);
+        $this->assertSame(ThemeInstallationStatus::Active, $installation->status);
+        $audit = $site->auditLogs()->where('action', 'theme.rollback_skipped_stale')->first();
+        $this->assertNotNull($audit);
+        $this->assertSame('bbb222', $audit->after['expected_sha']);
     }
 
     public function test_update_with_a_healthy_storefront_stays_active(): void

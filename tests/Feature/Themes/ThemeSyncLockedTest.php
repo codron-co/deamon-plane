@@ -6,6 +6,7 @@ use App\Enums\OpsRole;
 use App\Enums\SiteStatus;
 use App\Enums\ThemeInstallationStatus;
 use App\Jobs\ThemeInstallJob;
+use App\Jobs\ThemeRollbackJob;
 use App\Jobs\ThemeSyncAfterDeployJob;
 use App\Jobs\ThemeUpdateJob;
 use App\Models\McpToken;
@@ -275,6 +276,94 @@ class ThemeSyncLockedTest extends TestCase
             ->post(route('ops.sites.themes.assign', $site), ['theme_id' => 'wetsan'])
             ->assertSessionHas('status');
         Queue::assertPushed(ThemeInstallJob::class);
+    }
+
+    public function test_a_delayed_sync_rollback_skips_a_newer_sync(): void
+    {
+        [$site, $installation] = $this->installation(status: ThemeInstallationStatus::Error);
+        $installation->forceFill(['last_sync_task_id' => '88'])->save();
+        Http::fake();
+
+        $job = (new ThemeRollbackJob($installation->id, 'sync', '/ → 500', taskId: '77'))->withFakeQueueInteractions();
+        $job->handle(app(ThemeRolloutService::class));
+
+        Http::assertNothingSent();
+        $job->assertNotReleased();
+        $this->assertSame('88', (string) $installation->fresh()->last_sync_task_id);
+        $this->assertSame('77', $site->auditLogs()->where('action', 'theme.rollback_skipped_stale')->firstOrFail()->after['expected_task_id']);
+    }
+
+    public function test_update_sync_assign_and_reinstall_wait_for_a_pending_rollback(): void
+    {
+        [$site, $installation] = $this->installation(status: ThemeInstallationStatus::Error);
+        Queue::fake();
+        Http::fake();
+        $held = Cache::lock(UniqueLock::getKey(new ThemeRollbackJob($installation->id, 'files')), 2400);
+        $this->assertTrue($held->get());
+        $operator = $this->operator();
+
+        foreach ([
+            fn () => $this->post(route('ops.sites.themes.update', [$site, $installation])),
+            fn () => $this->post(route('ops.sites.themes.sync', [$site, $installation])),
+            fn () => $this->post(route('ops.sites.themes.assign', $site), ['theme_id' => 'wetsan']),
+            fn () => $this->post(route('ops.sites.themes.reinstall', [$site, $installation])),
+        ] as $call) {
+            $this->actingAs($operator)->from(route('ops.sites.show', $site));
+            $call()->assertSessionHas('error', __('sites.theme_flash.rollback_pending'));
+        }
+
+        Queue::assertNothingPushed();
+        Http::assertNothingSent();
+        $this->assertFalse($site->auditLogs()->whereIn('action', ['theme.assign_started', 'theme.reinstall_started', 'theme.sync_failed'])->exists());
+    }
+
+    public function test_a_queued_update_job_blocks_assign_whatever_the_row_status(): void
+    {
+        [$site, $installation] = $this->installation(status: ThemeInstallationStatus::Active);
+        Queue::fake();
+        $this->assertTrue(Cache::lock(UniqueLock::getKey(new ThemeUpdateJob($installation->id)), 2400)->get());
+
+        $this->actingAs($this->operator())
+            ->from(route('ops.sites.show', $site))
+            ->post(route('ops.sites.themes.assign', $site), ['theme_id' => 'wetsan'])
+            ->assertSessionHas('error', __('sites.theme_flash.job_busy'));
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_a_dead_job_lock_on_a_stale_row_is_released(): void
+    {
+        [$site, $installation] = $this->installation(status: ThemeInstallationStatus::Installing);
+        Queue::fake();
+        $this->assertTrue(Cache::lock(UniqueLock::getKey(new ThemeInstallJob($installation->id)), 2400)->get());
+
+        // Recently touched: a live job may still hold the lock.
+        $this->actingAs($this->operator())
+            ->from(route('ops.sites.show', $site))
+            ->post(route('ops.sites.themes.assign', $site), ['theme_id' => 'wetsan'])
+            ->assertSessionHas('error', __('sites.theme_flash.job_busy'));
+
+        SiteThemeInstallation::query()->whereKey($installation->id)->update(['updated_at' => now()->subHour()]);
+
+        $this->actingAs($this->operator())
+            ->from(route('ops.sites.show', $site))
+            ->post(route('ops.sites.themes.assign', $site), ['theme_id' => 'wetsan'])
+            ->assertSessionHas('status');
+
+        Queue::assertPushed(ThemeInstallJob::class);
+        $audit = $site->auditLogs()->where('action', 'theme.job_lock_released_stale')->firstOrFail();
+        $this->assertSame(['ThemeInstallJob'], $audit->after['jobs']);
+    }
+
+    public function test_failed_install_job_drops_its_progress(): void
+    {
+        [, $installation] = $this->installation(status: ThemeInstallationStatus::Installing);
+        Cache::put('theme-install-progress:'.$installation->id, ['install', 'activate'], 2400);
+
+        (new ThemeInstallJob($installation->id))->failed(null);
+
+        $this->assertFalse(Cache::has('theme-install-progress:'.$installation->id));
+        $this->assertSame(ThemeInstallationStatus::Error, $installation->fresh()->status);
     }
 
     public function test_a_retry_the_lock_did_not_cause_fails_the_job(): void

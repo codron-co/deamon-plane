@@ -21,6 +21,7 @@ use App\Services\GitHub\GitHubCredentialsException;
 use Illuminate\Bus\UniqueLock;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ThemeRolloutService
 {
@@ -166,6 +167,8 @@ class ThemeRolloutService
             return;
         }
 
+        $this->assertNoRollbackPending($installation);
+
         if ($this->versions->shouldSkip($site, $theme)) {
             $site->auditLogs()->create([
                 'actor_user_id' => $actor?->id,
@@ -234,6 +237,8 @@ class ThemeRolloutService
         if (! $site->hasAgentSecret()) {
             throw new ThemeRolloutException('Site has no agent secret.');
         }
+
+        $this->assertNoRollbackPending($installation);
 
         try {
             $this->assertContentSyncAllowed($site, $theme);
@@ -450,6 +455,8 @@ class ThemeRolloutService
         $installation->status = ThemeInstallationStatus::Installing;
         $installation->last_error = null;
         $installation->save();
+        // Every attempt (also a sync-lock retry) marks the row alive for releaseStaleJobLocks.
+        $installation->touch();
 
         // A sync-lock retry resumes after the steps an earlier attempt finished:
         // the files stay at the SHA that attempt installed and activation is not
@@ -559,6 +566,7 @@ class ThemeRolloutService
         $installation->status = ThemeInstallationStatus::Updating;
         $installation->last_error = null;
         $installation->save();
+        $installation->touch();
 
         $payload = $this->themePayload($theme, $installation, preferLatest: true);
         $result = $this->healMissing($site, $theme, $actor, $ip, fn (): ThemeAgentResult => $this->agent->updateTheme($site, $payload));
@@ -692,8 +700,15 @@ class ThemeRolloutService
                 return 'sync';
             }
         } catch (ThemeSyncLockedException) {
-            ThemeRollbackJob::dispatch($installation->id, $change === 'update' ? 'files' : 'sync', $pages)
-                ->delay(now()->addSeconds(ControlPlaneAgentContract::THEME_SYNC_LOCK_RETRY_SECONDS));
+            $installation->refresh();
+            ThemeRollbackJob::dispatch(
+                $installation->id,
+                $change === 'update' ? 'files' : 'sync',
+                $pages,
+                expectedSha: $installation->pinned_sha,
+                targetSha: $installation->previous_pinned_sha,
+                taskId: $installation->last_sync_task_id !== null ? (string) $installation->last_sync_task_id : null,
+            )->delay(now()->addSeconds(ControlPlaneAgentContract::THEME_SYNC_LOCK_RETRY_SECONDS));
 
             return 'queued';
         } catch (ThemeRolloutException) {
@@ -1112,27 +1127,92 @@ class ThemeRolloutService
     }
 
     /**
-     * Refuses a second assign / reinstall while this installation's install or
-     * update job is still queued, running or waiting on a sync lock: the unique
-     * job would drop the new dispatch, yet the audit would say it started.
+     * Refuses a second assign / reinstall while this installation's install,
+     * update or rollback job is queued, running or waiting on a sync lock (its
+     * unique lock is held, whatever the row's status says): the unique job would
+     * drop the new dispatch, yet the audit would say it started.
      */
     private function assertNoThemeJobRunning(SiteThemeInstallation $installation): void
     {
-        if (! in_array($installation->status, [
-            ThemeInstallationStatus::Pending,
-            ThemeInstallationStatus::Installing,
-            ThemeInstallationStatus::Updating,
-        ], true)) {
+        $this->releaseStaleJobLocks($installation);
+        $this->assertNoRollbackPending($installation);
+
+        foreach ([new ThemeInstallJob($installation->id), new ThemeUpdateJob($installation->id)] as $job) {
+            if (self::uniqueLockHeld($job)) {
+                throw new ThemeRolloutException((string) __('sites.theme_flash.job_busy'));
+            }
+        }
+    }
+
+    /**
+     * A storefront rollback is waiting for the site's sync lock: a new update,
+     * sync or assign would be undone by it (or undo it), so refuse until it ran.
+     */
+    private function assertNoRollbackPending(SiteThemeInstallation $installation): void
+    {
+        if (self::uniqueLockHeld(new ThemeRollbackJob($installation->id, 'files'))) {
+            throw new ThemeRolloutException((string) __('sites.theme_flash.rollback_pending'));
+        }
+    }
+
+    /**
+     * A job killed without failed() (worker lost, process OOM) keeps its unique
+     * lock for uniqueFor (40 min). A row still installing / updating that no
+     * attempt touched for 2 × retry_after has no live job behind it: free the
+     * install and update locks so the operator can start again.
+     */
+    private function releaseStaleJobLocks(SiteThemeInstallation $installation): void
+    {
+        if (! in_array($installation->status, [ThemeInstallationStatus::Installing, ThemeInstallationStatus::Updating], true)) {
             return;
         }
 
-        foreach ([new ThemeInstallJob($installation->id), new ThemeUpdateJob($installation->id)] as $job) {
-            $probe = Cache::lock(UniqueLock::getKey($job), 1);
-            if (! $probe->get()) {
-                throw new ThemeRolloutException((string) __('sites.theme_flash.job_busy'));
-            }
-            $probe->release();
+        $connection = (string) config('queue.default');
+        $staleAfter = max(300, 2 * (int) config('queue.connections.'.$connection.'.retry_after', 90));
+        if ($installation->updated_at === null || $installation->updated_at->gt(now()->subSeconds($staleAfter))) {
+            return;
         }
+
+        $released = [];
+        foreach ([new ThemeInstallJob($installation->id), new ThemeUpdateJob($installation->id)] as $job) {
+            if (self::uniqueLockHeld($job)) {
+                Cache::lock(UniqueLock::getKey($job))->forceRelease();
+                $released[] = class_basename($job);
+            }
+        }
+
+        if ($released === []) {
+            return;
+        }
+
+        Log::warning('Released a stale theme job lock', [
+            'installation_id' => $installation->id,
+            'jobs' => $released,
+            'updated_at' => $installation->updated_at->toIso8601String(),
+        ]);
+
+        $installation->site?->auditLogs()->create([
+            'actor_user_id' => null,
+            'action' => 'theme.job_lock_released_stale',
+            'after' => [
+                'theme_id' => $installation->theme?->theme_id,
+                'status' => $installation->status->value,
+                'jobs' => $released,
+                'stale_after_seconds' => $staleAfter,
+            ],
+            'ip' => null,
+        ]);
+    }
+
+    private static function uniqueLockHeld(object $job): bool
+    {
+        $probe = Cache::lock(UniqueLock::getKey($job), 1);
+        if (! $probe->get()) {
+            return true;
+        }
+        $probe->release();
+
+        return false;
     }
 
     /**
@@ -1162,7 +1242,13 @@ class ThemeRolloutService
 
     private static function forgetInstallProgress(SiteThemeInstallation $installation): void
     {
-        Cache::forget(self::INSTALL_PROGRESS_KEY.$installation->id);
+        self::clearInstallProgress((string) $installation->id);
+    }
+
+    /** ThemeInstallJob::failed() drops what a dead install left behind. */
+    public static function clearInstallProgress(string $installationId): void
+    {
+        Cache::forget(self::INSTALL_PROGRESS_KEY.$installationId);
     }
 
     /**

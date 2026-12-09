@@ -34,12 +34,21 @@ class ThemeRollbackJob implements ShouldBeUnique, ShouldQueue
     public int $uniqueFor = 2400;
 
     /**
+     * The state the rollback was decided on. A later update or sync changed the
+     * row in the meantime: undoing then would break a newer, healthy change.
+     *
      * @param  'files'|'sync'  $change
+     * @param  string|null  $expectedSha  files: the broken commit still installed
+     * @param  string|null  $targetSha  files: the commit to go back to
+     * @param  string|null  $taskId  sync: the sync task to undo
      */
     public function __construct(
         public readonly string $installationId,
         public readonly string $change,
         public readonly string $pages = '',
+        public readonly ?string $expectedSha = null,
+        public readonly ?string $targetSha = null,
+        public readonly ?string $taskId = null,
     ) {}
 
     public function uniqueId(): string
@@ -55,6 +64,27 @@ class ThemeRollbackJob implements ShouldBeUnique, ShouldQueue
 
         $installation = SiteThemeInstallation::query()->find($this->installationId);
         if ($installation === null) {
+            return;
+        }
+
+        if ($this->isStale($installation)) {
+            $this->forgetSyncLockRetries();
+            $installation->site?->auditLogs()->create([
+                'actor_user_id' => null,
+                'action' => 'theme.rollback_skipped_stale',
+                'after' => [
+                    'theme_id' => $installation->theme?->theme_id,
+                    'change' => $this->change,
+                    'expected_sha' => $this->expectedSha,
+                    'target_sha' => $this->targetSha,
+                    'expected_task_id' => $this->taskId,
+                    'pinned_sha' => $installation->pinned_sha,
+                    'previous_pinned_sha' => $installation->previous_pinned_sha,
+                    'last_sync_task_id' => $installation->last_sync_task_id,
+                ],
+                'ip' => null,
+            ]);
+
             return;
         }
 
@@ -85,5 +115,16 @@ class ThemeRollbackJob implements ShouldBeUnique, ShouldQueue
         $installation->status = ThemeInstallationStatus::Error;
         $installation->last_error = (string) __('sites.theme_flash.smoke_rolled_back_'.$this->change, ['pages' => $this->pages]);
         $installation->save();
+    }
+
+    private function isStale(SiteThemeInstallation $installation): bool
+    {
+        if ($this->change === 'files') {
+            return $this->expectedSha === null
+                || (string) $installation->pinned_sha !== $this->expectedSha
+                || (string) $installation->previous_pinned_sha !== (string) $this->targetSha;
+        }
+
+        return $this->taskId === null || (string) $installation->last_sync_task_id !== $this->taskId;
     }
 }

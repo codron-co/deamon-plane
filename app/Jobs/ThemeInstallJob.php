@@ -79,6 +79,9 @@ class ThemeInstallJob implements ShouldBeUnique, ShouldQueue
      */
     public function failed(?Throwable $exception): void
     {
+        ThemeRolloutService::clearInstallProgress($this->installationId);
+        $this->forgetSyncLockRetries();
+
         $installation = SiteThemeInstallation::query()->find($this->installationId);
         if ($installation === null || ! in_array($installation->status, [ThemeInstallationStatus::Installing, ThemeInstallationStatus::Updating], true)) {
             return;

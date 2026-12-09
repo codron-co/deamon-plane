@@ -711,6 +711,7 @@ return [
         'smoke_rolled_back_sync' => 'The storefront errored after the sync (:pages), so the rows it changed were restored.',
         'smoke_rolled_back_queued' => 'The storefront errored after the change (:pages). A theme sync is running on the site, so the rollback is queued and retries every 60 s, at most 10 times.',
         'job_busy' => 'An install or update job for this theme is still running (it may be waiting for the site’s theme sync lock). Try again when it finishes.',
+        'rollback_pending' => 'A storefront rollback is pending on this site (waiting for the theme sync lock). Try again after it ran.',
         'smoke_core_stale' => 'The storefront errors (:pages) because the site’s core theme is older than its CMS. The app is being restarted to refresh it; the theme change stays.',
     ],
     'flash' => [

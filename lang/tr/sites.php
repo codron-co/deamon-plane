@@ -712,6 +712,7 @@ return [
         'smoke_rolled_back_sync' => 'Senkrondan sonra vitrin hata verdi (:pages); senkronun değiştirdiği kayıtlar geri yüklendi.',
         'smoke_rolled_back_queued' => 'Değişiklikten sonra vitrin hata verdi (:pages). Sitede tema senkronu sürdüğü için geri alma kuyruğa alındı; 60 sn arayla en çok 10 kez denenecek.',
         'job_busy' => 'Bu tema için önceki kurulum ya da güncelleme işi hâlâ sürüyor (sitede tema senkronu kilidi bekleniyor olabilir). Bitince yeniden deneyin.',
+        'rollback_pending' => 'Bu sitede vitrin hatası yüzünden bekleyen bir geri alma var (tema senkronu kilidi bekleniyor). Geri alma bitince yeniden deneyin.',
         'smoke_core_stale' => 'Vitrin hata veriyor (:pages) çünkü sitenin çekirdek teması CMS’ten eski. Yenilemek için uygulama yeniden başlatılıyor; tema değişikliği yerinde kalıyor.',
     ],
     'flash' => [

@@ -49,7 +49,11 @@ class SiteThemeController extends Controller
         $this->assertInstallation($site, $installation);
         $this->authorize('assign', Theme::class);
 
-        $rollout->updateToLatest($installation, $request->user(), $request->ip());
+        try {
+            $rollout->updateToLatest($installation, $request->user(), $request->ip());
+        } catch (ThemeRolloutException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
 
         return back()->with('status', __('sites.theme_flash.update_queued'));
     }
