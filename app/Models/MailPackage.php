@@ -119,6 +119,15 @@ class MailPackage extends Model
         ]);
     }
 
+    /**
+     * The free package: the default one (a site without mail_package_id) or the
+     * seeded `free` slug. Launch tools open mailboxes only on a paid package.
+     */
+    public function isFree(): bool
+    {
+        return (bool) $this->is_default || $this->slug === 'free';
+    }
+
     public static function forSite(Site $site): self
     {
         if (filled($site->mail_package_id)) {

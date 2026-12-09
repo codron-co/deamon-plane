@@ -20,6 +20,9 @@ Route::post('/sites/{site}/comail/domains/{comailDomain}/dns', [SiteComailOpsCon
 Route::post('/sites/{site}/comail/domains/{comailDomain}/check', [SiteComailOpsController::class, 'checkDns'])->name('ops.sites.comail.dns.check');
 Route::post('/sites/{site}/comail/domains/{comailDomain}/activate', [SiteComailOpsController::class, 'activate'])->name('ops.sites.comail.activate');
 Route::post('/sites/{site}/comail/configure', [SiteComailOpsController::class, 'configure'])->name('ops.sites.comail.configure');
+// Launch steps (MCP create_site_mailbox / set_catch_all; no password is ever returned).
+Route::post('/sites/{site}/comail/mailboxes', [SiteComailOpsController::class, 'storeMailbox'])->name('ops.sites.comail.mailboxes.store');
+Route::put('/sites/{site}/comail/catch-all', [SiteComailOpsController::class, 'catchAll'])->name('ops.sites.comail.catch-all');
 Route::post('/sites/{site}/comail/share-group', [SiteComailOpsController::class, 'shareGroup'])->name('ops.sites.comail.share-group');
 
 // CoMail mailboxes: the card's lazy list, the Super Admin mailbox page with its

@@ -108,6 +108,8 @@ return [
         'errors' => [
             'no_server' => 'CoMail sunucusu tanımlı değil.',
             'failed' => 'CoMail işlemi başarısız: :message',
+            'mailbox_domain' => ':domain bu sitenin etkin bir CoMail alan adı değil.',
+            'free_package' => 'Ücretsiz pakette kurulumda kutu açılmaz; mail paketi gerekli.',
         ],
         'flash' => [
             'package_saved' => 'Paket kaydedildi; sınırlar CoMail alan adlarına uygulanıyor.',
@@ -115,6 +117,9 @@ return [
             'dns_applied' => ':domain için eksik DNS kayıtları yazıldı.',
             'dns_checked' => ':domain DNS denetimi: :ok/:total kayıt doğru.',
             'activated' => ':domain için MX CoMail’e geçirildi.',
+            'mailbox_created' => ':address açıldı. Şifresini kimse bilmiyor; site yöneticisi CMS’te Mail > Posta kutuları > Şifre sıfırla ile belirler.',
+            'mailbox_exists' => ':address zaten var; değişiklik yapılmadı.',
+            'catch_all_saved' => ':domain için tümünü yakala kaydedildi.',
         ],
     ],
     'mailboxes' => [

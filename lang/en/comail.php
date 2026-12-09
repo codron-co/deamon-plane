@@ -108,6 +108,8 @@ return [
         'errors' => [
             'no_server' => 'No CoMail server is configured.',
             'failed' => 'CoMail request failed: :message',
+            'mailbox_domain' => ':domain is not an active CoMail domain of this site.',
+            'free_package' => 'The free package gets no mailbox at launch; a mail package is required.',
         ],
         'flash' => [
             'package_saved' => 'Package saved; limits are being applied to the CoMail domains.',
@@ -115,6 +117,9 @@ return [
             'dns_applied' => 'Missing DNS records for :domain were written.',
             'dns_checked' => 'DNS check for :domain: :ok/:total records correct.',
             'activated' => 'MX for :domain now points to CoMail.',
+            'mailbox_created' => ':address was created. Nobody knows its password; the site admin sets it in the CMS (Mail > Mailboxes > Reset password).',
+            'mailbox_exists' => ':address already exists; nothing changed.',
+            'catch_all_saved' => 'Catch-all saved for :domain.',
         ],
     ],
     'mailboxes' => [

@@ -6,14 +6,21 @@ use App\Models\AuditLog;
 use App\Models\CloudflareSetting;
 use App\Models\DatabaseServer;
 use App\Models\Deployment;
+use App\Models\MailPackage;
 use App\Models\MailServer;
 use App\Models\OpsBackgroundJob;
 use App\Models\RedisServer;
 use App\Models\Site;
+use App\Models\SiteComailDomain;
 use App\Models\SiteDomain;
 use App\Models\SiteThemeInstallation;
 use App\Models\Theme;
 use App\Models\User;
+use App\Services\Comail\ComailCollector;
+use App\Services\Comail\ComailDirectory;
+use App\Services\Comail\ComailException;
+use App\Services\Comail\MailcowClient;
+use App\Services\Comail\MailcowException;
 use App\Services\Databases\SiteRedisPlacement;
 use BackedEnum;
 use DateTimeInterface;
@@ -52,6 +59,57 @@ final class McpPresenter
             'latest_deployment' => $deployment instanceof Deployment ? self::deployment($deployment) : null,
             'archived' => $site->trashed(),
         ];
+    }
+
+    /**
+     * CoMail state for get_site: the site's own domains (MX, catch-all), the
+     * package (free or paid) and the mailbox count. mailcow is read only when an
+     * active domain exists; a read failure becomes `error`, never a tool error.
+     * No passwords, no outgoing copies (those are the customer's, CMS only).
+     *
+     * @return array<string, mixed>
+     */
+    private static function comail(Site $site): array
+    {
+        $package = MailPackage::forSite($site);
+        $rows = SiteComailDomain::query()->where('site_id', $site->id)->orderByDesc('is_primary')->orderBy('domain')->get();
+        $out = [
+            'package' => ['name' => (string) $package->name, 'slug' => (string) $package->slug, 'free' => $package->isFree()],
+            'domains' => $rows->map(fn (SiteComailDomain $row): array => [
+                'domain' => (string) $row->domain,
+                'is_primary' => (bool) $row->is_primary,
+                'status' => (string) $row->status,
+                'mx_active' => $row->mxActive(),
+                'catch_all' => null,
+            ])->values()->all(),
+            'mailboxes' => 0,
+        ];
+
+        if (! $rows->contains(fn (SiteComailDomain $row): bool => $row->isActive())) {
+            return $out;
+        }
+
+        $server = MailServer::comail();
+        if (! $server instanceof MailServer) {
+            return $out + ['error' => 'No CoMail server is configured.'];
+        }
+
+        try {
+            $directory = new ComailDirectory($site, MailcowClient::forServer($server), shared: true);
+            $collector = app(ComailCollector::class);
+            $mailboxes = $collector->mailboxAddresses($directory);
+            $out['mailboxes'] = count($directory->own()->mailboxes());
+            foreach ($out['domains'] as $i => $domain) {
+                if ($directory->ownsDomain($domain['domain'])) {
+                    $row = $collector->catchAllRow($collector->catchAlias($directory, $domain['domain']), $mailboxes);
+                    $out['domains'][$i]['catch_all'] = ['target' => $row['target'], 'active' => $row['active'], 'external' => $row['external']];
+                }
+            }
+        } catch (MailcowException|ComailException $exception) {
+            $out['error'] = 'CoMail could not be read: '.$exception->getMessage();
+        }
+
+        return $out;
     }
 
     /**
@@ -109,6 +167,7 @@ final class McpPresenter
                 'error' => $site->mail_configure_error,
                 'platform_recipient' => $site->platform_mail_recipient,
             ],
+            'comail' => self::comail($site),
             'database' => [
                 'server' => DatabaseServer::query()->find($site->database_server_id)?->name,
                 'database' => $site->db_database,

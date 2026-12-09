@@ -52,6 +52,17 @@ Cursor / other clients (`mcp.json`):
 
 `list_site_modules` (`site`) reads the CMS module catalog live; `set_site_module` (`site`, `module`, `enabled`) turns one module on (installs it with its dependencies when needed) or off (data kept). Locked core modules cannot be turned off; sites on an older CMS answer `unsupported`. See [site-modules.md](site-modules.md).
 
+## CoMail
+
+Full rules in [comail.md](comail.md#launch-routes-ops--mcp).
+
+- `create_site_mailbox` (`write`, route `ops.sites.comail.mailboxes.store`): `site`, `local_part` (default `info`), `domain` (default the primary CoMail domain), `name` (default the site name), `quota_mb`. Paid package only (free → `free_package`); an existing mailbox answers `created: false`. The password is generated, written to mailcow with `force_pw_update` and returned nowhere.
+- `set_catch_all` (`write`, route `ops.sites.comail.catch-all`): `site`, `domain` (the site's own), `target` (an existing mailbox of the site), `enabled` (default true). Counts against the package alias limit.
+- `get_site` carries `comail`: `package{name, slug, free}`, `domains[{domain, is_primary, status, mx_active, catch_all{target, active, external}|null}]`, `mailboxes` (count). A mailcow read error becomes an `error` string instead of failing `get_site`.
+- Prompt `launch_site` has a CoMail step: paid package → `create_site_mailbox` (`info@`) → `set_catch_all` domain → `info@`. Tell the user nobody knows the password: the site admin sets it in the CMS (Mail > Posta kutuları > Şifre sıfırla) after the `create_site_admin` invite. If the domain's MX is elsewhere, mail will not arrive; `activate_comail_mx` only on explicit request.
+- Outgoing copies (BCC) have no tool (KVKK: the customer turns them on in the CMS).
+- A route used by MCP must never put a password or secret into the session flash: `OpsRouteInvoker` copies flash values into the MCP answer as `once`. These two routes answer JSON without flash.
+
 ## Adding a tool
 
 A new panel action usually needs only a `RouteTool` entry in `RouteToolCatalog`: route name, ability, JSON Schema properties, and `params` mapping route parameters to resolvers (`site`, `installation`, `site_domain`, `deployment`, `theme`, `cloudflare_account`, `zone`, `record`, `admin`, `rollout`). `McpEndpointTest::test_every_route_tool_points_at_a_registered_route` fails if a route is renamed. Write a `ReadTool` subclass only for data the panel has no JSON route for.

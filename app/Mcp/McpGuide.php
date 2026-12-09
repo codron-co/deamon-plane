@@ -25,6 +25,7 @@ final class McpGuide
             - Never write secrets you receive (generated admin passwords) anywhere except the reply to the user.
 
             New site: get_setup_options -> create_site -> provision_site -> wait for get_site status active (get_deployment for the build) -> give the user the Cloudflare nameservers -> assign_theme (activate, sync) -> create_site_admin (invite) -> set_publish_status published when the user says so -> confirm_site_dns once the customer switched nameservers. The prompt `launch_site` has the full checklist.
+            CoMail at launch (paid mail package only): create_site_mailbox (info@) -> set_catch_all to it. No password is ever returned; the site admin sets it in the CMS. Outgoing copies are the customer's choice in the CMS, never set them.
             TEXT;
     }
 
@@ -70,8 +71,9 @@ final class McpGuide
             6. check_site_health, then assign_theme {$theme} with activate and sync true. Poll get_site.themes until installed and active.
             7. create_site_admin for the customer (password_mode invite) when I give the e-mail.
             8. set_turnstile (interaction-only, all forms) and assign_mail_server if I ask for mail.
-            9. Keep the site as draft (maintenance page) until I say publish; then set_publish_status published.
-            10. When I say the nameservers were changed: confirm_site_dns (repeat later if not active yet), then check_site_live.
+            9. CoMail: does get_site.comail.package show a paid package (free: false)? Then create_site_mailbox (local_part info) -> set_catch_all for the domain -> info@<domain>. Tell me nobody knows the mailbox password: the site admin sets it in the CMS (Mail > Posta kutuları > Şifre sıfırla) after the create_site_admin invite. If the domain's MX is elsewhere (get_site.comail.domains[].mx_active false) mail will not arrive yet; activate_comail_mx only on my explicit request. On the free package skip this step and tell me.
+            10. Keep the site as draft (maintenance page) until I say publish; then set_publish_status published.
+            11. When I say the nameservers were changed: confirm_site_dns (repeat later if not active yet), then check_site_live.
             TEXT;
 
         return [

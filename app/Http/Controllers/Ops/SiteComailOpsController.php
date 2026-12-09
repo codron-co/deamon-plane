@@ -8,13 +8,18 @@ use App\Models\MailPackage;
 use App\Models\MailServer;
 use App\Models\Site;
 use App\Models\SiteComailDomain;
+use App\Services\Comail\ComailCollector;
+use App\Services\Comail\ComailDirectory;
 use App\Services\Comail\ComailDns;
 use App\Services\Comail\ComailDomainProvisioner;
 use App\Services\Comail\ComailException;
 use App\Services\Comail\ComailLimits;
+use App\Services\Comail\ComailMailboxService;
 use App\Services\Comail\ComailShareGroup;
 use App\Services\Comail\ComailSiteConfigurer;
+use App\Services\Comail\MailcowClient;
 use App\Services\Comail\MailcowException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -143,6 +148,129 @@ class SiteComailOpsController extends Controller
     }
 
     /**
+     * Launch step (MCP create_site_mailbox): a mailbox, `info@<primary CoMail
+     * domain>` by default, on one of the site's own domains. Only for a site with
+     * a paid package (the default "Ücretsiz" package answers 422 free_package).
+     * Plane makes a 16-character password, writes it to mailcow with
+     * force_pw_update=1 and forgets it: never in the answer, a flash, a log or
+     * the audit row. The site admin sets a password in the CMS (Mail > Posta
+     * kutuları > Şifre sıfırla). An existing mailbox answers `created: false`.
+     */
+    public function storeMailbox(Request $request, Site $site, ComailMailboxService $mailboxes, ComailLimits $limits): JsonResponse|RedirectResponse
+    {
+        $this->authorize('update', $site);
+
+        $validated = $request->validate([
+            'local_part' => ['nullable', 'string', 'max:64', 'regex:/\A[a-z0-9](?:[a-z0-9._+-]{0,62}[a-z0-9])?\z/i'],
+            'domain' => ['nullable', 'string', 'max:253'],
+            'name' => ['nullable', 'string', 'max:255'],
+            'quota_mb' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $local = strtolower(trim((string) ($validated['local_part'] ?? ''))) ?: 'info';
+        $domain = strtolower(trim((string) ($validated['domain'] ?? '')));
+
+        try {
+            $directory = $this->directory($site);
+            if ($domain === '') {
+                $domain = (string) $site->comailDomains()->where('is_primary', true)->value('domain');
+            }
+            if ($domain === '' || ! in_array($domain, $directory->ownDomains(), true)) {
+                throw new ComailException('domain_not_owned', __('comail.site.errors.mailbox_domain', ['domain' => $domain !== '' ? $domain : '-']));
+            }
+
+            $address = $local.'@'.$domain;
+            $existing = $directory->mailbox($address);
+            if ($existing !== null) {
+                return $this->answer($request, $site, [
+                    'created' => false,
+                    'mailbox' => $this->mailboxSummary($existing),
+                ], __('comail.site.flash.mailbox_exists', ['address' => $address]));
+            }
+
+            $package = $limits->package($site);
+            if ($package->isFree()) {
+                throw new ComailException('free_package', __('comail.site.errors.free_package'));
+            }
+
+            $name = trim((string) ($validated['name'] ?? ''));
+            // Generated, used once for mailcow and dropped: nobody knows it.
+            $created = $mailboxes->create(
+                $directory,
+                $local,
+                $domain,
+                $name !== '' ? $name : (string) $site->name,
+                ComailMailboxService::generatePassword(),
+                isset($validated['quota_mb']) ? (int) $validated['quota_mb'] : null,
+                forcePasswordChange: true,
+                sendWelcome: true,
+            );
+        } catch (ComailException|MailcowException $exception) {
+            return $this->failed($request, $site, $exception);
+        }
+
+        $this->audit($site, $request, 'comail.mailbox_created', [
+            'address' => $address,
+            'quota_mb' => $created['quota_mb'],
+            'welcome_mail' => $created['welcome_mail'],
+            'source' => 'ops',
+        ]);
+
+        return $this->answer($request, $site, [
+            'created' => true,
+            'mailbox' => $this->mailboxSummary($created['row']),
+            'next' => 'Nobody knows the password. The site admin sets it in the CMS: Mail > Posta kutuları > Şifre sıfırla.',
+        ], __('comail.site.flash.mailbox_created', ['address' => $address]), 201);
+    }
+
+    /**
+     * Launch step (MCP set_catch_all): the `@domain` catch-all of one of the
+     * site's own domains into one of its own mailboxes, on or off.
+     */
+    public function catchAll(Request $request, Site $site, ComailCollector $collector): JsonResponse|RedirectResponse
+    {
+        $this->authorize('update', $site);
+
+        $validated = $request->validate([
+            'domain' => ['required', 'string', 'max:253'],
+            'target' => ['nullable', 'string', 'email', 'max:320'],
+            'enabled' => ['required', 'boolean'],
+        ]);
+
+        try {
+            $result = $collector->setCatchAll(
+                $this->directory($site),
+                (string) $validated['domain'],
+                isset($validated['target']) ? (string) $validated['target'] : null,
+                (bool) $validated['enabled'],
+            );
+        } catch (ComailException|MailcowException $exception) {
+            return $this->failed($request, $site, $exception);
+        }
+
+        $domain = strtolower(trim((string) $validated['domain']));
+        if ($result['action'] !== 'unchanged') {
+            $this->audit($site, $request, 'comail.catch_all_updated', [
+                'domain' => $domain,
+                'action' => $result['action'],
+                'target' => $result['catch_all']['target'],
+                'active' => $result['catch_all']['active'],
+                'before' => $result['before'] === null ? null : [
+                    'target' => $result['before']['target'],
+                    'active' => $result['before']['active'],
+                ],
+                'source' => 'ops',
+            ]);
+        }
+
+        return $this->answer($request, $site, [
+            'domain' => $domain,
+            'action' => $result['action'],
+            'catch_all' => $result['catch_all'],
+        ], __('comail.site.flash.catch_all_saved', ['domain' => $domain]));
+    }
+
+    /**
      * Shared CoMail group (Super Admin): `share_with` puts this site in one group
      * with that site; `leave` takes it out (docs/modules/comail.md).
      */
@@ -175,6 +303,70 @@ class SiteComailOpsController extends Controller
         }
 
         return $this->back($site)->with('status', __('comail.site.share.flash.joined', ['site' => $other->name]));
+    }
+
+    /**
+     * The site's shared view (own domains + share group's mailboxes), like the CMS sees it.
+     */
+    private function directory(Site $site): ComailDirectory
+    {
+        $server = MailServer::comail();
+        if (! $server instanceof MailServer) {
+            throw new ComailException('comail_not_configured', __('comail.site.errors.no_server'));
+        }
+
+        return new ComailDirectory($site, MailcowClient::forServer($server), shared: true);
+    }
+
+    /**
+     * JSON for MCP / fetch callers, else back to the site card with the message.
+     * Never a password: the panel flash is read back into MCP answers (`once`).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function answer(Request $request, Site $site, array $data, string $message, int $status = 200): JsonResponse|RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => $message] + $data, $status);
+        }
+
+        return $this->back($site)->with('status', $message);
+    }
+
+    private function failed(Request $request, Site $site, ComailException|MailcowException $exception): JsonResponse|RedirectResponse
+    {
+        $message = $this->message($exception);
+        if ($request->expectsJson()) {
+            $code = $exception->error;
+            $status = $exception instanceof ComailException ? $exception->status : ($exception->isUnreachable() ? 502 : 422);
+
+            return response()->json([
+                'ok' => false,
+                'type' => $code === 'validation_failed' ? 'validation_error' : 'error',
+                'error' => $code,
+                'message' => $message,
+            ], $status);
+        }
+
+        return $this->back($site)->with('error', __('comail.site.errors.failed', ['message' => $message]));
+    }
+
+    /**
+     * @param  array<string, mixed>  $row  mailcow mailbox
+     * @return array{address: string, domain: string, name: string, quota_mb: int, active: bool, must_change_password: bool}
+     */
+    private function mailboxSummary(array $row): array
+    {
+        $address = strtolower((string) ($row['username'] ?? ''));
+
+        return [
+            'address' => $address,
+            'domain' => ComailDirectory::domainOf($address),
+            'name' => (string) ($row['name'] ?? ''),
+            'quota_mb' => ComailDirectory::bytesToMb($row['quota'] ?? 0),
+            'active' => ComailDirectory::isActive($row),
+            'must_change_password' => ComailDirectory::mustChangePassword($row),
+        ];
     }
 
     private function queueConfigure(Site $site, ComailSiteConfigurer $configurer): void

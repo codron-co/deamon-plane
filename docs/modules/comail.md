@@ -22,6 +22,9 @@ Contract (shared with the CMS repo): `C:\www\tek-seferlik-isler\comail\CONTRACT.
 - `ComailDirectory`: one site's view (domains, mailboxes, aliases). Every address/alias/sync job is checked against the site's own CoMail domains (plus its share group's with `shared: true`, see [Shared mail group](#shared-mail-group-ortak-posta-grubu)); a mailbox's internal alias row (address = goto) is not listed.
 - `ComailDns`: plan / apply / activate / check (below). `DnsResolver` interface (`NativeDnsResolver` wraps `dns_get_record`; tests bind a fake).
 - `ComailSiteConfigurer` + `ConfigureSiteComailJob` + `ReconcileComailPushJob` (hourly, :35).
+- `ComailMailboxService`: mailbox create shared by the CMS API (`POST /mailboxes`) and the ops/MCP launch route (`POST /sites/{site}/comail/mailboxes`): quota from the package of the site that owns the domain (`quotaForNewMailbox`), mailcow `add/mailbox`, optional welcome mail. The caller checks that the domain is reachable and the address is free, and never echoes, logs or audits the password. `generatePassword()` (16 chars: upper, lower, digit, one of `!#%*-_+=`) is also used by H-Posta migration and the ops bulk page.
+- `ComailCollector`: the Toplayıcı (catch-all and outgoing copy, see [Toplayıcı](#toplayıcı-catch-all-and-outgoing-copy-2026-12-09)): `state()`, `setCatchAll()`, `assertOwnTargets()`, `copies()` / `addCopy()` / `updateCopy()` / `deleteCopy()`.
+- `MailcowClient` BCC maps: `bccMaps()` (`GET /get/bcc/all`, filtered client side), `addBcc(local_dest, bcc_dest, type = sender, active = 1)`, `editBcc(id, attr)` (`bcc_dest`, `active`, `type`), `deleteBcc(ids[])`.
 - `ComailAutoreply`: builds the sieve prefilter (`script_desc = comail-autoreply`): `require ["vacation","date","relational"]; vacation :days 1 :subject "…" "…";`, optionally inside `if allof(currentdate :value "ge" "date" "Y-m-d", currentdate :value "le" …)`. User text only lands in quoted strings with `\` and `"` escaped and control characters removed; the settings read back come from a base64 JSON comment on line 1.
 
 ## Enrollment
@@ -70,7 +73,7 @@ Enabled while a CoMail server exists and the site has an active CoMail domain. Q
 
 Auth exactly like `/internal/site/v1/mail/*`: `X-Deamon-Site` + HMAC with that site's agent secret (`EnsureSiteMailSignature`), 60/min **per site** (`throttle:site-comail`, keyed by `X-Deamon-Site`, because every CMS calls from the same Coolify host IP). JSON in/out.
 
-Errors: `{"ok":false,"error":"<code>","message":"<Turkish>"}` — 422 `validation_failed`, `limit_mailboxes`, `limit_storage`, `limit_aliases`, `limit_domains`, `domain_not_owned`, `domain_has_mailboxes`, `comail_not_configured`, `provider_error`, `domain_not_in_comail` (H-Posta); 404 `not_found`; 502 `provider_unreachable`; 401 `unauthorized` (signature).
+Errors: `{"ok":false,"error":"<code>","message":"<Turkish>"}`: 422 `validation_failed`, `limit_mailboxes`, `limit_storage`, `limit_aliases`, `limit_domains`, `domain_not_owned`, `domain_has_mailboxes`, `comail_not_configured`, `provider_error`, `domain_not_in_comail` (H-Posta), `target_not_owned`, `mailbox_not_owned`, `limit_alias` (Toplayıcı); 404 `not_found`; 409 `copy_exists` (Toplayıcı); 502 `provider_unreachable`; 401 `unauthorized` (signature).
 
 Success bodies carry `"ok": true`. A single object (mailbox, alias, migration) is returned **flat and also under its name** (`{ok, address, …, mailbox: {address, …}}`), so either `json.address` or `json.mailbox.address` works. The domain row is flat only (its `domain` field is the name).
 
@@ -89,8 +92,9 @@ Success bodies carry `"ok": true`. A single object (mailbox, alias, migration) i
 | DELETE | `/mailboxes/{address}` | – | `{ok:true}` |
 | GET / PUT | `/mailboxes/{address}/autoreply` | `{enabled,subject,body,starts_on?,ends_on?}` (Y-m-d; subject/body required when enabled) | `{enabled,subject,body,starts_on,ends_on}` |
 | GET | `/aliases` | – | `{aliases[{id,address,goto[],active,kind:alias|forward|catchall}]}` |
-| POST | `/aliases` | `{address,goto[]}` (`local@D` or `@D`) | alias, 201 |
-| PATCH / DELETE | `/aliases/{id}` | `{goto?,active?}` | alias / `{ok:true}` |
+| POST | `/aliases` | `{address,goto[]}` (`local@D` or `@D`) | alias, 201. A new catch-all (`@D`) needs every `goto` to be one of the site's own mailboxes, else 422 `target_not_owned` (2026-12-09); normal forwards to outside addresses are unaffected. |
+| PATCH / DELETE | `/aliases/{id}` | `{goto?,active?}` | alias / `{ok:true}`. On a catch-all a changed `goto` must be own mailboxes (422 `target_not_owned`); an older outside target stays while only `active` changes. |
+| GET / PUT / POST / PATCH / DELETE | `/collector…` | | Toplayıcı, see [below](#toplayıcı-catch-all-and-outgoing-copy-2026-12-09) |
 | GET | `/migrations` | – | `{migrations[{id,mailbox,host,port,user,security,active,running,last_run_at,success,exit_status}]}` |
 | POST | `/migrations` | `{mailbox,host,port,user,password,security:SSL|TLS|PLAIN}` | migration, 201 |
 | DELETE | `/migrations/{id}` | – | `{ok:true}` |
@@ -137,7 +141,7 @@ mailcow shapes verified live (2026-10-26, version 2026-10): `get/spam-score/{a}`
 
 A new mailbox gets one setup guide, sent to the mailbox itself: "E-posta hesabınız hazır: ad@alan". Webmail button, iPhone/iPad, Android (Gmail), Outlook (desktop and mobile) as numbered steps, the server table (IMAP 993 SSL/TLS, SMTP 465 SSL/TLS or 587 STARTTLS, POP3 995, user name = full address, host = `MailServer::comailHostname()`), troubleshooting and `support@codron.co`. The password is never in the mail ("Şifrenizi hesabı açan yöneticiden alın"); with `force_password_change` it adds one note (log in on the web first and set the new password).
 
-- **When:** only `POST /mailboxes` (CMS Mail > Posta kutuları; Plane has no other create path). Not H-Posta migration (`hpostaMigrate` creates the box itself: those users already used the address), not `send_welcome: false`, not when platform mail is not ready.
+- **When:** `POST /mailboxes` (CMS Mail > Posta kutuları) and the ops/MCP launch route `POST /sites/{site}/comail/mailboxes` (always with `force_password_change`), both through `ComailMailboxService`. Not H-Posta migration (`hpostaMigrate` creates the box itself: those users already used the address), not `send_welcome: false`, not when platform mail is not ready.
 - **Switch:** Platform mail → Notifications → "CoMail welcome mail" (`PlatformNotificationCatalog::COMAIL_WELCOME` = `comail_welcome`, scope `comail`, **default off**). Global only: `siteDefinitions()` keeps it out of the per-site override panel; the CMS ignores the key in the push.
 - **Sending:** `ComailWelcome::queue()` dispatches `SendComailWelcomeMailJob` (default lane, 3 tries, backoff 60/300 s) after commit and never throws, so SMTP or queue trouble never fails the create (logged `comail.welcome_mail_*`, SMTP password redacted). The job sends `App\Mail\ComailWelcomeMail` over the `platform_ops` mailer (PlatformMailSetting SMTP, from `from_address` as "CodRon", reply-to support@codron.co).
 - **Content inputs** (`ComailWelcome::data()`): webmail = `ComailWebmailHost::forDomain()` (own `https://mail.<domain>` when usable, else base URL); Outlook "finds it itself" wording only when the domain's last DNS check saw `cname_autodiscover`/`srv_autodiscover` ok and MX is on CoMail. Failed logins: mailcow netfilter bans after repeated failures; the mail says "birkaç hatalı denemeden sonra yarım saat kadar" (mailcow default ban 1800 s; the live attempt count was not read).
@@ -149,8 +153,8 @@ A new mailbox gets one setup guide, sent to the mailbox itself: "E-posta hesabı
 - `/mail-servers`: provider select offers CoMail (mailcow): base URL (`https://`), mail hostname, API key (password input, never rendered). Creating a CoMail server needs `ops.danger`. **Bağlantıyı dene** = `GET /get/status/version`. The show page lists every CoMail domain. The provider of a saved server is fixed. Site mail-server selects and `mail_server_id` validation only offer Hostinger servers.
 - `/mail-packages` (Posta nav group): list, create, edit, delete (`ops.write`; delete `ops.danger`, never the default or a package in use). Editing re-applies limits to every site using it (`ApplyComailPackageJob`).
 - Site detail → Infrastructure → **CoMail (E-posta)** card (`#site-comail`): package select, domain table (status, DNS `ok/total`, MX chip), **DNS’i denetle**, **DNS uygula**, **MX’i CoMail’e geçir** (PlaneConfirm), add domain from the site's eligible hosts, **CMS’e tekrar gönder**. Gate: site `update`.
-- Audit: `mail_package.*`, `mail_server.*`, `comail.package_changed`, `comail.domain_added|removed|enrolled`, `comail.dns_applied`, `comail.mx_activated`, `comail.configure_requeued`, `comail.mailbox_*`, `comail.alias_*`, `comail.autoreply_updated`, `comail.migration_*`, `comail.hposta_migrated`, `comail.access_denied`. Never a password or key.
-- MCP (`RouteToolCatalog::comail()`): `set_site_mail_package`, `add_comail_domain`, `apply_comail_dns`, `check_comail_dns`, `activate_comail_mx`, `resend_comail_configure`, `create_mail_package`, `update_mail_package`, `delete_mail_package`.
+- Audit: `mail_package.*`, `mail_server.*`, `comail.package_changed`, `comail.domain_added|removed|enrolled`, `comail.dns_applied`, `comail.mx_activated`, `comail.configure_requeued`, `comail.mailbox_*`, `comail.alias_*`, `comail.catch_all_updated`, `comail.copy_*`, `comail.autoreply_updated`, `comail.migration_*`, `comail.hposta_migrated`, `comail.access_denied`. Never a password or key.
+- MCP (`RouteToolCatalog::comail()`): `set_site_mail_package`, `add_comail_domain`, `apply_comail_dns`, `check_comail_dns`, `activate_comail_mx`, `create_site_mailbox`, `set_catch_all`, `resend_comail_configure`, `create_mail_package`, `update_mail_package`, `delete_mail_package`. `get_site` carries a `comail` block; see [mcp.md](mcp.md#comail). Outgoing copies have no MCP tool.
 
 ## v2: billing and webmail SSO
 
@@ -236,6 +240,51 @@ The CMS mail settings can send through an existing CoMail mailbox without anyone
 - **Access ends, passwords go** (`RevokeComailSmtpPasswordsJob`, queued, backoff 60/300/900 s, 4 tries; a domain that fails makes the job throw and retry; after the last try `failed()` logs `comail.smtp_revoke_gave_up` and writes a `comail.smtp_revoke_failed` audit row on the site so ops delete by hand): leaving a share group (the leaver's passwords on the group's domains and the other members' on the leaver's, any domain status), **deactivating** a site (its own passwords; after activate the CMS takes a new one with "Şifreyi yenile"), **purging** a site (`Site::deleting` with `isForceDeleting`, also for an already archived site: its passwords everywhere and the group members' on its domains). **Archiving does not revoke**: an archived site keeps running and sending, restore needs nothing. When a site enrolls a mailcow domain that already exists without a Plane row (previous owner gone), `ComailDomainProvisioner::ensure` deletes other sites' (token) SMTP passwords on its mailboxes.
 - The password is only in the create response (once): not logged, audited or cached. Audits: `comail.smtp_password_created` (`address`, `app_name`) and `comail.smtp_password_revoked` (`address`, `revoked`, `kept`; only when something was deleted), plus `owner_site_id` on a share-group mailbox.
 
+## Toplayıcı (catch-all and outgoing copy, 2026-12-09)
+
+CMS Mail > Toplayıcı collects a domain's stray mail and copies of sent mail into the site's own mailboxes (`ComailCollector`).
+
+- **Incoming catch-all** = mailcow alias `@D` (`goto` = target). Counts against the package `alias_limit` of the site that owns the domain.
+- **Outgoing copy** = mailcow BCC map, `type: sender`, `local_dest` = a full mailbox address (never a bare domain, which mailcow would also accept), `bcc_dest` = the target.
+- mailcow facts: `add/bcc` `active` defaults to 0, so Plane always sends `active: 1` on create; a second map with the same `local_dest` + `type` is refused; `edit/bcc` never changes `local_dest`; BCC is applied by rspamd, so the copy is not spam scanned and a failed delivery of the copy gives no bounce or notice.
+
+Rules (Emin, 2026-12-09):
+
+- Targets of both catch-all and copies are only the site's own existing mailboxes: the mailboxes the site reaches in its shared view (own domains plus share-group domains, `ComailDirectory(shared: true)`). Else 422 `target_not_owned`.
+- The catch-all is a domain policy: only the domain owner sets it. A share-group domain answers 422 `domain_not_owned`.
+- The outgoing copy is opt-in per mailbox: the customer turns it on and off in the CMS. Never automatic anywhere and **not exposed through MCP** (KVKK).
+- Existing catch-alls to an outside address are kept (not deleted) and can still be switched on and off; any target change must be an own mailbox. Also enforced on the older `POST /aliases` and `PATCH /aliases/{id}` for `@D` addresses (new catch-all or changed `goto` → 422 `target_not_owned`); normal forwards to outside addresses are unaffected.
+- Alias limit error on the collector routes is `limit_alias`; the older alias route keeps `limit_aliases`.
+
+Site API (same auth and `{ok:true, …}` / `{ok:false, error, message}` bodies as the rest of `/internal/site/v1/comail/*`):
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/collector` | none | 200 `{domains[{domain, owned, catch_all{id\|null, target\|null, active, external}}], copies[{id, mailbox, target, active}], mailboxes[]}`. `domains` = every reachable domain (own and share group); `external: true` = an older outside target (the CMS shows it read-only, on/off allowed); `target` is the comma-joined `goto`. `copies` = only `type: sender` maps whose `local_dest` is one of the site's mailboxes. `mailboxes` = the possible targets (sorted addresses). |
+| PUT | `/collector/catch-all` | `{domain, target?, enabled}` | 200 `{catch_all}`. 422 `validation_failed` (also `enabled: true` with no record and no target), `domain_not_owned`, `target_not_owned`, `limit_alias`. `enabled: false` with no record = 200 no-op. On an existing outside-target record only `enabled` changes unless the new target is own. |
+| POST | `/collector/copies` | `{mailbox, target}` | 201 `{copy}`. `mailbox` not own → 422 `mailbox_not_owned`; `target` not own → 422 `target_not_owned`; `mailbox` = `target` → 422 `validation_failed`; a sender map already on that mailbox → 409 `copy_exists`. |
+| PATCH | `/collector/copies/{id}` | `{active?, target?}` | 200 `{copy}` (same target rules) |
+| DELETE | `/collector/copies/{id}` | none | 204 |
+
+An `{id}` that is not one of the site's copies → 404 `not_found` plus audit `comail.access_denied` (kind `copy`).
+
+Audit (source `cms`, `actor_user_id` null, like the other CMS rows; `owner_site_id` on a share-group mailbox): `comail.catch_all_updated` (`domain`, `action` created\|updated, `target`, `active`, `before{target, active}`; nothing when unchanged), `comail.copy_created` (`copy_id`, `mailbox`, `target`, `active`), `comail.copy_updated` (+ `changed`), `comail.copy_deleted`.
+
+### Launch routes (ops / MCP)
+
+Both answer JSON when asked (MCP always asks): `{ok:true, message, …}` or `{ok:false, type, error, message}`. No flash values, so nothing lands in the MCP `once` field; without JSON they redirect to the site card with only a status message. Gate: site `update`.
+
+| Method | Path (name) | Body | Response |
+|---|---|---|---|
+| POST | `/sites/{site}/comail/mailboxes` (`ops.sites.comail.mailboxes.store`) | `{local_part?, domain?, name?, quota_mb?}` | 201 `{created: true, mailbox{address, domain, name, quota_mb, active, must_change_password}, next}`; existing mailbox → 200 `created: false` (checked before the package). |
+| PUT | `/sites/{site}/comail/catch-all` (`ops.sites.comail.catch-all`) | `{domain, target?, enabled}` | 200 `{domain, action: created\|updated\|unchanged, catch_all}`; same rules and errors as `PUT /collector/catch-all`. |
+
+- Mailbox defaults: `local_part` `info`, `domain` the primary CoMail domain (must be one of the site's own active domains, else 422 `domain_not_owned`), `name` the site name, `quota_mb` the package default.
+- Refused with 422 `free_package` on the free package (`MailPackage::isFree()` = the default package or slug `free`).
+- Plane generates a 16-character password (`ComailMailboxService::generatePassword()`), writes it to mailcow with `force_pw_update=1` and keeps it nowhere: not in the answer, flash, log or audit. The site admin sets a password in the CMS (Mail > Posta kutuları > Şifre sıfırla).
+- The welcome mail follows the existing switch (see [Welcome mail](#welcome-mail-hoş-geldin-e-postası-2026-11-24)).
+- Audit with the acting user and `source: ops`: `comail.mailbox_created` (`address`, `quota_mb`, `welcome_mail`), `comail.catch_all_updated` (same fields as the CMS row).
+
 ## Shared mail group (Ortak posta grubu)
 
 Sites of one company (first case: `makermach` + `makermak`) can see and manage each other's mailboxes from either CMS admin, one-click webmail login included.
@@ -260,4 +309,4 @@ Sites of one company (first case: `makermach` + `makermak`) can see and manage e
 
 ## Tests
 
-`tests/Feature/Comail/*` (API, DNS, enrollment, ops, H-Posta, billing API, checkout, expiry, billing ops, webmail SSO, webmail host, share group, welcome mail, site SMTP app password) and `tests/Unit/Comail/*`. `Http::fake` only: `Support/FakeMailcow` (stateful mailcow), `Support/FakeCloudflare`, `Support/FakeDnsResolver`, `Support/FakeIyzico`, `Support/FakePaytr`.
+`tests/Feature/Comail/*` (API, DNS, enrollment, ops, H-Posta, billing API, checkout, expiry, billing ops, webmail SSO, webmail host, share group, welcome mail, site SMTP app password, Toplayıcı `ComailCollectorApiTest`, launch mailbox `ComailLaunchMailboxTest`) and `tests/Unit/Comail/*`. `Http::fake` only: `Support/FakeMailcow` (stateful mailcow), `Support/FakeCloudflare`, `Support/FakeDnsResolver`, `Support/FakeIyzico`, `Support/FakePaytr`.
