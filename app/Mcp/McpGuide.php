@@ -25,6 +25,7 @@ final class McpGuide
             - Never write secrets you receive (generated admin passwords) anywhere except the reply to the user.
 
             New site: get_setup_options -> create_site -> provision_site -> wait for get_site status active (get_deployment for the build) -> give the user the Cloudflare nameservers -> assign_theme (activate, sync) -> create_site_admin (invite) -> set_publish_status published when the user says so -> confirm_site_dns once the customer switched nameservers. The prompt `launch_site` has the full checklist.
+            Turnstile and agents: the operator's office/server IPs are on the platform list (get_trusted_agent_ips; set_trusted_agent_ips replaces it: Super Admin with a `danger` token, pushes to every site). Stuck on Turnstile from another network: issue_agent_pass for that site and open its url once in the browser doing the work (single use, 10 min; the session ends ttl_minutes after issuance); never paste the url anywhere else. revoke_agent_pass when done.
             CoMail at launch (paid mail package only): create_site_mailbox (info@) -> set_catch_all to it. No password is ever returned; the site admin sets it in the CMS. Outgoing copies are the customer's choice in the CMS, never set them.
             TEXT;
     }

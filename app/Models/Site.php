@@ -151,6 +151,8 @@ class Site extends Model
             'redis_shared' => 'boolean',
             'last_health_at' => 'datetime',
             'last_health_payload' => 'array',
+            'trusted_ips_pushed_at' => 'datetime',
+            'trusted_ips_push_failed_at' => 'datetime',
             'health_unhealthy' => 'boolean',
             'health_verdict_at' => 'datetime',
             'last_live_http_status' => 'integer',
@@ -405,6 +407,47 @@ class Site extends Model
     public function supportsTurnstile(): bool
     {
         return $this->reportedTurnstile() !== null;
+    }
+
+    /**
+     * Trusted agent IP list the CMS reported in its last health; null when the CMS is older
+     * than the feature or no health arrived yet.
+     *
+     * @return array{count: int, updated_at: string|null}|null
+     */
+    public function reportedTrustedIps(): ?array
+    {
+        $payload = is_array($this->last_health_payload) ? $this->last_health_payload : [];
+        $trusted = $payload['trusted_ips'] ?? null;
+        if (! is_array($trusted)) {
+            return null;
+        }
+
+        $count = $trusted['count'] ?? null;
+
+        return [
+            'count' => is_int($count) && $count >= 0 ? $count : 0,
+            'updated_at' => is_string($trusted['updated_at'] ?? null) ? $trusted['updated_at'] : null,
+        ];
+    }
+
+    /**
+     * A CMS that knows the trusted agent IP list reports `trusted_ips` in health
+     * (capability flag, like `turnstile`), whatever its version number.
+     */
+    public function supportsTrustedIps(): bool
+    {
+        return $this->reportedTrustedIps() !== null;
+    }
+
+    /**
+     * A CMS that can issue agent passes reports `agent_pass` in health.
+     */
+    public function supportsAgentPass(): bool
+    {
+        $payload = is_array($this->last_health_payload) ? $this->last_health_payload : [];
+
+        return is_array($payload['agent_pass'] ?? null);
     }
 
     /**

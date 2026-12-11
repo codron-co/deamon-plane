@@ -87,6 +87,22 @@ final class ControlPlaneAgentContract
     /** Cloudflare Turnstile keys, mode and protected forms (GET/POST); CMS support shows as `turnstile` in health. */
     public const TURNSTILE_PATH = '/internal/control/v1/turnstile';
 
+    /**
+     * Trusted agent IPs (GET/POST `{ips: [...]}`): requests from these addresses skip
+     * Turnstile verification only. CMS support shows as `trusted_ips` in health.
+     */
+    public const TRUSTED_IPS_PATH = '/internal/control/v1/trusted-ips';
+
+    /**
+     * Agent pass: POST issues a one-time browser link that opens a Turnstile-free session
+     * (`{ttl_minutes, label}` → `{pass: {url, link_expires_at, expires_at, id}}`), GET lists
+     * passes, POST /revoke ends one (`{id}`) or all (`{all: true}`). The url carries a
+     * single-use secret: never log or store it. CMS support shows as `agent_pass` in health.
+     */
+    public const AGENT_PASS_PATH = '/internal/control/v1/agent-pass';
+
+    public const AGENT_PASS_REVOKE_PATH = '/internal/control/v1/agent-pass/revoke';
+
     /** CMS 1.2.119+: admin 2FA zorunluluk politikası (GET/POST: required, grace_days). */
     public const TWO_FACTOR_POLICY_PATH = '/internal/control/v1/security/two-factor';
 
@@ -258,6 +274,21 @@ final class ControlPlaneAgentContract
     public static function turnstilePath(): string
     {
         return self::configuredPath('ops.agent.turnstile_path', self::TURNSTILE_PATH);
+    }
+
+    public static function trustedIpsPath(): string
+    {
+        return self::configuredPath('ops.agent.trusted_ips_path', self::TRUSTED_IPS_PATH);
+    }
+
+    public static function agentPassPath(): string
+    {
+        return self::configuredPath('ops.agent.agent_pass_path', self::AGENT_PASS_PATH);
+    }
+
+    public static function agentPassRevokePath(): string
+    {
+        return self::configuredPath('ops.agent.agent_pass_revoke_path', self::AGENT_PASS_REVOKE_PATH);
     }
 
     public static function adminsPath(): string

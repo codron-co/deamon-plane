@@ -83,6 +83,11 @@ final class AgentHealthResult
                 // CMS with the commerce health key: module state and the number of
                 // published priced products. Site::isEcommerce() reads it.
                 'commerce' => self::commerce($payload['commerce'] ?? null),
+                // CMS with the trusted agent IP list: how many entries and when Plane last set them.
+                // Its presence is the capability flag (Site::supportsTrustedIps()).
+                'trusted_ips' => self::trustedIps($payload['trusted_ips'] ?? null),
+                // CMS with agent passes: capability marker only (Site::supportsAgentPass()).
+                'agent_pass' => is_array($payload['agent_pass'] ?? null) ? ['supported' => true] : null,
                 'http_status' => $httpStatus,
             ]),
         );
@@ -175,6 +180,23 @@ final class AgentHealthResult
             'module_enabled' => ($value['module_enabled'] ?? false) === true,
             'checkout_ready' => ($value['checkout_ready'] ?? false) === true,
             'priced_products' => is_int($priced) && $priced >= 0 ? $priced : null,
+        ];
+    }
+
+    /**
+     * @return array{count: int, updated_at: string|null}|null
+     */
+    private static function trustedIps(mixed $value): ?array
+    {
+        if (! is_array($value)) {
+            return null;
+        }
+
+        $count = $value['count'] ?? null;
+
+        return [
+            'count' => is_int($count) && $count >= 0 ? $count : 0,
+            'updated_at' => self::nullableString($value['updated_at'] ?? null),
         ];
     }
 

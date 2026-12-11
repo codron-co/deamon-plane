@@ -19,6 +19,7 @@ return [
         'comail_mailboxes' => 'Posta kutuları',
         'platform_mail' => 'Yazılım maili',
         'deskron' => 'DeskRon destek',
+        'trusted_ips' => 'Güvenilir ajan IP\'leri',
         'instagram' => 'Instagram',
         'themes' => 'Temalar',
         'settings' => 'Sistem',

@@ -295,6 +295,12 @@ return [
         'auto_enroll' => (bool) env('OPS_TURNSTILE_AUTO_ENROLL', true),
     ],
 
+    // Trusted agent IPs: seconds between per-site pushes when the list is saved
+    // (sites share one CPU-capped host).
+    'trusted_ips' => [
+        'push_spacing_seconds' => (int) env('OPS_TRUSTED_IPS_PUSH_SPACING', 2),
+    ],
+
     'coolify' => [
         'base_url' => env('COOLIFY_BASE_URL'),
         'api_token' => env('COOLIFY_API_TOKEN'),

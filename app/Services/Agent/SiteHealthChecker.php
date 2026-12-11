@@ -112,6 +112,8 @@ class SiteHealthChecker
             'host_cpus',
             'turnstile',
             'commerce',
+            'trusted_ips',
+            'agent_pass',
             'http_status',
         ];
 
