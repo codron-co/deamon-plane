@@ -71,6 +71,14 @@
         @endif
     @endif
 
+    @php($trustedIps = \App\Services\TrustedIps\TrustedAgentIpState::siteDetail($site))
+    @if ($trustedIps['state'] !== \App\Services\TrustedIps\TrustedAgentIpState::NOT_SET)
+        <p class="site-note" data-trusted-ips-state="{{ $trustedIps['state'] }}">
+            <a href="{{ route('ops.trusted-ips.edit') }}">{{ __('trusted_ips.site_line') }}</a>:
+            {{ __('trusted_ips.states.'.$trustedIps['state']) }}@if ($trustedIps['state'] === 'failed' && $trustedIps['error']) <span class="muted">({{ $trustedIps['error'] }})</span>@endif
+        </p>
+    @endif
+
     @if ($canEditTurnstile && $turnstile !== null)
         <form method="POST" action="{{ route('ops.sites.turnstile.update', $site) }}" class="ops-form" data-ops-pending data-turnstile-form>
             @csrf

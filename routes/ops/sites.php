@@ -3,6 +3,7 @@
 use App\Http\Controllers\Ops\DeploymentDiagnosisController;
 use App\Http\Controllers\Ops\DeploymentShowController;
 use App\Http\Controllers\Ops\SiteAdminController;
+use App\Http\Controllers\Ops\SiteAgentPassController;
 use App\Http\Controllers\Ops\SiteAppHealthController;
 use App\Http\Controllers\Ops\SiteCloudflareController;
 use App\Http\Controllers\Ops\SiteController;
@@ -132,3 +133,8 @@ Route::post('/sites/{site}/admins/{remoteAdmin}/activate', [SiteAdminController:
 Route::delete('/sites/{site}/admins/{remoteAdmin}', [SiteAdminController::class, 'destroy'])->name('ops.sites.admins.destroy');
 Route::delete('/sites/{site}/purge', [SiteController::class, 'purge'])->withTrashed()->name('ops.sites.purge');
 Route::delete('/sites/{site}', [SiteController::class, 'destroy'])->name('ops.sites.destroy');
+
+// Agent pass: one-time Turnstile-free browser session for an agent off the trusted IP list (JSON only; MCP).
+Route::get('/sites/{site}/agent-pass', [SiteAgentPassController::class, 'index'])->name('ops.sites.agent-pass.index');
+Route::post('/sites/{site}/agent-pass', [SiteAgentPassController::class, 'issue'])->name('ops.sites.agent-pass.issue');
+Route::post('/sites/{site}/agent-pass/revoke', [SiteAgentPassController::class, 'revoke'])->name('ops.sites.agent-pass.revoke');
