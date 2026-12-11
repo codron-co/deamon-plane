@@ -14,6 +14,7 @@ use App\Models\Site;
 use App\Models\SiteTurnstile;
 use App\Models\Theme;
 use App\Services\Agent\ControlPlaneAgentContract;
+use App\Services\Agent\SiteAgentPassAgent;
 use App\Services\Cloudflare\CloudflareAccounts;
 use App\Services\Cloudflare\CloudflareDnsRecord;
 use App\Services\Sites\SiteAppHealthFixer;
@@ -41,6 +42,95 @@ final class RouteToolCatalog
             ...self::siteSettings(),
             ...self::admins(),
             ...self::comail(),
+            ...self::trustedAgentIps(),
+        ];
+    }
+
+    /**
+     * Platform-wide trusted agent IP list: requests from these addresses skip
+     * Turnstile verification only, on every CMS. Labels stay in Plane.
+     *
+     * @return list<RouteTool>
+     */
+    private static function trustedAgentIps(): array
+    {
+        $entry = [
+            'anyOf' => [
+                ['type' => 'string', 'description' => 'IP or CIDR, e.g. 212.154.90.79 or 2a01:4f8::/32.'],
+                [
+                    'type' => 'object',
+                    'properties' => [
+                        'ip' => ['type' => 'string', 'description' => 'IP or CIDR.'],
+                        'label' => ['type' => 'string', 'maxLength' => 64, 'description' => 'Plane-only note, e.g. Ofis, Coolify sunucusu.'],
+                    ],
+                    'required' => ['ip'],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ];
+
+        return [
+            new RouteTool(
+                name: 'get_trusted_agent_ips',
+                description: 'Platform-wide trusted agent IP list (requests from these IPs skip Turnstile verification only, on every site): entries {ip, label}, updated_at/updated_by, and per-site sync summary over live sites (counts in_sync / pending / failed / cms_too_old / no_agent_secret, failing sites with their error, cms_too_old and pending slugs). `configured: false` = never saved, nothing pushed.',
+                route: 'ops.trusted-ips.edit',
+                ability: McpToken::ABILITY_READ,
+            ),
+            new RouteTool(
+                name: 'set_trusted_agent_ips',
+                description: 'Replace the whole trusted agent IP list and queue a push to every live site (spaced out; follow with get_trusted_agent_ips). Each entry an IPv4/IPv6 address or CIDR (IPv4 /16 or narrower, IPv6 /32 or narrower, never 0.0.0.0/0 or ::/0), at most 50; normalised and deduplicated. `ips: []` clears the list on every site. Only the IPs reach the sites; labels stay in Plane. Super Admin only.',
+                route: 'ops.trusted-ips.update',
+                ability: McpToken::ABILITY_WRITE,
+                properties: [
+                    'ips' => ['type' => 'array', 'maxItems' => 200, 'items' => $entry, 'description' => 'The complete new list (strings or {ip, label}).'],
+                ],
+                required: ['ips'],
+            ),
+            new RouteTool(
+                name: 'sync_trusted_agent_ips',
+                description: 'Re-push the saved trusted agent IP list. With `site`: pushes to that one site now and returns its state (try the test site first). Without: queues a push to every live site.',
+                route: 'ops.trusted-ips.push',
+                ability: McpToken::ABILITY_WRITE,
+                properties: ['site' => ['type' => 'string', 'description' => 'Site slug, domain or id; omit for every live site.']],
+                prepare: static fn (array $body): array => filled($body['site'] ?? null)
+                    ? ['site' => (string) McpModels::site((string) $body['site'])->id]
+                    : [],
+            ),
+            new RouteTool(
+                name: 'issue_agent_pass',
+                description: 'Opens a Turnstile-free session on the site in a browser, for an agent working from a network that is not on the trusted agent IP list (get_trusted_agent_ips). Returns `pass.url`: a single-use link valid 10 minutes (link_expires_at). Open it once, in the browser that will do the work; the session then lasts ttl_minutes (expires_at). The url is a secret: do not write it anywhere except that browser. Older CMS answers cms_too_old.',
+                route: 'ops.sites.agent-pass.issue',
+                ability: McpToken::ABILITY_WRITE,
+                properties: [
+                    'site' => self::SITE,
+                    'ttl_minutes' => ['type' => 'integer', 'minimum' => SiteAgentPassAgent::TTL_MIN, 'maximum' => SiteAgentPassAgent::TTL_MAX, 'default' => SiteAgentPassAgent::TTL_DEFAULT, 'description' => 'Session length after the link is opened.'],
+                    'label' => ['type' => 'string', 'maxLength' => 64, 'description' => 'Who/what uses it, e.g. "Claude laptop".'],
+                ],
+                required: ['site'],
+                params: ['site' => 'site'],
+            ),
+            new RouteTool(
+                name: 'list_agent_passes',
+                description: 'Agent passes of the site, read live from the CMS: id, label, created_at, expires_at, used_at, last_seen_at (no urls).',
+                route: 'ops.sites.agent-pass.index',
+                ability: McpToken::ABILITY_READ,
+                properties: ['site' => self::SITE],
+                required: ['site'],
+                params: ['site' => 'site'],
+            ),
+            new RouteTool(
+                name: 'revoke_agent_pass',
+                description: 'End an agent pass session on the site: `id` from list_agent_passes, or `all: true` for every pass of the site.',
+                route: 'ops.sites.agent-pass.revoke',
+                ability: McpToken::ABILITY_WRITE,
+                properties: [
+                    'site' => self::SITE,
+                    'id' => ['type' => 'string'],
+                    'all' => ['type' => 'boolean'],
+                ],
+                required: ['site'],
+                params: ['site' => 'site'],
+            ),
         ];
     }
 

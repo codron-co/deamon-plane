@@ -22,6 +22,7 @@ use App\Services\Comail\ComailException;
 use App\Services\Comail\MailcowClient;
 use App\Services\Comail\MailcowException;
 use App\Services\Databases\SiteRedisPlacement;
+use App\Services\TrustedIps\TrustedAgentIpState;
 use BackedEnum;
 use DateTimeInterface;
 
@@ -184,6 +185,8 @@ final class McpPresenter
                 'synced_at' => self::time($site->turnstile->synced_at),
                 'error' => $site->turnstile->sync_error ?? $site->turnstile->push_error,
             ],
+            // Platform trusted agent IP list on this site: in_sync | pending | failed | cms_too_old | no_agent_secret | not_set.
+            'trusted_ips' => TrustedAgentIpState::siteDetail($site),
             'last_failure' => $site->lastFailureMessage(),
             'recent_deployments' => $site->deployments()
                 ->orderByDesc('id')

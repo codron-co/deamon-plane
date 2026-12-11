@@ -63,6 +63,14 @@ Full rules in [comail.md](comail.md#launch-routes-ops--mcp).
 - Outgoing copies (BCC) have no tool (KVKK: the customer turns them on in the CMS).
 - A route used by MCP must never put a password or secret into the session flash: `OpsRouteInvoker` copies flash values into the MCP answer as `once`. These two routes answer JSON without flash.
 
+## Trusted agent IPs and agent passes
+
+Agents of the operator get stuck on Cloudflare Turnstile on CMS forms. Two ways through, both Turnstile-only (nothing else is relaxed):
+
+- **Trusted agent IPs** (platform-wide, ops page `/trusted-ips`, route `ops.trusted-ips.*`): one list in `trusted_agent_ip_settings` (`entries` `[{ip, label}]`, `ips_hash`). Labels stay in Plane; each live site gets `POST /internal/control/v1/trusted-ips` `{"ips": [...]}` (replace; `[]` clears). Validation mirrors the CMS: IPv4/IPv6 or CIDR, IPv4 ≥ /16, IPv6 ≥ /32, no `0.0.0.0/0` / `::/0`, at most 50, canonical + deduped (`App\Services\TrustedIps\TrustedAgentIpList`). Super Admin edits; saving queues `DispatchTrustedIpsPushJob` (one `PushTrustedIpsJob` per live site, `ops.trusted_ips.push_spacing_seconds` apart). Per-site outcome on `sites.trusted_ips_pushed_hash / _pushed_at / _push_failed_at / _push_error`; state `in_sync | pending | failed | cms_too_old | no_agent_secret | not_set` (`TrustedAgentIpState`). A CMS whose last successful health lacks `trusted_ips` is `cms_too_old` and not called; every finished deploy and the hourly `ReconcileTrustedIpsPushJob` (:28) try again. CLI: `php artisan ops:trusted-ips-push [--site=slug]`.
+  - MCP: `get_trusted_agent_ips` (read), `set_trusted_agent_ips` (`ips`: strings or `{ip, label}`; write, Super Admin role), `sync_trusted_agent_ips` (`site` optional: one site now, otherwise queued for all). `get_site.trusted_ips` shows the site's state.
+- **Agent pass** (per site, for agents on other networks): `issue_agent_pass` (`site`, `ttl_minutes` 5–720 default 480, `label`) → `pass.url`, a single-use link valid 10 minutes that opens a Turnstile-free session in the browser that opens it. `list_agent_passes` (read), `revoke_agent_pass` (`id` or `all: true`). Synchronous signed calls to `/internal/control/v1/agent-pass[/revoke]`; health key `agent_pass` is the capability. The url is never logged, stored or audited: routes answer JSON only (no flash), audit rows carry site, ttl, label and pass id.
+
 ## Adding a tool
 
 A new panel action usually needs only a `RouteTool` entry in `RouteToolCatalog`: route name, ability, JSON Schema properties, and `params` mapping route parameters to resolvers (`site`, `installation`, `site_domain`, `deployment`, `theme`, `cloudflare_account`, `zone`, `record`, `admin`, `rollout`). `McpEndpointTest::test_every_route_tool_points_at_a_registered_route` fails if a route is renamed. Write a `ReadTool` subclass only for data the panel has no JSON route for.

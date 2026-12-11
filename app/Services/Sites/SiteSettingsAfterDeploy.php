@@ -4,8 +4,10 @@ namespace App\Services\Sites;
 
 use App\Jobs\ConfigureSiteMailJob;
 use App\Jobs\PushPlatformMailJob;
+use App\Jobs\PushTrustedIpsJob;
 use App\Models\PlatformMailSetting;
 use App\Models\Site;
+use App\Services\TrustedIps\TrustedAgentIpState;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -21,7 +23,9 @@ use Throwable;
  *
  * DeskRon, Turnstile and CoMail have their own delayed push and hourly reconcile;
  * Search Console / analytics and Instagram are pushed when an operator sets them.
- * Here: the platform SMTP and, when the site has a mail server, its own SMTP.
+ * Here: the platform SMTP, when the site has a mail server its own SMTP, and the
+ * platform trusted agent IP list (also after every finished deploy, see
+ * dispatchTrustedIps: an upgraded CMS learns the list without waiting an hour).
  * Each only when the site has not accepted it yet, so a later deploy pushes nothing.
  * ReconcileMailPushJob catches anything this first attempt misses.
  */
@@ -39,6 +43,10 @@ class SiteSettingsAfterDeploy
             if (self::needsSiteMail($site)) {
                 ConfigureSiteMailJob::dispatch((string) $site->id)->delay($delay);
             }
+
+            if (self::needsTrustedIps($site)) {
+                PushTrustedIpsJob::dispatch((string) $site->id, ignoreCapability: true)->delay($delay);
+            }
         } catch (Throwable $exception) {
             // A settings push never fails the deploy that triggered it.
             Log::warning('site.settings_push_dispatch_failed', [
@@ -47,6 +55,41 @@ class SiteSettingsAfterDeploy
                 'error' => $exception->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * Any finished deploy: push the trusted agent IP list when the site does not have
+     * the current one. The stored health still describes the CMS before the deploy,
+     * so the job tries regardless and records an older CMS from its 404.
+     */
+    public function dispatchTrustedIps(Site $site): void
+    {
+        try {
+            if (self::needsTrustedIps($site)) {
+                $delay = now()->addSeconds(max(0, (int) config('ops.provision.settings_push_delay_seconds', 60)));
+                PushTrustedIpsJob::dispatch((string) $site->id, ignoreCapability: true)->delay($delay);
+            }
+        } catch (Throwable $exception) {
+            Log::warning('site.trusted_ips_push_dispatch_failed', [
+                'site_id' => $site->id,
+                'site_slug' => $site->slug,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * A trusted agent IP list is saved in Plane and the site does not carry it:
+     * never pushed, older list, last push failed, or an older CMS (a deploy may
+     * have upgraded it).
+     */
+    public static function needsTrustedIps(Site $site): bool
+    {
+        return in_array(TrustedAgentIpState::forSite($site), [
+            TrustedAgentIpState::PENDING,
+            TrustedAgentIpState::FAILED,
+            TrustedAgentIpState::CMS_TOO_OLD,
+        ], true);
     }
 
     /**

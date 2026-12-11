@@ -19,6 +19,7 @@ return [
         'comail_mailboxes' => 'Mailboxes',
         'platform_mail' => 'Product mail',
         'deskron' => 'DeskRon support',
+        'trusted_ips' => 'Trusted agent IPs',
         'instagram' => 'Instagram',
         'themes' => 'Themes',
         'settings' => 'Settings',

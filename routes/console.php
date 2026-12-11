@@ -9,6 +9,7 @@ use App\Jobs\ReconcileInstagramPushJob;
 use App\Jobs\ReconcileMailPushJob;
 use App\Jobs\ReconcileSiteSearchIntegrationsJob;
 use App\Jobs\ReconcileSiteTurnstileJob;
+use App\Jobs\ReconcileTrustedIpsPushJob;
 use App\Jobs\StartWaitingDeploysJob;
 use App\Models\OpsNotification;
 use Illuminate\Foundation\Inspiring;
@@ -61,6 +62,14 @@ Schedule::job(new ReconcileSiteSearchIntegrationsJob)
 Schedule::job(new ReconcileSiteTurnstileJob)
     ->hourlyAt(25)
     ->name('ops-turnstile-reconcile')
+    ->withoutOverlapping();
+
+// Trusted agent IPs (Turnstile skip for the operator's own agents): re-push the
+// platform list to live sites that missed it (CMS down, older CMS now upgraded,
+// count drift after a restore).
+Schedule::job(new ReconcileTrustedIpsPushJob)
+    ->hourlyAt(28)
+    ->name('ops-trusted-ips-reconcile')
     ->withoutOverlapping();
 
 // CoMail: re-push the configure to CMSes with a CoMail domain whose last push

@@ -66,6 +66,7 @@ Route::middleware('auth')->group(function () {
     require __DIR__.'/ops/mail-packages.php';
     require __DIR__.'/ops/billing.php';
     require __DIR__.'/ops/deskron.php';
+    require __DIR__.'/ops/trusted-ips.php';
     require __DIR__.'/ops/instagram.php';
     require __DIR__.'/ops/themes.php';
     require __DIR__.'/ops/rollouts.php';
