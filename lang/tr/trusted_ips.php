@@ -9,7 +9,7 @@ return [
     'form_errors' => 'Listeyi düzeltip tekrar deneyin.',
     'list' => [
         'label' => 'Adresler',
-        'hint' => 'Her satıra bir adres: IP ya da CIDR, ardından isteğe bağlı etiket (ör. 212.154.90.79 Ofis). IPv4 en geniş /16, IPv6 en geniş /32; en çok :max adres. Boş liste bütün sitelerde listeyi temizler.',
+        'hint' => 'Her satıra bir adres: IP ya da CIDR, ardından isteğe bağlı etiket (ör. 212.154.90.79 Ofis). Yalnız internette yönlendirilen adresler (özel, CGNAT, dokümantasyon ve Cloudflare aralıkları olmaz); IPv4 en geniş /24, IPv6 en geniş /48; en çok :max adres. Boş liste bütün sitelerde listeyi temizler.',
     ],
     'facts' => [
         'count' => 'Adres sayısı',
@@ -38,7 +38,9 @@ return [
         'invalid_entry' => ':line. satır: adres okunamadı.',
         'invalid_ip' => ':line. satır: ":ip" geçerli bir IP ya da CIDR değil.',
         'invalid_prefix' => ':line. satır: ":ip" önek uzunluğu geçersiz.',
-        'too_broad' => ':line. satır: ":ip" çok geniş (IPv4 en geniş /:v4, IPv6 en geniş /:v6; 0.0.0.0/0 ve ::/0 olmaz).',
+        'too_broad' => ':line. satır: ":ip" çok geniş (IPv4 en geniş /:v4, IPv6 en geniş /:v6, IPv4 eşlemeli IPv6 en geniş /:mapped).',
+        'not_public' => ':line. satır: ":ip" internette yönlendirilen bir adres değil (özel, loopback, link-local, CGNAT, dokümantasyon ve ayrılmış aralıklar kabul edilmez).',
+        'cloudflare' => ':line. satır: ":ip" bir Cloudflare kenar adresi; gerçek istemci adresini yazın.',
         'label_too_long' => ':line. satır: etiket en çok :max karakter olur.',
         'too_many' => 'En çok :max adres girilebilir.',
         'not_set' => 'Önce listeyi kaydedin.',

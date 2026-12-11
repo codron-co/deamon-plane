@@ -55,7 +55,7 @@ class SiteAgentPassController extends Controller
 
         return response()->json([
             'ok' => true,
-            'message' => 'Open the url once, in the browser that will do the work. The link is single use and expires at link_expires_at; the session lasts until expires_at.',
+            'message' => 'Open the url once, in the browser that will do the work. The link is single use and expires at link_expires_at; the session ends at expires_at (counted from issuance, not from opening the link).',
             'pass' => $pass,
         ]);
     }

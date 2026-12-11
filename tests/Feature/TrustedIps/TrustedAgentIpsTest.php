@@ -44,17 +44,19 @@ class TrustedAgentIpsTest extends TestCase
     {
         $entries = TrustedAgentIpList::normalize([
             '212.154.90.79',
-            ['ip' => '2001:0DB8:0000::0001', 'label' => 'v6'],
+            ['ip' => '2A0E:0DB8:ABCD:0000::0001', 'label' => 'v6'],
             ['ip' => '212.154.90.79', 'label' => 'Ofis'],
-            ' 10.20.0.0/16 ',
-            '2a01:4f8::/32',
+            ' 91.198.174.0/24 ',
+            '2a0e:db8:abcd::/48',
+            '::ffff:212.154.90.0/120',
         ]);
 
         $this->assertSame([
             ['ip' => '212.154.90.79', 'label' => 'Ofis'],
-            ['ip' => '2001:db8::1', 'label' => 'v6'],
-            ['ip' => '10.20.0.0/16', 'label' => null],
-            ['ip' => '2a01:4f8::/32', 'label' => null],
+            ['ip' => '2a0e:db8:abcd::1', 'label' => 'v6'],
+            ['ip' => '91.198.174.0/24', 'label' => null],
+            ['ip' => '2a0e:db8:abcd::/48', 'label' => null],
+            ['ip' => '::ffff:212.154.90.0/120', 'label' => null],
         ], $entries);
     }
 
@@ -75,17 +77,38 @@ class TrustedAgentIpsTest extends TestCase
     public static function badLists(): array
     {
         return [
-            'ipv4 /8' => [['10.0.0.0/8']],
-            'ipv4 /15' => [['10.0.0.0/15']],
+            'ipv4 /23' => [['91.198.174.0/23']],
+            'ipv4 /16' => [['91.198.0.0/16']],
             'all ipv4' => [['0.0.0.0/0']],
             'all ipv6' => [['::/0']],
-            'ipv6 /31' => [['2a01::/31']],
+            'ipv6 /47' => [['2a0e:db8:abcd::/47']],
+            'ipv6 /32' => [['2a0e:db8::/32']],
+            'mapped /119' => [['::ffff:212.154.90.0/119']],
             'garbage' => [['not-an-ip']],
-            'bad prefix' => [['1.2.3.4/33']],
-            'two slashes' => [['1.2.3.4/24/1']],
+            'bad prefix' => [['212.154.90.79/33']],
+            'two slashes' => [['212.154.90.0/24/1']],
             'unspecified' => [['0.0.0.0']],
             'hostname' => [['example.com']],
-            'unknown key' => [[['ip' => '1.2.3.4', 'note' => 'x']]],
+            'unknown key' => [[['ip' => '212.154.90.79', 'note' => 'x']]],
+            'private 10/8 host' => [['10.1.2.3']],
+            'private 192.168' => [['192.168.1.0/24']],
+            'private 172.16' => [['172.16.5.0/24']],
+            'loopback' => [['127.0.0.1']],
+            'loopback v6' => [['::1']],
+            'link-local' => [['169.254.10.1']],
+            'link-local v6' => [['fe80::1']],
+            'unique local v6' => [['fd00:1234:5678::/48']],
+            'cgnat' => [['100.64.1.0/24']],
+            'documentation v4' => [['192.0.2.10']],
+            'documentation v4 b' => [['198.51.100.0/24']],
+            'documentation v4 c' => [['203.0.113.7']],
+            'documentation v6' => [['2001:db8::1']],
+            'reserved 240/4' => [['240.0.0.1']],
+            'mapped private' => [['::ffff:10.0.0.1']],
+            'cloudflare v4' => [['104.16.1.1']],
+            'cloudflare v4 net' => [['162.158.10.0/24']],
+            'cloudflare v6' => [['2606:4700:1234::/48']],
+            'mapped cloudflare' => [['::ffff:104.16.1.0/120']],
         ];
     }
 
@@ -99,13 +122,39 @@ class TrustedAgentIpsTest extends TestCase
         TrustedAgentIpList::normalize($input);
     }
 
+    public function test_canonical_names_why_an_entry_was_refused(): void
+    {
+        $cases = [
+            '91.198.174.0/23' => 'too_broad',
+            '2a0e:db8:abcd::/47' => 'too_broad',
+            '::ffff:212.154.90.0/119' => 'too_broad',
+            '100.64.1.0/24' => 'not_public',
+            '203.0.113.0/24' => 'not_public',
+            '2001:db8:1::/48' => 'not_public',
+            '::ffff:192.168.0.1' => 'not_public',
+            '173.245.48.10' => 'cloudflare',
+            '2a06:98c0:1::/48' => 'cloudflare',
+            '::ffff:104.16.1.1' => 'cloudflare',
+        ];
+
+        foreach ($cases as $input => $expected) {
+            $error = null;
+            $this->assertNull(TrustedAgentIpList::canonical($input, $error), $input);
+            $this->assertSame($expected, $error, $input);
+        }
+
+        $this->assertSame('212.154.90.79', TrustedAgentIpList::canonical('212.154.90.79'));
+        $this->assertSame('91.198.174.0/24', TrustedAgentIpList::canonical('91.198.174.0/24'));
+        $this->assertSame('2a0e:db8:abcd::/48', TrustedAgentIpList::canonical('2a0e:db8:abcd::/48'));
+    }
+
     public function test_list_rejects_more_than_fifty_unique_entries_but_counts_after_dedupe(): void
     {
-        $fifty = array_map(fn (int $i): string => '10.1.0.'.$i, range(1, 50));
+        $fifty = array_map(fn (int $i): string => '91.198.174.'.$i, range(1, 50));
         $this->assertCount(50, TrustedAgentIpList::normalize([...$fifty, ...$fifty]));
 
         $this->expectException(ValidationException::class);
-        TrustedAgentIpList::normalize([...$fifty, '10.1.0.51']);
+        TrustedAgentIpList::normalize([...$fifty, '91.198.174.51']);
     }
 
     public function test_super_admin_saves_the_list_from_the_panel_and_a_push_is_queued(): void
@@ -142,7 +191,7 @@ class TrustedAgentIpsTest extends TestCase
 
         $this->actingAs($this->user(OpsRole::SuperAdmin))
             ->from(route('ops.trusted-ips.edit'))
-            ->put(route('ops.trusted-ips.update'), ['list' => "10.0.0.0/8\n0.0.0.0/0\nfoo"])
+            ->put(route('ops.trusted-ips.update'), ['list' => "91.198.0.0/16\n10.1.2.3\n104.16.1.1\nfoo"])
             ->assertRedirect(route('ops.trusted-ips.edit'))
             ->assertSessionHasErrors('list');
 
@@ -157,7 +206,7 @@ class TrustedAgentIpsTest extends TestCase
         foreach ([OpsRole::Operator, OpsRole::Viewer] as $role) {
             $user = $this->user($role);
             $this->actingAs($user)->get(route('ops.trusted-ips.edit'))->assertOk()->assertDontSee(__('trusted_ips.save'));
-            $this->actingAs($user)->put(route('ops.trusted-ips.update'), ['list' => '1.2.3.4'])->assertForbidden();
+            $this->actingAs($user)->put(route('ops.trusted-ips.update'), ['list' => '212.154.90.79'])->assertForbidden();
         }
 
         $this->actingAs($this->user(OpsRole::Viewer))->post(route('ops.trusted-ips.push'))->assertForbidden();

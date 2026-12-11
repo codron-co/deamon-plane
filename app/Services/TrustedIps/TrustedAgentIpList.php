@@ -3,15 +3,20 @@
 namespace App\Services\TrustedIps;
 
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * Validates and normalises the trusted agent IP list the same way the CMS does,
  * so an operator sees the error in Plane instead of a failed push on every site.
  *
- * Each entry: an IPv4/IPv6 address or CIDR; IPv4 prefix /16 or narrower, IPv6
- * /32 or narrower (so 0.0.0.0/0 and ::/0 never pass); at most 50 after dedupe.
- * Addresses are rewritten to inet_ntop's canonical form; the first copy of a
- * duplicate wins (its label is kept, or the first label seen when it had none).
+ * Each entry: an IPv4/IPv6 address or CIDR; IPv4 prefix /24 or narrower, IPv6
+ * /48 or narrower, an IPv4-mapped IPv6 network /120 or narrower; at most 50
+ * after dedupe. The address (the network address of a CIDR, after unmapping
+ * ::ffff:) must be globally routable (FILTER_FLAG_GLOBAL_RANGE: no private,
+ * loopback, link-local, CGNAT, documentation or reserved space) and outside
+ * Cloudflare's edge ranges. Addresses are rewritten to inet_ntop's canonical
+ * form (host bits are kept, like the CMS); the first copy of a duplicate wins
+ * (its label is kept, or the first label seen when it had none).
  */
 final class TrustedAgentIpList
 {
@@ -22,9 +27,23 @@ final class TrustedAgentIpList
 
     public const MAX_LABEL = 64;
 
-    public const MIN_PREFIX_V4 = 16;
+    public const MIN_PREFIX_V4 = 24;
 
-    public const MIN_PREFIX_V6 = 32;
+    public const MIN_PREFIX_V6 = 48;
+
+    /**
+     * Cloudflare edge ranges; same list as the CMS `security-alerts.cloudflare_ranges`.
+     * The narrowest is IPv4 /22 and IPv6 /32, wider than any accepted entry, so checking
+     * the entry's own address is enough.
+     */
+    public const CLOUDFLARE_RANGES = [
+        '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22',
+        '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20',
+        '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13',
+        '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+        '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32',
+        '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
+    ];
 
     /**
      * One entry per line: `IP[/prefix] [label]`. A leading `#` comments the line out;
@@ -92,7 +111,7 @@ final class TrustedAgentIpList
             $error = null;
             $canonical = self::canonical($ip, $error);
             if ($canonical === null) {
-                $errors[] = __('trusted_ips.errors.'.$error, ['line' => $position, 'ip' => $ip, 'v4' => self::MIN_PREFIX_V4, 'v6' => self::MIN_PREFIX_V6]);
+                $errors[] = __('trusted_ips.errors.'.$error, ['line' => $position, 'ip' => $ip, 'v4' => self::MIN_PREFIX_V4, 'v6' => self::MIN_PREFIX_V6, 'mapped' => 96 + self::MIN_PREFIX_V4]);
 
                 continue;
             }
@@ -149,34 +168,43 @@ final class TrustedAgentIpList
             return null;
         }
 
-        $v6 = str_contains($normal, ':');
+        $mapped = strlen($packed) === 16 && str_starts_with($packed, str_repeat("\0", 10)."\xff\xff");
+        $v6 = strlen($packed) === 16;
         $max = $v6 ? 128 : 32;
-        $min = $v6 ? self::MIN_PREFIX_V6 : self::MIN_PREFIX_V4;
+        $min = $mapped ? 96 + self::MIN_PREFIX_V4 : ($v6 ? self::MIN_PREFIX_V6 : self::MIN_PREFIX_V4);
 
-        if (count($parts) === 1) {
-            if ($normal === '0.0.0.0' || $normal === '::') {
+        $result = $normal;
+        if (count($parts) === 2) {
+            $prefix = $parts[1];
+            if ($prefix === '' || ! ctype_digit($prefix) || strlen($prefix) > 3 || (int) $prefix > $max) {
+                $error = 'invalid_prefix';
+
+                return null;
+            }
+
+            if ((int) $prefix < $min) {
                 $error = 'too_broad';
 
                 return null;
             }
 
-            return $normal;
+            $result = $normal.'/'.(int) $prefix;
         }
 
-        $prefix = $parts[1];
-        if ($prefix === '' || ! ctype_digit($prefix) || strlen($prefix) > 3 || (int) $prefix > $max) {
-            $error = 'invalid_prefix';
+        $plain = $mapped ? (string) inet_ntop(substr($packed, 12)) : $normal;
+        if (filter_var($plain, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE) === false) {
+            $error = 'not_public';
 
             return null;
         }
 
-        if ((int) $prefix < $min) {
-            $error = 'too_broad';
+        if (IpUtils::checkIp($plain, self::CLOUDFLARE_RANGES)) {
+            $error = 'cloudflare';
 
             return null;
         }
 
-        return $normal.'/'.(int) $prefix;
+        return $result;
     }
 
     /**

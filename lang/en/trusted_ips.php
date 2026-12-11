@@ -9,7 +9,7 @@ return [
     'form_errors' => 'Fix the list and try again.',
     'list' => [
         'label' => 'Addresses',
-        'hint' => 'One address per line: IP or CIDR, then an optional label (e.g. 212.154.90.79 Office). IPv4 at most /16 wide, IPv6 at most /32; up to :max addresses. An empty list clears it on every site.',
+        'hint' => 'One address per line: IP or CIDR, then an optional label (e.g. 212.154.90.79 Office). Public addresses only (no private, CGNAT, documentation or Cloudflare ranges); IPv4 at most /24 wide, IPv6 at most /48; up to :max addresses. An empty list clears it on every site.',
     ],
     'facts' => [
         'count' => 'Addresses',
@@ -38,7 +38,9 @@ return [
         'invalid_entry' => 'Line :line: address could not be read.',
         'invalid_ip' => 'Line :line: ":ip" is not a valid IP or CIDR.',
         'invalid_prefix' => 'Line :line: ":ip" has an invalid prefix length.',
-        'too_broad' => 'Line :line: ":ip" is too broad (IPv4 at most /:v4, IPv6 at most /:v6; never 0.0.0.0/0 or ::/0).',
+        'too_broad' => 'Line :line: ":ip" is too broad (IPv4 at most /:v4, IPv6 at most /:v6, IPv4-mapped IPv6 at most /:mapped).',
+        'not_public' => 'Line :line: ":ip" is not a public internet address (private, loopback, link-local, CGNAT, documentation and reserved ranges are refused).',
+        'cloudflare' => 'Line :line: ":ip" is a Cloudflare edge address; list the real client address instead.',
         'label_too_long' => 'Line :line: a label has at most :max characters.',
         'too_many' => 'At most :max addresses.',
         'not_set' => 'Save the list first.',

@@ -96,12 +96,12 @@ class TrustedAgentAccessToolsTest extends TestCase
         Queue::fake();
 
         [, $admin] = McpToken::issue($this->user(OpsRole::SuperAdmin), 'agent', ['read', 'write']);
-        $bad = $this->tool('set_trusted_agent_ips', ['ips' => ['10.0.0.0/8']], $admin);
+        $bad = $this->tool('set_trusted_agent_ips', ['ips' => ['192.168.1.0/24']], $admin);
         $this->assertTrue($bad['isError']);
         $this->assertSame('validation_error', $bad['structuredContent']['code']);
 
         [, $operator] = McpToken::issue($this->user(OpsRole::Operator), 'agent', ['read', 'write']);
-        $refused = $this->tool('set_trusted_agent_ips', ['ips' => ['1.2.3.4']], $operator);
+        $refused = $this->tool('set_trusted_agent_ips', ['ips' => ['212.154.90.79']], $operator);
         $this->assertTrue($refused['isError']);
         $this->assertSame('forbidden', $refused['structuredContent']['code']);
 
