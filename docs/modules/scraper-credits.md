@@ -37,7 +37,9 @@ separate **deamon-scraper** worker; the CMS cannot change its balance. Contract 
 - Settle charges at most the reserved amount (a higher report is capped and noted in `meta.over_reported`), refunds the rest
   last-consumed first; settling again answers the first result.
 - A refund after a period renewal does not refill the new period's free / package buckets (`meta.forfeited`); expired packs are
-  not refilled either.
+  not refilled either. The free buckets have their own period key (`free_period_start`, moved only by the monthly renewal), so a
+  package change (`set_scraper_package`, which restarts `period_start`) forfeits only the old package credits of an open
+  reservation; its free credits / businesses are still refunded.
 
 ## Schedule
 

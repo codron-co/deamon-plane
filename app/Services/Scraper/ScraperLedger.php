@@ -46,6 +46,7 @@ final class ScraperLedger
                     'package' => ScraperPackages::FREE,
                     'period_start' => $start,
                     'period_end' => $start->addMonthNoOverflow(),
+                    'free_period_start' => $start,
                     'package_credits_left' => 0,
                     'free_credits_left' => ScraperPackages::freeCredits(),
                     'free_places_left' => ScraperPackages::freePlaces(),
@@ -103,6 +104,7 @@ final class ScraperLedger
                 'places' => $places,
                 'allocation' => $this->allocationRecord($allocation),
                 'period_start' => $wallet->period_start,
+                'free_period_start' => $wallet->free_period_start ?? $wallet->period_start,
                 'status' => ScraperReservation::STATUS_RESERVED,
             ]);
 
@@ -223,7 +225,9 @@ final class ScraperLedger
     /**
      * Switches the package and starts a new period now with the package's full credits.
      * Leftover package credits expire. The free buckets are not reset (they renew at
-     * the new period end). Same package without $restart changes nothing.
+     * the new period end) and keep their own period key (free_period_start), so a
+     * reservation's free credits / businesses are still refunded after the switch.
+     * Same package without $restart changes nothing.
      */
     public function setPackage(Site $site, string $package, string $actor, ?string $reason = null, bool $restart = false): ScraperWallet
     {
@@ -496,6 +500,7 @@ final class ScraperLedger
         $wallet->forceFill([
             'period_start' => $start,
             'period_end' => $end,
+            'free_period_start' => $start,
             'free_credits_left' => ScraperPackages::freeCredits(),
             'free_places_left' => ScraperPackages::freePlaces(),
             'package_credits_left' => $packageCredits,
@@ -619,32 +624,44 @@ final class ScraperLedger
     }
 
     /**
-     * Puts refunds back. Free / package buckets only while the reservation's period
-     * is still the wallet's period (a renewal already refilled them); packs only
-     * while unexpired. Anything not put back is reported as forfeited.
+     * Puts refunds back. Free buckets only while the reservation's free period is still
+     * the wallet's free period (only a monthly renewal moves it); the package bucket
+     * only while the package period is unchanged (renewal or package change refilled
+     * it); packs only while unexpired. Anything not put back is reported as forfeited.
      *
      * @param  array{free_credits: int, free_places: int, package: int, packs: list<array{id: string, credits: int}>}  $refund
      * @return array{0: int, 1: int, 2: int} credited credits, credited free places, forfeited credits
      */
     private function giveBack(ScraperWallet $wallet, ScraperReservation $reservation, array $refund): array
     {
-        $samePeriod = $reservation->period_start !== null
-            && $wallet->period_start !== null
-            && $reservation->period_start->equalTo($wallet->period_start);
+        $samePackagePeriod = $this->samePeriod($reservation->period_start, $wallet->period_start);
+        $sameFreePeriod = $this->samePeriod(
+            $reservation->free_period_start ?? $reservation->period_start,
+            $wallet->free_period_start ?? $wallet->period_start,
+        );
 
         $credited = 0;
         $places = 0;
         $forfeited = 0;
 
-        if ($samePeriod) {
+        if ($sameFreePeriod) {
             $wallet->free_credits_left += $refund['free_credits'];
             $wallet->free_places_left += $refund['free_places'];
-            $wallet->package_credits_left += $refund['package'];
-            $credited += $refund['free_credits'] + $refund['package'];
+            $credited += $refund['free_credits'];
             $places = $refund['free_places'];
-            $wallet->save();
         } else {
-            $forfeited += $refund['free_credits'] + $refund['package'];
+            $forfeited += $refund['free_credits'];
+        }
+
+        if ($samePackagePeriod) {
+            $wallet->package_credits_left += $refund['package'];
+            $credited += $refund['package'];
+        } else {
+            $forfeited += $refund['package'];
+        }
+
+        if ($sameFreePeriod || $samePackagePeriod) {
+            $wallet->save();
         }
 
         foreach ($refund['packs'] as $row) {
@@ -661,6 +678,11 @@ final class ScraperLedger
         }
 
         return [$credited, $places, $forfeited];
+    }
+
+    private function samePeriod(?\DateTimeInterface $a, ?\DateTimeInterface $b): bool
+    {
+        return $a !== null && $b !== null && $a->getTimestamp() === $b->getTimestamp();
     }
 
     /**

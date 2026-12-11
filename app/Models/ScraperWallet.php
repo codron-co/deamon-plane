@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string $package
  * @property Carbon|null $period_start
  * @property Carbon|null $period_end
+ * @property Carbon|null $free_period_start Period key of the free buckets (only a monthly renewal moves it)
  * @property int $package_credits_left
  * @property int $free_credits_left
  * @property int $free_places_left
@@ -34,6 +35,7 @@ class ScraperWallet extends Model
         'package',
         'period_start',
         'period_end',
+        'free_period_start',
         'package_credits_left',
         'free_credits_left',
         'free_places_left',
@@ -50,6 +52,7 @@ class ScraperWallet extends Model
         return [
             'period_start' => 'datetime',
             'period_end' => 'datetime',
+            'free_period_start' => 'datetime',
             'package_credits_left' => 'integer',
             'free_credits_left' => 'integer',
             'free_places_left' => 'integer',

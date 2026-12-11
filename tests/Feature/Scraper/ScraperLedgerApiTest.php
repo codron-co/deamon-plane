@@ -210,6 +210,46 @@ class ScraperLedgerApiTest extends TestCase
         $this->assertSame(1000, ScraperLedgerEntry::query()->where('type', 'release')->firstOrFail()->meta['forfeited']);
     }
 
+    public function test_package_change_keeps_the_free_refund_of_an_open_reservation(): void
+    {
+        $site = $this->site();
+        $ledger = app(ScraperLedger::class);
+        $ledger->setPackage($site, 'starter', 'user:1');
+        // 100 free credits / 50 free businesses + 900 package credits.
+        $id = $this->api('POST', '/api/scraper/reserve', ['site' => 'shop', 'run_ref' => 'run-1', 'credits' => 1000, 'places' => 500])->json('reservation_id');
+        $freeStart = ScraperWallet::query()->firstOrFail()->free_period_start;
+
+        $this->travel(2)->days();
+        $ledger->setPackage($site, 'growth', 'user:1');
+
+        $wallet = ScraperWallet::query()->firstOrFail();
+        $this->assertSame($freeStart->getTimestamp(), $wallet->free_period_start->getTimestamp());
+        $this->assertSame(0, $wallet->free_credits_left);
+
+        $this->api('POST', '/api/scraper/release', ['reservation_id' => $id])->assertOk()->assertJsonPath('refunded', 100);
+
+        $wallet->refresh();
+        $this->assertSame(100, $wallet->free_credits_left);
+        $this->assertSame(50, $wallet->free_places_left);
+        $this->assertSame(30000, $wallet->package_credits_left);
+        $this->assertSame(900, ScraperLedgerEntry::query()->where('type', 'release')->firstOrFail()->meta['forfeited']);
+    }
+
+    public function test_monthly_renewal_moves_the_free_period(): void
+    {
+        $site = $this->site();
+        $id = $this->api('POST', '/api/scraper/reserve', ['site' => 'shop', 'run_ref' => 'run-1', 'credits' => 40, 'places' => 20])->json('reservation_id');
+        $before = ScraperWallet::query()->firstOrFail()->free_period_start;
+
+        $this->travel(32)->days();
+        $this->api('POST', '/api/scraper/release', ['reservation_id' => $id])->assertOk()->assertJsonPath('refunded', 0);
+
+        $wallet = ScraperWallet::query()->firstOrFail();
+        $this->assertTrue($wallet->free_period_start->greaterThan($before));
+        $this->assertSame($wallet->period_start->getTimestamp(), $wallet->free_period_start->getTimestamp());
+        $this->assertSame(100, $wallet->free_credits_left);
+    }
+
     /**
      * @param  array<string, mixed>  $body
      */

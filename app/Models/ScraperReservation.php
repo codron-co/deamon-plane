@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * Credits held for one worker run. reserved → settled | released | expired.
+ * Credits held for one worker run. reserved → settled | released | expired;
+ * expired → late_settled when the worker settles after the stale sweep refunded it.
  * `allocation` records which buckets paid, so settle / release refund exactly them.
  *
  * @property string $id
@@ -18,8 +19,12 @@ use Illuminate\Support\Carbon;
  * @property int $places
  * @property array{free_credits?: int, free_places?: int, package?: int, packs?: list<array{id: string, credits: int}>} $allocation
  * @property Carbon|null $period_start
+ * @property Carbon|null $free_period_start
  * @property string $status
  * @property int|null $refunded
+ * @property int|null $used_credits
+ * @property int|null $used_places
+ * @property int|null $shortfall
  */
 class ScraperReservation extends Model
 {
@@ -33,6 +38,8 @@ class ScraperReservation extends Model
 
     public const STATUS_EXPIRED = 'expired';
 
+    public const STATUS_LATE_SETTLED = 'late_settled';
+
     /**
      * @var list<string>
      */
@@ -43,10 +50,12 @@ class ScraperReservation extends Model
         'places',
         'allocation',
         'period_start',
+        'free_period_start',
         'status',
         'used_credits',
         'used_places',
         'refunded',
+        'shortfall',
         'closed_at',
     ];
 
@@ -60,9 +69,11 @@ class ScraperReservation extends Model
             'places' => 'integer',
             'allocation' => 'array',
             'period_start' => 'datetime',
+            'free_period_start' => 'datetime',
             'used_credits' => 'integer',
             'used_places' => 'integer',
             'refunded' => 'integer',
+            'shortfall' => 'integer',
             'closed_at' => 'datetime',
         ];
     }
