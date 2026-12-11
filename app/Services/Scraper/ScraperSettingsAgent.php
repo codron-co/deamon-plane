@@ -15,7 +15,7 @@ use Throwable;
 
 /**
  * Pushes the scraping settings to the CMS over the signed agent
- * (POST /internal/control/v1/scraping {enabled, worker_url, site_token}).
+ * (POST /internal/control/v1/scraping {enabled, worker_url, site_slug, site_token}).
  * The body carries the site token: never logged, and a response that echoes
  * it counts as a failure. Returns null on success or a short error code.
  */
@@ -47,6 +47,7 @@ final class ScraperSettingsAgent
         $body = ControlPlaneAgentContract::encodeJson([
             'enabled' => $enabled,
             'worker_url' => $workerUrl,
+            'site_slug' => (string) $site->slug,
             'site_token' => $token,
         ]);
         $signed = ControlPlaneAgentSignature::headers((string) $site->agent_secret_encrypted, $body);

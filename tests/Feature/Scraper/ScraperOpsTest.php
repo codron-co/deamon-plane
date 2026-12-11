@@ -142,7 +142,7 @@ class ScraperOpsTest extends TestCase
             $body = json_decode($request->body(), true);
 
             return $request->url() === self::PUSH_URL
-                && $body === ['enabled' => true, 'worker_url' => self::WORKER, 'site_token' => $this->token()]
+                && $body === ['enabled' => true, 'worker_url' => self::WORKER, 'site_slug' => $site->slug, 'site_token' => $this->token()]
                 && $this->signatureMatches($request, $site);
         });
 
