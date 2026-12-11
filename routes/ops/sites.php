@@ -13,6 +13,7 @@ use App\Http\Controllers\Ops\SiteEnvController;
 use App\Http\Controllers\Ops\SiteListPreferencesController;
 use App\Http\Controllers\Ops\SiteModuleController;
 use App\Http\Controllers\Ops\SitePublishStatusController;
+use App\Http\Controllers\Ops\SiteScraperController;
 use App\Http\Controllers\Ops\SiteSearchIntegrationsController;
 use App\Http\Controllers\Ops\SiteTagController;
 use App\Http\Controllers\Ops\SiteThemeController;
@@ -123,6 +124,10 @@ Route::post('/sites/{site}/themes/{installation}/auto-update', [SiteThemeControl
 Route::get('/sites/{site}/modules/panel', [SiteModuleController::class, 'panel'])->name('ops.sites.modules.panel');
 Route::get('/sites/{site}/modules', [SiteModuleController::class, 'index'])->name('ops.sites.modules.index');
 Route::post('/sites/{site}/modules', [SiteModuleController::class, 'update'])->name('ops.sites.modules.update');
+Route::get('/sites/{site}/scraper', [SiteScraperController::class, 'show'])->name('ops.sites.scraper.show');
+Route::post('/sites/{site}/scraper/package', [SiteScraperController::class, 'package'])->name('ops.sites.scraper.package');
+Route::post('/sites/{site}/scraper/credits', [SiteScraperController::class, 'grant'])->name('ops.sites.scraper.credits');
+Route::post('/sites/{site}/scraper/push', [SiteScraperController::class, 'push'])->name('ops.sites.scraper.push');
 Route::get('/sites/{site}/admins/panel', [SiteAdminController::class, 'panel'])->name('ops.sites.admins.panel');
 Route::post('/sites/{site}/admins', [SiteAdminController::class, 'store'])->name('ops.sites.admins.store');
 Route::post('/sites/{site}/admins/{remoteAdmin}/password', [SiteAdminController::class, 'resetPassword'])->name('ops.sites.admins.password');

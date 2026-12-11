@@ -63,6 +63,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('site-comail-ip', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.comail.site_api_ip_per_minute', 1200))
             ->by('site-comail-ip:'.$request->ip()));
 
+        // Scraping credit ledger (deamon-scraper worker): per-IP ceiling before the token check.
+        RateLimiter::for('scraper-api', static fn (Request $request): Limit => Limit::perMinute((int) config('scraper.api_per_minute', 600))
+            ->by('scraper-api:'.$request->ip()));
+
         // CoMail webmail SSO redeem (called by the webmail server).
         RateLimiter::for('comail-sso', static fn (Request $request): Limit => Limit::perMinute(30)
             ->by('comail-sso:'.$request->ip()));

@@ -1279,6 +1279,7 @@ html.ops-hints-ready .site-hint.is-open [role="tooltip"] {
 .site-operation > .ops-alert,
 .ops-operation > .field-hint,
 .ops-operation > .ops-alert { margin: 10px 0 0; }
+.site-operation > details.site-technical-card { margin-top: 14px; }
 .site-operation-line,
 .ops-operation-line {
     display: flex;

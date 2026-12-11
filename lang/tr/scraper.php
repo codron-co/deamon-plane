@@ -1,0 +1,82 @@
+<?php
+
+return [
+    'title' => 'İşletme tarama (Scraping)',
+    'lede' => 'Google Haritalar işletme taraması için sitenin kredi cüzdanı. Her site ayda 100 ücretsiz kredi ve en çok 50 işletme alır; paket kredileri aylıktır ve devretmez, ek paketler 90 gün geçerlidir. Tüketim sırası: ücretsiz, paket, ek paket. Fiyatlar KDV hariçtir.',
+    'packages' => [
+        'free' => 'Ücretsiz',
+        'starter' => 'Başlangıç',
+        'growth' => 'Büyüme',
+        'pro' => 'Profesyonel',
+    ],
+    'package_option' => ':name: :credits kredi/ay, :price TL',
+    'package_option_free' => ':name: yalnız aylık ücretsiz hak',
+    'facts' => [
+        'package' => 'Paket',
+        'period' => 'Dönem',
+        'total' => 'Kullanılabilir kredi',
+        'free' => 'Ücretsiz hak',
+        'package_credits' => 'Paket kredisi',
+        'packs' => 'Ek paket kredisi',
+        'push' => 'Site ayarı',
+    ],
+    'period_value' => ':start – :end',
+    'free_value' => ':credits kredi, :places işletme',
+    'packs_value' => ':credits kredi (ilk biten :date)',
+    'push_states' => [
+        'ok' => 'Sitede',
+        'failed' => 'Gönderilemedi',
+        'never' => 'Gönderilmedi',
+    ],
+    'push_errors' => [
+        'not_configured' => 'Plane\'de işçi adresi ya da ortak sır tanımlı değil',
+        'no_agent_secret' => 'Sitenin ajan sırrı yok',
+        'no_base_url' => 'Sitenin adresi yok',
+        'timeout' => 'Site cevap vermedi',
+        'http_error' => 'Site hata döndü',
+        'invalid_response' => 'Site beklenmeyen cevap verdi',
+        'secret_echoed' => 'Site token\'ı geri döndürdü; gönderim reddedildi',
+    ],
+    'fields' => [
+        'package' => 'Paket',
+        'restart_period' => 'Aynı paketse dönemi yeniden başlat',
+        'reason' => 'Gerekçe',
+        'pack_reason_placeholder' => 'ör. fatura no ya da ödeme notu',
+    ],
+    'actions' => [
+        'save_package' => 'Paketi kaydet',
+        'add_pack' => 'Ek paket ver (:credits kredi, :days gün)',
+        'push' => 'Scraping ayarını it',
+    ],
+    'entries' => [
+        'title' => 'Son hareketler',
+        'empty' => 'Henüz hareket yok.',
+        'columns' => [
+            'at' => 'Zaman',
+            'type' => 'Hareket',
+            'credits' => 'Kredi',
+            'places' => 'İşletme',
+            'actor' => 'Yapan',
+        ],
+        'types' => [
+            'grant' => 'Tanımlandı',
+            'reserve' => 'Ayrıldı',
+            'settle' => 'Kesinleşti (iade)',
+            'release' => 'İade',
+            'purchase' => 'Ek paket',
+            'expire' => 'Süresi doldu',
+            'adjust' => 'Düzeltme',
+        ],
+    ],
+    'readonly' => 'Paket ve kredi değiştirmek için yazma yetkisi gerekir.',
+    'flash' => [
+        'package_saved' => 'Scraping paketi: :package.',
+        'granted' => ':credits kredi eklendi (son kullanma :date).',
+        'deducted' => ':credits kredi düşüldü.',
+        'pushed' => 'Scraping ayarı siteye gönderildi.',
+        'push_failed' => 'Scraping ayarı gönderilemedi: :reason.',
+    ],
+    'errors' => [
+        'credits_required' => 'Kredi miktarı girin.',
+    ],
+];

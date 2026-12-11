@@ -34,6 +34,10 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::prefix('internal/comail/v1')
                 ->group(base_path('routes/internal-comail.php'));
 
+            // deamon-scraper worker → credit ledger: service token, no session/CSRF.
+            Route::prefix('api/scraper')
+                ->group(base_path('routes/api-scraper.php'));
+
             // CoMail hosted checkout: no session, CSRF or ops IP allowlist (providers post here).
             Route::group([], base_path('routes/pay.php'));
 

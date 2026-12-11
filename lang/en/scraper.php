@@ -1,0 +1,82 @@
+<?php
+
+return [
+    'title' => 'Business scan (Scraping)',
+    'lede' => 'The site\'s credit wallet for the Google Maps business scan. Every site gets 100 free credits and at most 50 businesses a month; package credits are monthly and do not roll over, add-on packs last 90 days. Consumption order: free, package, add-on. Prices exclude VAT.',
+    'packages' => [
+        'free' => 'Free',
+        'starter' => 'Starter',
+        'growth' => 'Growth',
+        'pro' => 'Professional',
+    ],
+    'package_option' => ':name: :credits credits/month, :price TRY',
+    'package_option_free' => ':name: monthly free allowance only',
+    'facts' => [
+        'package' => 'Package',
+        'period' => 'Period',
+        'total' => 'Usable credits',
+        'free' => 'Free allowance',
+        'package_credits' => 'Package credits',
+        'packs' => 'Add-on credits',
+        'push' => 'Site settings',
+    ],
+    'period_value' => ':start – :end',
+    'free_value' => ':credits credits, :places businesses',
+    'packs_value' => ':credits credits (first expires :date)',
+    'push_states' => [
+        'ok' => 'On the site',
+        'failed' => 'Push failed',
+        'never' => 'Not pushed',
+    ],
+    'push_errors' => [
+        'not_configured' => 'Worker URL or shared secret is not set in Plane',
+        'no_agent_secret' => 'The site has no agent secret',
+        'no_base_url' => 'The site has no address',
+        'timeout' => 'The site did not answer',
+        'http_error' => 'The site returned an error',
+        'invalid_response' => 'The site gave an unexpected answer',
+        'secret_echoed' => 'The site echoed the token; push rejected',
+    ],
+    'fields' => [
+        'package' => 'Package',
+        'restart_period' => 'Restart the period if the package is unchanged',
+        'reason' => 'Reason',
+        'pack_reason_placeholder' => 'e.g. invoice no or payment note',
+    ],
+    'actions' => [
+        'save_package' => 'Save package',
+        'add_pack' => 'Add pack (:credits credits, :days days)',
+        'push' => 'Push scraping settings',
+    ],
+    'entries' => [
+        'title' => 'Recent movements',
+        'empty' => 'No movements yet.',
+        'columns' => [
+            'at' => 'Time',
+            'type' => 'Movement',
+            'credits' => 'Credits',
+            'places' => 'Businesses',
+            'actor' => 'By',
+        ],
+        'types' => [
+            'grant' => 'Granted',
+            'reserve' => 'Reserved',
+            'settle' => 'Settled (refund)',
+            'release' => 'Released',
+            'purchase' => 'Add-on pack',
+            'expire' => 'Expired',
+            'adjust' => 'Adjustment',
+        ],
+    ],
+    'readonly' => 'Changing the package or credits needs write access.',
+    'flash' => [
+        'package_saved' => 'Scraping package: :package.',
+        'granted' => ':credits credits added (expires :date).',
+        'deducted' => ':credits credits deducted.',
+        'pushed' => 'Scraping settings pushed to the site.',
+        'push_failed' => 'Scraping settings could not be pushed: :reason.',
+    ],
+    'errors' => [
+        'credits_required' => 'Enter a credit amount.',
+    ],
+];

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Ops;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\PushScraperSettingsJob;
 use App\Models\Site;
 use App\Services\Agent\ModuleAgentResult;
 use App\Services\Agent\SiteAgentClient;
@@ -131,6 +132,11 @@ class SiteModuleController extends Controller
         }
 
         $nowEnabled = $result->enabled ?? $enabled;
+
+        // Scraping needs the worker URL and site token in the CMS (docs/modules/scraper-credits.md).
+        if ($slug === 'scraping' && $nowEnabled) {
+            PushScraperSettingsJob::dispatch((string) $site->id);
+        }
         $this->audit($request, $site, $nowEnabled ? 'site.module.enabled' : 'site.module.disabled', $before, [
             'module' => $slug,
             'enabled' => $nowEnabled,

@@ -225,6 +225,7 @@
                 @include('ops.sites._two-factor')
                 @include('ops.sites._mail')
                 @include('ops.sites._comail')
+                @include('ops.sites._scraper')
                 @include('ops.sites._platform-mail')
                 @include('ops.sites._publish-state')
                 @include('ops.sites._channel-switch')

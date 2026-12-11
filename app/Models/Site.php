@@ -367,6 +367,16 @@ class Site extends Model
     }
 
     /**
+     * Scraping credit wallet (created on first use by ScraperLedger::wallet()).
+     *
+     * @return HasOne<ScraperWallet, $this>
+     */
+    public function scraperWallet(): HasOne
+    {
+        return $this->hasOne(ScraperWallet::class);
+    }
+
+    /**
      * CMS'in son health'te bildirdiği Turnstile durumu ; yoksa null (eski CMS ya da health henüz gelmedi).
      *
      * @return array{enabled: bool, mode: string|null, source: string|null, ready: bool, sitekeys: array<string, string>}|null

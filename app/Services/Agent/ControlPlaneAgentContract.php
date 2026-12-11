@@ -70,6 +70,9 @@ final class ControlPlaneAgentContract
     public const DESKRON_CONFIGURE_PATH = '/internal/control/v1/deskron/configure';
 
     /** CMS 1.2.76+: Instagram feed module. Plane pushes the OAuth connect URL and, after the OAuth flow, the account token. */
+    /** Scraping module: worker URL + per-site token (docs/modules/scraper-credits.md). Body carries a secret: never logged. */
+    public const SCRAPING_PATH = '/internal/control/v1/scraping';
+
     public const INSTAGRAM_OAUTH_CONFIG_PATH = '/internal/control/v1/instagram/oauth-config';
 
     public const INSTAGRAM_CONNECT_PATH = '/internal/control/v1/instagram/connect';

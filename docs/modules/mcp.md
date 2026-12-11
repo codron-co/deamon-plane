@@ -52,6 +52,10 @@ Cursor / other clients (`mcp.json`):
 
 `list_site_modules` (`site`) reads the CMS module catalog live; `set_site_module` (`site`, `module`, `enabled`) turns one module on (installs it with its dependencies when needed) or off (data kept). Locked core modules cannot be turned off; sites on an older CMS answer `unsupported`. See [site-modules.md](site-modules.md).
 
+## Scraping credits
+
+`get_scraper_wallet` (read), `set_scraper_package`, `grant_scraper_credits` (reason required), `push_scraper_settings` (write). See [scraper-credits.md](scraper-credits.md).
+
 ## CoMail
 
 Full rules in [comail.md](comail.md#launch-routes-ops--mcp).

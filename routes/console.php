@@ -84,6 +84,19 @@ Schedule::job(new ExpireMailSubscriptionsJob)
     ->name('ops-comail-billing-expiry')
     ->withoutOverlapping();
 
+// Scraping credits: monthly periods renew per wallet (anchored to its own start, no
+// roll-over); expired add-on packs are zeroed. Hourly so a period never waits long.
+Schedule::command('scraper:renew-periods')
+    ->hourlyAt(15)
+    ->name('ops-scraper-renew-periods')
+    ->withoutOverlapping();
+
+// Scraping reservations the worker never settled or released are refunded.
+Schedule::command('scraper:release-stale')
+    ->everyFifteenMinutes()
+    ->name('ops-scraper-release-stale')
+    ->withoutOverlapping();
+
 // Work left mid-way (killed worker, lost webhook, timeout) is closed or re-read
 // so the deploy gate and the operator can move on. Reads Coolify, never mutates it.
 Schedule::command('ops:watchdog')
