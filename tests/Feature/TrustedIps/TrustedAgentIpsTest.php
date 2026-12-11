@@ -19,8 +19,10 @@ use App\Services\TrustedIps\TrustedAgentIpList;
 use App\Services\TrustedIps\TrustedAgentIpState;
 use App\Support\ControlPlaneAgentSignature;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
@@ -205,12 +207,72 @@ class TrustedAgentIpsTest extends TestCase
 
         foreach ([OpsRole::Operator, OpsRole::Viewer] as $role) {
             $user = $this->user($role);
-            $this->actingAs($user)->get(route('ops.trusted-ips.edit'))->assertOk()->assertDontSee(__('trusted_ips.save'));
             $this->actingAs($user)->put(route('ops.trusted-ips.update'), ['list' => '212.154.90.79'])->assertForbidden();
         }
 
+        $this->actingAs($this->user(OpsRole::Operator))->get(route('ops.trusted-ips.edit'))->assertOk()->assertDontSee(__('trusted_ips.save'));
+
         $this->actingAs($this->user(OpsRole::Viewer))->post(route('ops.trusted-ips.push'))->assertForbidden();
         $this->assertFalse(TrustedAgentIpSetting::current()->exists);
+    }
+
+    public function test_viewing_the_list_needs_an_operator(): void
+    {
+        $this->setList(['212.154.90.79']);
+        $viewer = $this->user(OpsRole::Viewer);
+
+        $this->actingAs($viewer)->get(route('ops.trusted-ips.edit'))->assertForbidden();
+        $this->actingAs($viewer)->getJson(route('ops.trusted-ips.edit'))->assertForbidden();
+
+        $this->actingAs($this->user(OpsRole::Operator))->getJson(route('ops.trusted-ips.edit'))
+            ->assertOk()
+            ->assertJsonPath('entries.0.ip', '212.154.90.79');
+    }
+
+    public function test_the_setting_stays_a_single_row(): void
+    {
+        Queue::fake();
+        $admin = $this->user(OpsRole::SuperAdmin);
+
+        $this->actingAs($admin)->put(route('ops.trusted-ips.update'), ['list' => '212.154.90.79'])->assertRedirect();
+        $this->actingAs($admin)->put(route('ops.trusted-ips.update'), ['list' => '72.62.117.147'])->assertRedirect();
+
+        $this->assertSame(1, TrustedAgentIpSetting::query()->count());
+        $this->assertSame(['72.62.117.147'], TrustedAgentIpSetting::current()->ips());
+        $this->assertSame(1, (int) TrustedAgentIpSetting::query()->value('singleton'));
+
+        // The unique column refuses a second row even without the lock.
+        $this->expectException(UniqueConstraintViolationException::class);
+        (new TrustedAgentIpSetting(['entries' => [], 'ips_hash' => TrustedAgentIpList::hash([])]))->save();
+    }
+
+    public function test_a_push_waits_while_another_push_to_the_same_site_holds_the_lock(): void
+    {
+        $this->setList(['212.154.90.79']);
+        $site = $this->site();
+        Http::fake([self::URL => Http::response($this->cmsAnswer(['212.154.90.79']))]);
+
+        $held = Cache::lock(SiteTrustedIpsAgent::lockKey($site), 60);
+        $this->assertTrue($held->get());
+
+        $this->assertNull(app(SiteTrustedIpsAgent::class)->push($site));
+
+        $job = (new PushTrustedIpsJob($site->id))->withFakeQueueInteractions();
+        $job->handle(app(SiteTrustedIpsAgent::class));
+        $job->assertReleased(PushTrustedIpsJob::BUSY_RELEASE_SECONDS);
+
+        $this->actingAs($this->user(OpsRole::Operator))
+            ->postJson(route('ops.trusted-ips.push'), ['site' => $site->slug])
+            ->assertStatus(409)
+            ->assertJsonPath('error', 'push_in_progress');
+
+        Http::assertNothingSent();
+        $this->assertNull($site->fresh()->getAttribute('trusted_ips_push_error'));
+
+        $held->release();
+        $this->assertTrue(app(SiteTrustedIpsAgent::class)->push($site));
+        // Released after the push: the next one gets it.
+        $this->assertTrue(Cache::lock(SiteTrustedIpsAgent::lockKey($site), 1)->get());
     }
 
     public function test_push_sends_the_exact_signed_body_and_records_success(): void
@@ -440,9 +502,7 @@ class TrustedAgentIpsTest extends TestCase
      */
     private function setList(array $ips): void
     {
-        $setting = TrustedAgentIpSetting::current();
-        $setting->replaceEntries(array_map(fn (string $ip): array => ['ip' => $ip, 'label' => null], $ips));
-        $setting->save();
+        TrustedAgentIpSetting::saveEntries(array_map(fn (string $ip): array => ['ip' => $ip, 'label' => null], $ips), null);
     }
 
     /**

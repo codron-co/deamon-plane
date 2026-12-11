@@ -4,7 +4,9 @@ namespace App\Services\Agent;
 
 use App\Models\Site;
 use App\Services\Agent\Concerns\RetriesThrottledAgentRequests;
+use App\Services\Cloudflare\CloudflareHostname;
 use App\Support\ControlPlaneAgentSignature;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -29,6 +31,9 @@ final class SiteAgentPassAgent
 
     public const TTL_DEFAULT = 480;
 
+    /** Unexpired passes a site may have at once; issuing beyond this is refused. */
+    public const MAX_ACTIVE = 5;
+
     /**
      * @return array{ok: bool, pass: array{url: string, id: string|null, link_expires_at: string|null, expires_at: string|null}|null, error: string|null}
      */
@@ -40,8 +45,20 @@ final class SiteAgentPassAgent
         }
 
         $pass = $result['json']['pass'] ?? null;
-        if (! is_array($pass) || ! is_string($pass['url'] ?? null) || ! str_starts_with($pass['url'], 'https://')) {
+        if (! is_array($pass) || ! is_string($pass['url'] ?? null)) {
             return ['ok' => false, 'pass' => null, 'error' => 'invalid_response'];
+        }
+
+        // The link must point at the site itself over https. Anything else (a CMS
+        // misconfigured or answering for someone else) is refused and the pass is
+        // ended at once, so a secret link to an unknown host never reaches the agent.
+        if (! self::urlBelongsToSite($pass['url'], $site)) {
+            $id = self::str($pass['id'] ?? null);
+            if ($id !== null) {
+                $this->revoke($site, ['id' => $id]);
+            }
+
+            return ['ok' => false, 'pass' => null, 'error' => 'invalid_pass_url'];
         }
 
         return ['ok' => true, 'pass' => [
@@ -79,6 +96,64 @@ final class SiteAgentPassAgent
         }
 
         return ['ok' => true, 'passes' => $passes, 'error' => null];
+    }
+
+    /**
+     * Unexpired passes in a list() result (expires_at missing counts as active).
+     *
+     * @param  list<array<string, string|null>>  $passes
+     */
+    public static function activeCount(array $passes): int
+    {
+        $now = CarbonImmutable::now();
+
+        return count(array_filter($passes, static function (array $pass) use ($now): bool {
+            $expires = $pass['expires_at'] ?? null;
+            if ($expires === null) {
+                return true;
+            }
+
+            try {
+                return CarbonImmutable::parse($expires)->greaterThan($now);
+            } catch (Throwable) {
+                return true;
+            }
+        }));
+    }
+
+    /**
+     * https, no credentials, host equal (case-insensitive) to the site's primary
+     * domain or one of its attached domains.
+     */
+    public static function urlBelongsToSite(string $url, Site $site): bool
+    {
+        $parts = parse_url($url);
+        if (! is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || ! is_string($parts['host'] ?? null) || isset($parts['user']) || isset($parts['pass'])) {
+            return false;
+        }
+
+        $host = strtolower(rtrim($parts['host'], '.'));
+
+        return $host !== '' && in_array($host, self::siteHosts($site), true);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function siteHosts(Site $site): array
+    {
+        $hosts = [CloudflareHostname::host((string) $site->primary_domain)];
+        foreach ($site->domains()->pluck('domain') as $domain) {
+            if (is_string($domain)) {
+                $hosts[] = CloudflareHostname::host($domain);
+            }
+        }
+
+        return array_values(array_unique(array_filter(array_map(
+            static fn (string $host): string => strtolower(rtrim($host, '.')),
+            $hosts,
+        ))));
     }
 
     /**

@@ -25,6 +25,9 @@ class TrustedAgentIpsController extends Controller
 {
     public function edit(Request $request): View|JsonResponse
     {
+        // The list says which networks skip bot protection: operators only.
+        $this->authorize('ops.write');
+
         $setting = TrustedAgentIpSetting::current();
 
         if ($request->wantsJson()) {
@@ -56,22 +59,17 @@ class TrustedAgentIpsController extends Controller
             $entries = TrustedAgentIpList::normalize(TrustedAgentIpList::parseText((string) ($validated['list'] ?? '')), 'list');
         }
 
-        $setting = TrustedAgentIpSetting::current();
-        $before = $setting->exists ? $setting->entryList() : null;
-
-        $setting->replaceEntries($entries);
-        $setting->updated_by_user_id = $request->user()?->id;
-        $setting->save();
-
-        AuditLog::query()->create([
-            'actor_user_id' => $request->user()?->id,
-            'action' => 'trusted_ips.updated',
-            'subject_type' => TrustedAgentIpSetting::class,
-            'subject_id' => $setting->id,
-            'before' => ['entries' => $before],
-            'after' => ['entries' => $entries],
-            'ip' => $request->ip(),
-        ]);
+        $setting = TrustedAgentIpSetting::saveEntries($entries, $request->user()?->id, function (TrustedAgentIpSetting $setting, ?array $before) use ($request, $entries): void {
+            AuditLog::query()->create([
+                'actor_user_id' => $request->user()?->id,
+                'action' => 'trusted_ips.updated',
+                'subject_type' => TrustedAgentIpSetting::class,
+                'subject_id' => $setting->id,
+                'before' => ['entries' => $before],
+                'after' => ['entries' => $entries],
+                'ip' => $request->ip(),
+            ]);
+        });
 
         DispatchTrustedIpsPushJob::dispatch();
 
@@ -102,6 +100,14 @@ class TrustedAgentIpsController extends Controller
         if ($slug !== '') {
             $site = Site::query()->where('slug', strtolower($slug))->orWhere('id', $slug)->firstOrFail();
             $ok = $agent->push($site, ignoreCapability: true);
+            if ($ok === null) {
+                $message = __('trusted_ips.flash.site_busy', ['site' => $site->slug]);
+                if ($request->wantsJson()) {
+                    return response()->json(['ok' => false, 'type' => 'error', 'error' => 'push_in_progress', 'message' => $message], 409);
+                }
+
+                return redirect()->back(fallback: route('ops.sites.show', $site))->with('error', $message);
+            }
             $site->refresh();
 
             $this->audit($request, 'trusted_ips.push_site', $site->id, [

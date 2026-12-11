@@ -78,9 +78,9 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'set_trusted_agent_ips',
-                description: 'Replace the whole trusted agent IP list and queue a push to every live site (spaced out; follow with get_trusted_agent_ips). Each entry an IPv4/IPv6 address or CIDR (IPv4 /24 or narrower, IPv6 /48 or narrower, IPv4-mapped IPv6 /120 or narrower; public internet addresses only: private, loopback, link-local, CGNAT, documentation, reserved and Cloudflare edge ranges are refused), at most 50; normalised and deduplicated. `ips: []` clears the list on every site. Only the IPs reach the sites; labels stay in Plane. Super Admin only.',
+                description: 'Replace the whole trusted agent IP list and queue a push to every live site (spaced out; follow with get_trusted_agent_ips). Each entry an IPv4/IPv6 address or CIDR (IPv4 /24 or narrower, IPv6 /48 or narrower, IPv4-mapped IPv6 /120 or narrower; public internet addresses only: private, loopback, link-local, CGNAT, documentation, reserved and Cloudflare edge ranges are refused), at most 50; normalised and deduplicated. `ips: []` clears the list on every site. Only the IPs reach the sites; labels stay in Plane. Needs a Super Admin user and a token with the `danger` ability.',
                 route: 'ops.trusted-ips.update',
-                ability: McpToken::ABILITY_WRITE,
+                ability: McpToken::ABILITY_DANGER,
                 properties: [
                     'ips' => ['type' => 'array', 'maxItems' => 200, 'items' => $entry, 'description' => 'The complete new list (strings or {ip, label}).'],
                 ],
@@ -98,7 +98,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'issue_agent_pass',
-                description: 'Opens a Turnstile-free session on the site in a browser, for an agent working from a network that is not on the trusted agent IP list (get_trusted_agent_ips). Returns `pass.url`: a single-use link valid 10 minutes (link_expires_at). Open it once, in the browser that will do the work. The session ends at expires_at, which is ttl_minutes counted from issuance (not from opening the link), so open it right away. The url is a secret: do not write it anywhere except that browser. Older CMS answers cms_too_old.',
+                description: 'Opens a Turnstile-free session on the site in a browser, for an agent working from a network that is not on the trusted agent IP list (get_trusted_agent_ips). Returns `pass.url`: a single-use link valid 10 minutes (link_expires_at). Open it once, in the browser that will do the work. The session ends at expires_at, which is ttl_minutes counted from issuance (not from opening the link), so open it right away. The url is a secret: do not write it anywhere except that browser. Super Admin only; at most 5 active passes per site (too_many_active_passes: revoke one first). Older CMS answers cms_too_old.',
                 route: 'ops.sites.agent-pass.issue',
                 ability: McpToken::ABILITY_WRITE,
                 properties: [
@@ -111,7 +111,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'list_agent_passes',
-                description: 'Agent passes of the site, read live from the CMS: id, label, created_at, expires_at, used_at, last_seen_at (no urls).',
+                description: 'Agent passes of the site, read live from the CMS: id, label, created_at, expires_at, used_at, last_seen_at (no urls). Operators (ops.write) only.',
                 route: 'ops.sites.agent-pass.index',
                 ability: McpToken::ABILITY_READ,
                 properties: ['site' => self::SITE],

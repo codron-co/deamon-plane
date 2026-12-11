@@ -48,6 +48,7 @@ return [
     'flash' => [
         'saved' => 'Liste kaydedildi; :count siteye aktarım sıraya alındı.',
         'push_queued' => 'Liste bütün sitelere yeniden aktarılıyor.',
+        'site_busy' => ':site sitesine zaten bir gönderim sürüyor; bir dakika sonra yeniden deneyin.',
         'site_pushed' => ':site listeyi aldı.',
         'site_failed' => ':site listeyi almadı: :error',
     ],

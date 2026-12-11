@@ -45,6 +45,11 @@ class PushTrustedIpsCommand extends Command
         }
 
         $ok = $agent->push($site, ignoreCapability: true);
+        if ($ok === null) {
+            $this->error($site->slug.': another push for this site is running; try again in a minute.');
+
+            return self::FAILURE;
+        }
         $site->refresh();
         $state = TrustedAgentIpState::forSite($site, $setting);
 

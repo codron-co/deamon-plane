@@ -15,6 +15,8 @@ return new class extends Migration
     {
         Schema::create('trusted_agent_ip_settings', function (Blueprint $table): void {
             $table->ulid('id')->primary();
+            // Always 1: the unique index keeps the table to one row.
+            $table->unsignedTinyInteger('singleton')->default(1)->unique();
             // [{ip, label}], labels stay in Plane; only the IPs are pushed.
             $table->json('entries');
             $table->char('ips_hash', 64);

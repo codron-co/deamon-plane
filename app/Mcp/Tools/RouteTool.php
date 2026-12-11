@@ -125,7 +125,12 @@ final class RouteTool implements McpTool
             throw new McpException(
                 $result['message'] !== '' ? $result['message'] : 'Plane refused the request (HTTP '.$result['http_status'].').',
                 $result['type'] === 'status' ? 'error' : $result['type'],
-                array_filter(['errors' => $result['errors'] ?? null, 'http_status' => $result['http_status']]),
+                array_filter([
+                    'errors' => $result['errors'] ?? null,
+                    // Machine-readable reason a JSON route gave (too_many_active_passes, cms_too_old, ...).
+                    'error' => is_string($result['data']['error'] ?? null) ? $result['data']['error'] : null,
+                    'http_status' => $result['http_status'],
+                ]),
             );
         }
 

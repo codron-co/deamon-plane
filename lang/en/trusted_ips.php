@@ -48,6 +48,7 @@ return [
     'flash' => [
         'saved' => 'List saved; push queued to :count sites.',
         'push_queued' => 'Pushing the list to every site again.',
+        'site_busy' => 'A push to :site is already running; try again in a minute.',
         'site_pushed' => ':site accepted the list.',
         'site_failed' => ':site did not accept the list: :error',
     ],

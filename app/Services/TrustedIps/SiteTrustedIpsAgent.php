@@ -9,6 +9,7 @@ use App\Services\Agent\ControlPlaneAgentContract;
 use App\Support\ControlPlaneAgentSignature;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -23,11 +24,38 @@ final class SiteTrustedIpsAgent
 {
     use RetriesThrottledAgentRequests;
 
+    /** Longer than one push can take (agent timeout × retries), so a crashed worker frees it. */
+    public const LOCK_SECONDS = 120;
+
+    public static function lockKey(Site $site): string
+    {
+        return 'trusted-ips-push:'.$site->id;
+    }
+
     /**
+     * Push and record under a per-site lock, so two pushes (save fan-out, deploy,
+     * reconcile, manual) cannot finish out of order and record an older list as
+     * the site's state. The list is read inside the lock: the latest one wins.
+     *
      * @param  bool  $ignoreCapability  right after a deploy the stored health still
      *                                  describes the old CMS; try anyway and read a 404/405 as cms_too_old
+     * @return bool|null null = another push for this site is running; nothing was sent or recorded
      */
-    public function push(Site $site, bool $retryConnection = false, bool $ignoreCapability = false): bool
+    public function push(Site $site, bool $retryConnection = false, bool $ignoreCapability = false): ?bool
+    {
+        $lock = Cache::lock(self::lockKey($site), self::LOCK_SECONDS);
+        if (! $lock->get()) {
+            return null;
+        }
+
+        try {
+            return $this->pushUnlocked($site, $retryConnection, $ignoreCapability);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function pushUnlocked(Site $site, bool $retryConnection, bool $ignoreCapability): bool
     {
         $setting = TrustedAgentIpSetting::current();
         if (! $setting->exists) {

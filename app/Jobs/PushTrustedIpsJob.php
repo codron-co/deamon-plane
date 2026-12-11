@@ -20,7 +20,9 @@ class PushTrustedIpsJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 4;
+    public const BUSY_RELEASE_SECONDS = 15;
+
+    public int $tries = 6;
 
     public int $timeout = 60;
 
@@ -51,7 +53,15 @@ class PushTrustedIpsJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
             return;
         }
 
-        if ($agent->push($site, retryConnection: true, ignoreCapability: $this->ignoreCapability)) {
+        $ok = $agent->push($site, retryConnection: true, ignoreCapability: $this->ignoreCapability);
+        if ($ok === null) {
+            // Another push for this site is running; it may hold an older list. Try again shortly.
+            $this->release(self::BUSY_RELEASE_SECONDS);
+
+            return;
+        }
+
+        if ($ok) {
             return;
         }
 
