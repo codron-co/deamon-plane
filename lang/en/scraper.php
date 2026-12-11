@@ -68,7 +68,7 @@ return [
             'adjust' => 'Adjustment',
         ],
     ],
-    'readonly' => 'Changing the package or credits needs write access.',
+    'readonly' => 'Changing the package or credits needs Super Admin.',
     'flash' => [
         'package_saved' => 'Scraping package: :package.',
         'granted' => ':credits credits added (expires :date).',

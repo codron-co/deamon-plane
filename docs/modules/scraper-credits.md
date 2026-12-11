@@ -58,14 +58,16 @@ separate **deamon-scraper** worker; the CMS cannot change its balance. Contract 
 ## Panel and MCP
 
 Site detail → Infrastructure → **İşletme tarama (Scraping)**: package, usable credits, free allowance, packs, push state, add-on
-pack (reason required), last 10 movements. Writes need ops write (super_admin / operator) and are audited
+pack (reason required), last 10 movements. Package changes and credit grants / deductions are **Super Admin only**
+(`SitePolicy::manageScraperCredits`; the controls are hidden for others); operators view the wallet and push the settings.
+Writes are audited
 (`scraper.package_changed`, `scraper.pack_added`, `scraper.credits_granted`, `scraper.credits_deducted`, `scraper.settings_pushed`).
 
 | Tool | Ability | Route |
 |---|---|---|
 | `get_scraper_wallet` | read | `ops.sites.scraper.show` |
-| `set_scraper_package` (`package`, `restart_period`, `reason`) | write | `ops.sites.scraper.package` |
-| `grant_scraper_credits` (`kind: pack|grant|deduct`, `credits`, `days`, `reason` required) | write | `ops.sites.scraper.credits` |
+| `set_scraper_package` (`package`, `restart_period`, `reason`) | write (Super Admin) | `ops.sites.scraper.package` |
+| `grant_scraper_credits` (`kind: pack|grant|deduct`, `credits`, `days`, `reason` required) | write (Super Admin) | `ops.sites.scraper.credits` |
 | `push_scraper_settings` | write | `ops.sites.scraper.push` |
 
 `set_scraper_package` starts a new period now with the full package credits (old package credits expire); the free buckets are

@@ -54,7 +54,7 @@ Cursor / other clients (`mcp.json`):
 
 ## Scraping credits
 
-`get_scraper_wallet` (read), `set_scraper_package`, `grant_scraper_credits` (reason required), `push_scraper_settings` (write). See [scraper-credits.md](scraper-credits.md).
+`get_scraper_wallet` (read), `set_scraper_package`, `grant_scraper_credits` (reason required; both Super Admin only), `push_scraper_settings` (write). See [scraper-credits.md](scraper-credits.md).
 
 ## CoMail
 

@@ -68,7 +68,7 @@ return [
             'adjust' => 'Düzeltme',
         ],
     ],
-    'readonly' => 'Paket ve kredi değiştirmek için yazma yetkisi gerekir.',
+    'readonly' => 'Paket ve kredi değiştirmek için Super Admin yetkisi gerekir.',
     'flash' => [
         'package_saved' => 'Scraping paketi: :package.',
         'granted' => ':credits kredi eklendi (son kullanma :date).',

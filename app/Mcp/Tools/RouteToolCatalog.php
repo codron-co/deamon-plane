@@ -719,7 +719,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'set_scraper_package',
-                description: 'Set the monthly scraping package of a site (free, starter 10.000, growth 30.000, pro 100.000 credits). A new period starts now with the full package credits; leftover package credits expire. The same package again changes nothing unless restart_period is true. No payment is taken.',
+                description: 'Set the monthly scraping package of a site (free, starter 10.000, growth 30.000, pro 100.000 credits). A new period starts now with the full package credits; leftover package credits expire. The same package again changes nothing unless restart_period is true. No payment is taken. Super Admin only.',
                 route: 'ops.sites.scraper.package',
                 ability: McpToken::ABILITY_WRITE,
                 properties: $site + [
@@ -732,7 +732,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'grant_scraper_credits',
-                description: 'Change a site\'s scraping credits with a mandatory reason. kind=pack adds an add-on pack (default 5.000 credits, 90 days); kind=grant adds a manual credit pack (credits required, default 90 days); kind=deduct removes credits (package, then packs, then free; never below zero).',
+                description: 'Change a site\'s scraping credits with a mandatory reason. kind=pack adds an add-on pack (default 5.000 credits, 90 days); kind=grant adds a manual credit pack (credits required, default 90 days); kind=deduct removes credits (package, then packs, then free; never below zero). Super Admin only.',
                 route: 'ops.sites.scraper.credits',
                 ability: McpToken::ABILITY_WRITE,
                 properties: $site + [

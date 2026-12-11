@@ -48,7 +48,7 @@ class ScraperOpsTest extends TestCase
     {
         $site = $this->site();
 
-        $this->actingAs($this->user(OpsRole::Operator))
+        $this->actingAs($this->user(OpsRole::SuperAdmin))
             ->get(route('ops.sites.show', $site))
             ->assertOk()
             ->assertSee('id="site-scraper"', false)
@@ -68,7 +68,7 @@ class ScraperOpsTest extends TestCase
         $this->actingAs($viewer)
             ->get(route('ops.sites.show', $site))
             ->assertOk()
-            ->assertSee('Paket ve kredi değiştirmek için yazma yetkisi gerekir.')
+            ->assertSee('Paket ve kredi değiştirmek için Super Admin yetkisi gerekir.')
             ->assertDontSee(route('ops.sites.scraper.package', $site), false);
 
         $this->actingAs($viewer)->postJson(route('ops.sites.scraper.package', $site), ['package' => 'pro'])->assertForbidden();
@@ -77,10 +77,37 @@ class ScraperOpsTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_operator_sets_the_package_and_it_is_audited(): void
+    public function test_operator_views_and_pushes_but_cannot_change_package_or_credits(): void
     {
         $site = $this->site();
-        $user = $this->user(OpsRole::Operator);
+        $operator = $this->user(OpsRole::Operator);
+
+        $this->actingAs($operator)
+            ->get(route('ops.sites.show', $site))
+            ->assertOk()
+            ->assertSee('id="site-scraper"', false)
+            ->assertSee(route('ops.sites.scraper.push', $site), false)
+            ->assertDontSee(route('ops.sites.scraper.package', $site), false)
+            ->assertDontSee(route('ops.sites.scraper.credits', $site), false)
+            ->assertSee('Paket ve kredi değiştirmek için Super Admin yetkisi gerekir.');
+
+        $this->actingAs($operator)->getJson(route('ops.sites.scraper.show', $site))->assertOk();
+        $this->actingAs($operator)->postJson(route('ops.sites.scraper.package', $site), ['package' => 'pro'])->assertForbidden();
+        foreach (['pack', 'grant', 'deduct'] as $kind) {
+            $this->actingAs($operator)
+                ->postJson(route('ops.sites.scraper.credits', $site), ['kind' => $kind, 'credits' => 100, 'reason' => 'test'])
+                ->assertForbidden();
+        }
+
+        $this->assertSame('free', ScraperWallet::query()->firstOrFail()->package);
+        $this->assertSame(0, ScraperCreditPack::query()->count());
+        $this->assertSame(0, AuditLog::query()->where('action', 'like', 'scraper.%')->count());
+    }
+
+    public function test_super_admin_sets_the_package_and_it_is_audited(): void
+    {
+        $site = $this->site();
+        $user = $this->user(OpsRole::SuperAdmin);
 
         $this->actingAs($user)
             ->postJson(route('ops.sites.scraper.package', $site), ['package' => 'growth', 'reason' => 'Fatura 2026-120'])
@@ -199,10 +226,23 @@ class ScraperOpsTest extends TestCase
         $this->assertSame('ok', ScraperWallet::query()->firstOrFail()->pushState());
     }
 
+    public function test_mcp_package_and_grant_tools_are_refused_for_an_operator(): void
+    {
+        $this->site();
+        [, $plain] = McpToken::issue($this->user(OpsRole::Operator), 'agent', ['read', 'write']);
+
+        $this->assertFalse($this->tool('get_scraper_wallet', ['site' => 'shop'], $plain)['isError']);
+        $this->assertTrue($this->tool('set_scraper_package', ['site' => 'shop', 'package' => 'pro'], $plain)['isError']);
+        $this->assertTrue($this->tool('grant_scraper_credits', ['site' => 'shop', 'kind' => 'grant', 'credits' => 500, 'reason' => 'Deneme'], $plain)['isError']);
+
+        $this->assertSame('free', ScraperWallet::query()->firstOrFail()->package);
+        $this->assertSame(0, ScraperCreditPack::query()->count());
+    }
+
     public function test_mcp_wallet_package_and_grant_tools(): void
     {
         $site = $this->site();
-        $user = $this->user(OpsRole::Operator);
+        $user = $this->user(OpsRole::SuperAdmin);
         [, $plain] = McpToken::issue($user, 'agent', ['read', 'write']);
 
         $wallet = $this->tool('get_scraper_wallet', ['site' => 'shop'], $plain);

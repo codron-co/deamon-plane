@@ -80,4 +80,14 @@ class SitePolicy
     {
         return $user->hasRole(OpsRole::SuperAdmin->value);
     }
+
+    /**
+     * Scraping package changes and credit grants / deductions move money-like
+     * balances, so they are a Super Admin decision. Operators can still view the
+     * wallet and push the CMS settings (update).
+     */
+    public function manageScraperCredits(User $user, Site $site): bool
+    {
+        return $user->hasRole(OpsRole::SuperAdmin->value);
+    }
 }

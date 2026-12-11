@@ -19,7 +19,8 @@ use Illuminate\Validation\Rule;
 /**
  * Site detail → Infrastructure → Scraping card (and MCP get_scraper_wallet,
  * set_scraper_package, grant_scraper_credits, push_scraper_settings).
- * Writes need ops write (super_admin / operator) and land in the audit log.
+ * Package and credit changes need Super Admin (SitePolicy::manageScraperCredits);
+ * the settings push needs ops write (super_admin / operator). Writes land in the audit log.
  * The site token is never rendered, returned or audited.
  */
 class SiteScraperController extends Controller
@@ -39,7 +40,7 @@ class SiteScraperController extends Controller
 
     public function package(Request $request, Site $site): JsonResponse|RedirectResponse
     {
-        $this->authorize('update', $site);
+        $this->authorize('manageScraperCredits', $site);
 
         $validated = $request->validate([
             'package' => ['required', 'string', Rule::in(ScraperPackages::slugs())],
@@ -68,7 +69,7 @@ class SiteScraperController extends Controller
 
     public function grant(Request $request, Site $site): JsonResponse|RedirectResponse
     {
-        $this->authorize('update', $site);
+        $this->authorize('manageScraperCredits', $site);
 
         $validated = $request->validate([
             'kind' => ['required', 'string', Rule::in(['pack', 'grant', 'deduct'])],

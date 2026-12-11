@@ -1,6 +1,7 @@
 @php
     /** @var \App\Models\Site $site */
     $canEditScraper = $canEdit ?? false;
+    $canManageScraperCredits = auth()->user()?->can('manageScraperCredits', $site) ?? false;
     /** @var \App\Models\ScraperWallet|null $scraperWallet */
     $scraperWallet = $site->scraperWallet;
     $scraperPackage = $scraperWallet?->package ?? \App\Services\Scraper\ScraperPackages::FREE;
@@ -54,7 +55,7 @@
         </p>
     @endif
 
-    @if ($canEditScraper)
+    @if ($canManageScraperCredits)
         <form method="POST" action="{{ route('ops.sites.scraper.package', $site) }}" class="ops-form" data-ops-pending data-reload-on-success>
             @csrf
             <div class="site-operation-line">
