@@ -16,7 +16,7 @@ separate **deamon-scraper** worker; the CMS cannot change its balance. Contract 
 - Nothing rolls over. A period is one calendar month anchored to the wallet's own start (`period_start` / `period_end`).
 - Prices (TRY, VAT excluded) live in `config/scraper.php` and are display / invoicing only; Plane takes no payment here.
 - Tables: `scraper_wallets` (one per site), `scraper_credit_packs`, `scraper_reservations`, `scraper_ledger_entries`
-  (append-only: `grant | reserve | settle | release | purchase | expire | adjust`, signed `credits` / `places`, `run_ref`,
+  (append-only: `grant | reserve | settle | late_settle | release | purchase | expire | adjust`, signed `credits` / `places`, `run_ref`,
   `reservation_id`, `meta`, `actor` = `worker | system | user:<id>`).
 - Service: `App\Services\Scraper\ScraperLedger`. Every balance change runs in a transaction on the locked wallet row.
 
@@ -28,7 +28,7 @@ separate **deamon-scraper** worker; the CMS cannot change its balance. Contract 
 | Endpoint | Body | Answer |
 |---|---|---|
 | `POST /reserve` | `{site, run_ref, credits, places}` | `{ok, reservation_id}` · 402 `{error: insufficient_credits, balance}` · 409 `run_already_reserved` |
-| `POST /settle` | `{reservation_id, credits, places}` | `{ok, refunded}` · 409 `reservation_closed` |
+| `POST /settle` | `{reservation_id, credits, places}` | `{ok, status: settled|late_settled, refunded, charged, shortfall}` · 409 `reservation_closed` (released by the worker) |
 | `POST /release` | `{reservation_id}` | `{ok, refunded}` (closed reservation: `refunded: 0`) |
 | `GET /balance?site=` | – | `{package, period_end, credits_left, free:{credits_left, places_left}, package_credits_left, pack_credits_left}` |
 
@@ -36,6 +36,11 @@ separate **deamon-scraper** worker; the CMS cannot change its balance. Contract 
 - Reserve is all-or-nothing. A second reserve for the same open `run_ref` with the same amounts returns the same reservation.
 - Settle charges at most the reserved amount (a higher report is capped and noted in `meta.over_reported`), refunds the rest
   last-consumed first; settling again answers the first result.
+- Settle on a reservation the stale sweep already refunded (status `expired`) is not refused: the used amount (capped at the
+  reservation) is charged again from the current buckets in consumption order (`late_settle` row, reservation status
+  `late_settled`, answer `status: late_settled`, `refunded: 0`). The wallet never goes negative: what cannot be covered is kept
+  as `shortfall` (answer, reservation column and `meta.shortfall`) for invoicing. Settling again returns the same answer and
+  charges nothing. Only a reservation the worker released itself answers 409 `reservation_closed`.
 - A refund after a period renewal does not refill the new period's free / package buckets (`meta.forfeited`); expired packs are
   not refilled either. The free buckets have their own period key (`free_period_start`, moved only by the monthly renewal), so a
   package change (`set_scraper_package`, which restarts `period_start`) forfeits only the old package credits of an open
@@ -46,7 +51,7 @@ separate **deamon-scraper** worker; the CMS cannot change its balance. Contract 
 - `scraper:renew-periods` hourly (`:15`, withoutOverlapping): renews ended periods (leftovers → `expire`, refill → `grant`),
   zeroes expired packs. Wallets also renew lazily on every worker call.
 - `scraper:release-stale` every 15 minutes (withoutOverlapping): reservations open longer than `SCRAPER_RESERVATION_TTL_HOURS`
-  (default 24) are refunded (`release`, `meta.reason = stale`, status `expired`).
+  (default 24) are refunded (`release`, `meta.reason = stale`, status `expired`); a later settle charges them again (`late_settle`).
 
 ## Site token and CMS push
 

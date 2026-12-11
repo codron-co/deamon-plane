@@ -250,6 +250,89 @@ class ScraperLedgerApiTest extends TestCase
         $this->assertSame(100, $wallet->free_credits_left);
     }
 
+    public function test_settle_after_the_stale_sweep_charges_again_and_is_idempotent(): void
+    {
+        $this->site();
+        $id = $this->api('POST', '/api/scraper/reserve', ['site' => 'shop', 'run_ref' => 'run-1', 'credits' => 40, 'places' => 20])->json('reservation_id');
+
+        $this->travel(25)->hours();
+        $this->artisan('scraper:release-stale')->assertSuccessful();
+        $this->assertSame(ScraperReservation::STATUS_EXPIRED, ScraperReservation::query()->findOrFail($id)->status);
+        $this->assertSame(100, ScraperWallet::query()->firstOrFail()->free_credits_left);
+
+        $first = $this->api('POST', '/api/scraper/settle', ['reservation_id' => $id, 'credits' => 30, 'places' => 15])
+            ->assertOk()
+            ->assertJsonPath('status', 'late_settled')
+            ->assertJsonPath('charged', 30)
+            ->assertJsonPath('shortfall', 0)
+            ->assertJsonPath('refunded', 0)
+            ->json();
+
+        $wallet = ScraperWallet::query()->firstOrFail();
+        $this->assertSame(70, $wallet->free_credits_left);
+        $this->assertSame(35, $wallet->free_places_left);
+
+        $entry = ScraperLedgerEntry::query()->where('type', 'late_settle')->firstOrFail();
+        $this->assertSame(-30, $entry->credits);
+        $this->assertSame(-15, $entry->places);
+        $this->assertSame($id, $entry->reservation_id);
+
+        $this->assertSame($first, $this->api('POST', '/api/scraper/settle', ['reservation_id' => $id, 'credits' => 40, 'places' => 20])->assertOk()->json());
+        $this->assertSame(70, ScraperWallet::query()->firstOrFail()->free_credits_left);
+        $this->assertSame(1, ScraperLedgerEntry::query()->where('type', 'late_settle')->count());
+
+        $reservation = ScraperReservation::query()->findOrFail($id);
+        $this->assertSame(ScraperReservation::STATUS_LATE_SETTLED, $reservation->status);
+        $this->assertSame(30, $reservation->used_credits);
+    }
+
+    public function test_late_settle_never_goes_negative_and_records_the_shortfall(): void
+    {
+        $this->site();
+        $id = $this->api('POST', '/api/scraper/reserve', ['site' => 'shop', 'run_ref' => 'run-1', 'credits' => 100, 'places' => 50])->json('reservation_id');
+
+        $this->travel(25)->hours();
+        $this->artisan('scraper:release-stale')->assertSuccessful();
+        $this->api('POST', '/api/scraper/reserve', ['site' => 'shop', 'run_ref' => 'run-2', 'credits' => 80, 'places' => 40])->assertOk();
+
+        // Over-reported: capped at the reservation (100), only 20 left to take.
+        $this->api('POST', '/api/scraper/settle', ['reservation_id' => $id, 'credits' => 500, 'places' => 250])
+            ->assertOk()
+            ->assertJsonPath('status', 'late_settled')
+            ->assertJsonPath('charged', 20)
+            ->assertJsonPath('shortfall', 80);
+
+        $wallet = ScraperWallet::query()->firstOrFail();
+        $this->assertSame(0, $wallet->free_credits_left);
+        $this->assertSame(0, $wallet->free_places_left);
+        $this->assertSame(0, app(ScraperLedger::class)->balance(Site::query()->firstOrFail())['credits_left']);
+
+        $entry = ScraperLedgerEntry::query()->where('type', 'late_settle')->firstOrFail();
+        $this->assertSame(-20, $entry->credits);
+        $this->assertSame(80, $entry->meta['shortfall']);
+        $this->assertSame(['credits' => 500, 'places' => 250], $entry->meta['over_reported']);
+        $this->assertSame(80, ScraperReservation::query()->findOrFail($id)->shortfall);
+
+        $this->api('POST', '/api/scraper/settle', ['reservation_id' => $id, 'credits' => 100, 'places' => 50])
+            ->assertOk()
+            ->assertJsonPath('charged', 20)
+            ->assertJsonPath('shortfall', 80);
+        $this->assertSame(1, ScraperLedgerEntry::query()->where('type', 'late_settle')->count());
+    }
+
+    public function test_normal_settle_reports_status_and_charge(): void
+    {
+        $this->site();
+        $id = $this->api('POST', '/api/scraper/reserve', ['site' => 'shop', 'run_ref' => 'run-1', 'credits' => 40, 'places' => 20])->json('reservation_id');
+
+        $this->api('POST', '/api/scraper/settle', ['reservation_id' => $id, 'credits' => 30, 'places' => 15])
+            ->assertOk()
+            ->assertJsonPath('status', 'settled')
+            ->assertJsonPath('refunded', 10)
+            ->assertJsonPath('charged', 30)
+            ->assertJsonPath('shortfall', 0);
+    }
+
     /**
      * @param  array<string, mixed>  $body
      */

@@ -62,6 +62,7 @@ return [
             'grant' => 'Granted',
             'reserve' => 'Reserved',
             'settle' => 'Settled (refund)',
+            'late_settle' => 'Late settle (after expiry)',
             'release' => 'Released',
             'purchase' => 'Add-on pack',
             'expire' => 'Expired',

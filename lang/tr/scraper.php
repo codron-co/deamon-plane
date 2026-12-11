@@ -62,6 +62,7 @@ return [
             'grant' => 'Tanımlandı',
             'reserve' => 'Ayrıldı',
             'settle' => 'Kesinleşti (iade)',
+            'late_settle' => 'Geç kesinti (süre dolduktan sonra)',
             'release' => 'İade',
             'purchase' => 'Ek paket',
             'expire' => 'Süresi doldu',

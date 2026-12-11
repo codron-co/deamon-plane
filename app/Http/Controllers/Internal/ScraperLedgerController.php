@@ -61,7 +61,13 @@ class ScraperLedgerController extends Controller
             return $this->failure($exception);
         }
 
-        return response()->json(['ok' => true, 'refunded' => $result['refunded']]);
+        return response()->json([
+            'ok' => true,
+            'status' => $result['status'],
+            'refunded' => $result['refunded'],
+            'charged' => $result['charged'],
+            'shortfall' => $result['shortfall'],
+        ]);
     }
 
     public function release(Request $request): JsonResponse

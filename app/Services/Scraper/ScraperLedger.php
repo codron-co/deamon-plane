@@ -122,14 +122,25 @@ final class ScraperLedger
      * to the buckets that paid, last-consumed first. Settling twice answers the
      * first result again.
      *
-     * @return array{refunded: int, already: bool}
+     * A reservation the stale sweep already refunded (status expired) is still
+     * settled: the used amount is charged again from the current buckets
+     * (late_settle). What the wallet cannot cover without going negative is recorded
+     * as shortfall instead of failing, so delivered results are never free.
+     *
+     * @return array{status: string, refunded: int, charged: int, shortfall: int, already: bool}
      */
     public function settle(string $reservationId, int $credits, int $places): array
     {
         return DB::transaction(function () use ($reservationId, $credits, $places): array {
             $reservation = $this->lockReservation($reservationId);
             if ($reservation->status === ScraperReservation::STATUS_SETTLED) {
-                return ['refunded' => (int) $reservation->refunded, 'already' => true];
+                return $this->settleResult($reservation, true);
+            }
+            if ($reservation->status === ScraperReservation::STATUS_LATE_SETTLED) {
+                return $this->settleResult($reservation, true);
+            }
+            if ($reservation->status === ScraperReservation::STATUS_EXPIRED) {
+                return $this->lateSettle($reservation, $credits, $places);
             }
             if ($reservation->status !== ScraperReservation::STATUS_RESERVED) {
                 throw new ScraperException('reservation_closed', 'The reservation was already released.', 409);
@@ -160,8 +171,70 @@ final class ScraperLedger
             }
             $this->entry($wallet, 'settle', $credited, $creditedPlaces, self::ACTOR_WORKER, $meta, $reservation->run_ref, $reservation->id);
 
-            return ['refunded' => $credited, 'already' => false];
+            return $this->settleResult($reservation, false);
         });
+    }
+
+    /**
+     * Settle after the stale sweep: charges the used amount (capped at the reservation)
+     * from the current buckets in consumption order. Never goes negative; the part
+     * that cannot be covered is kept as shortfall. Caller holds the reservation lock.
+     *
+     * @return array{status: string, refunded: int, charged: int, shortfall: int, already: bool}
+     */
+    private function lateSettle(ScraperReservation $reservation, int $credits, int $places): array
+    {
+        $wallet = $this->lockWallet($reservation->scraper_wallet_id);
+        $this->renewLocked($wallet);
+
+        $usedCredits = min(max(0, $credits), $reservation->credits);
+        $usedPlaces = min(max(0, $places), $reservation->places);
+
+        $allocation = $this->allocate($wallet, $usedCredits, $usedPlaces);
+        $this->take($wallet, $allocation);
+        $shortfall = (int) $allocation['short'];
+        $charged = $usedCredits - $shortfall;
+
+        $reservation->forceFill([
+            'status' => ScraperReservation::STATUS_LATE_SETTLED,
+            'used_credits' => $usedCredits,
+            'used_places' => $usedPlaces,
+            'shortfall' => $shortfall,
+            'closed_at' => now(),
+        ])->save();
+
+        $meta = [
+            'used_credits' => $usedCredits,
+            'used_places' => $usedPlaces,
+            'reason' => 'reservation_expired',
+            'allocation' => $this->allocationRecord($allocation),
+        ];
+        if ($credits > $reservation->credits || $places > $reservation->places) {
+            $meta['over_reported'] = ['credits' => $credits, 'places' => $places];
+        }
+        if ($shortfall > 0) {
+            $meta['shortfall'] = $shortfall;
+        }
+        $this->entry($wallet, 'late_settle', -$charged, -$allocation['free_places'], self::ACTOR_WORKER, $meta, $reservation->run_ref, $reservation->id);
+
+        return $this->settleResult($reservation, false);
+    }
+
+    /**
+     * @return array{status: string, refunded: int, charged: int, shortfall: int, already: bool}
+     */
+    private function settleResult(ScraperReservation $reservation, bool $already): array
+    {
+        $late = $reservation->status === ScraperReservation::STATUS_LATE_SETTLED;
+        $shortfall = $late ? (int) $reservation->shortfall : 0;
+
+        return [
+            'status' => $late ? 'late_settled' : 'settled',
+            'refunded' => $late ? 0 : (int) $reservation->refunded,
+            'charged' => (int) $reservation->used_credits - $shortfall,
+            'shortfall' => $shortfall,
+            'already' => $already,
+        ];
     }
 
     /**
