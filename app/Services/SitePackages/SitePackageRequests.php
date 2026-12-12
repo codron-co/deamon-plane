@@ -49,7 +49,7 @@ class SitePackageRequests
      */
     public function addons(): Collection
     {
-        return SiteAddon::query()->where('is_active', true)->orderBy('sort')->orderBy('name')->get();
+        return SiteAddon::query()->where('is_active', true)->where('is_internal', false)->orderBy('sort')->orderBy('name')->get();
     }
 
     /**

@@ -1271,6 +1271,7 @@ final class RouteToolCatalog
             'is_internal' => ['type' => 'boolean', 'description' => 'Not for customers; only a Super Admin can give it to a site.'],
         ];
         $addonFields = $item + [
+            'is_internal' => ['type' => 'boolean', 'description' => 'true = not offered on the Paketim screen of the sites; staff can still give it.'],
             'limits' => [
                 'type' => 'object',
                 'description' => 'Added to the package limit per unit, e.g. {"products": 500}. Replaces the whole map.',

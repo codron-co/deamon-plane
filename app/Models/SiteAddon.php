@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property string|null $price_monthly
  * @property string|null $price_yearly
  * @property string $currency
+ * @property bool $is_internal not offered to site admins; staff can still give it
  * @property bool $is_active
  */
 class SiteAddon extends Model
@@ -34,7 +35,7 @@ class SiteAddon extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'name', 'slug', 'description', 'modules', 'limits', 'module_limits', 'price_monthly', 'price_yearly', 'currency', 'is_active', 'sort',
+        'name', 'slug', 'description', 'modules', 'limits', 'module_limits', 'price_monthly', 'price_yearly', 'currency', 'is_internal', 'is_active', 'sort',
     ];
 
     /**
@@ -48,6 +49,7 @@ class SiteAddon extends Model
             'module_limits' => 'array',
             'price_monthly' => 'decimal:2',
             'price_yearly' => 'decimal:2',
+            'is_internal' => 'boolean',
             'is_active' => 'boolean',
             'sort' => 'integer',
         ];

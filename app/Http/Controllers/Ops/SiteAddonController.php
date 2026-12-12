@@ -123,6 +123,7 @@ class SiteAddonController extends Controller
             'price_monthly' => $addon->price_monthly,
             'price_yearly' => $addon->price_yearly,
             'currency' => $addon->currency,
+            'is_internal' => $addon->is_internal,
             'is_active' => $addon->is_active,
             'sites' => $addon->getAttribute('agreement_addons_count') ?? $addon->agreementAddons()->count(),
             // The package has to bring these.
@@ -137,6 +138,7 @@ class SiteAddonController extends Controller
     {
         return $request->validate($this->commonRules() + [
             'slug' => ['required', 'string', 'regex:'.SiteLimits::MODULE_PATTERN, Rule::unique('site_addons', 'slug')->ignore($addon?->id)],
+            'is_internal' => ['sometimes', 'boolean'],
             'limits' => ['nullable', 'array:'.implode(',', SiteLimits::keys())],
             'limits.*' => ['nullable', 'integer', 'min:0', 'max:'.SiteLimits::MAX],
         ], [], __('site_packages.fields'));
@@ -156,6 +158,7 @@ class SiteAddonController extends Controller
             'price_monthly' => $validated['price_monthly'] ?? null,
             'price_yearly' => $validated['price_yearly'] ?? null,
             'currency' => strtoupper((string) $validated['currency']),
+            'is_internal' => (bool) ($validated['is_internal'] ?? $addon->is_internal ?? false),
             'is_active' => (bool) ($validated['is_active'] ?? $addon->is_active ?? true),
             'sort' => (int) ($validated['sort'] ?? $addon->sort ?? 0),
         ]);

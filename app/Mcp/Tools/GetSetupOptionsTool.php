@@ -53,7 +53,7 @@ class GetSetupOptionsTool extends ReadTool
                     array_flip(['id', 'slug', 'name', 'description', 'all_modules', 'modules', 'limits', 'is_internal']),
                 ))->values()->all(),
             'site_addons' => SiteAddon::query()->where('is_active', true)->orderBy('sort')->orderBy('name')->get()
-                ->map(fn (SiteAddon $addon): array => ['id' => $addon->id, 'slug' => $addon->slug, 'name' => $addon->name])->values()->all(),
+                ->map(fn (SiteAddon $addon): array => ['id' => $addon->id, 'slug' => $addon->slug, 'name' => $addon->name, 'is_internal' => $addon->is_internal])->values()->all(),
             'channels' => config('ops.channels', []),
             'coolify_connections' => $connections->map(fn (CoolifyConnection $connection): array => [
                 'id' => $connection->id,

@@ -101,6 +101,22 @@ class SitePackageCatalogTest extends SitePackageTestCase
         $this->get(route('ops.site-packages.index'))->assertOk();
     }
 
+    public function test_an_internal_addon_is_marked_and_can_be_opened_to_sites(): void
+    {
+        $this->actingAs($this->user(OpsRole::SuperAdmin));
+        $addon = $this->addon('otocore');
+        $this->assertTrue($addon->is_internal);
+        $this->assertFalse($this->addon('ek-dil')->is_internal);
+
+        $this->get(route('ops.site-addons.index'))->assertOk()->assertSee(__('site_packages.addon_internal'));
+        // A save that does not mention the flag keeps it.
+        $fields = ['name' => $addon->name, 'slug' => $addon->slug, 'modules' => $addon->modules, 'currency' => 'TRY'];
+        $this->put(route('ops.site-addons.update', $addon), $fields)->assertSessionHasNoErrors();
+        $this->assertTrue($addon->refresh()->is_internal);
+        $this->put(route('ops.site-addons.update', $addon), $fields + ['is_internal' => '0'])->assertSessionHasNoErrors();
+        $this->assertFalse($addon->refresh()->is_internal);
+    }
+
     public function test_guests_are_sent_to_login(): void
     {
         $this->get(route('ops.site-packages.index'))->assertRedirect();

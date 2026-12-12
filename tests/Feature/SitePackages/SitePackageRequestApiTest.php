@@ -27,7 +27,7 @@ class SitePackageRequestApiTest extends SitePackageRequestTestCase
         $this->prices();
         $this->eft();
         $this->package('e-ticaret')->update(['is_active' => false]);
-        $this->addon('otocore')->update(['is_active' => false]);
+        $this->addon('toplu-mail')->update(['is_active' => false]);
         $this->addon('ek-sayfa')->update(['price_monthly' => '9.00', 'currency' => 'USD']);
 
         $answer = $this->cms('GET', '/options', $site)->assertOk()
@@ -50,6 +50,7 @@ class SitePackageRequestApiTest extends SitePackageRequestTestCase
 
         $addons = collect($answer->json('addons'))->keyBy('slug');
         $this->assertFalse($addons->has('otocore'));
+        $this->assertFalse($addons->has('toplu-mail'));
         $this->assertSame('150.50', $addons['ek-dil']['price_monthly']);
         $this->assertSame(['languages' => 1], $addons['ek-dil']['limits']);
         // Another currency than the answer's: to be told, not a wrong amount.
@@ -182,7 +183,8 @@ class SitePackageRequestApiTest extends SitePackageRequestTestCase
             'internal package' => [['package' => 'gelistirici'] + $base, 'package_unavailable'],
             'inactive package' => [['package' => 'tek-sayfa'] + $base, 'package_unavailable'],
             'unknown package' => [['package' => 'yok'] + $base, 'package_unavailable'],
-            'inactive add-on' => [['addons' => [['slug' => 'otocore', 'quantity' => 1]]] + $base, 'addon_unavailable'],
+            'internal add-on' => [['addons' => [['slug' => 'otocore', 'quantity' => 1]]] + $base, 'addon_unavailable'],
+            'inactive add-on' => [['addons' => [['slug' => 'toplu-mail', 'quantity' => 1]]] + $base, 'addon_unavailable'],
             'add-on without a package' => [['package' => null, 'addons' => [['slug' => 'ek-dil', 'quantity' => 1]]] + $base, 'package_required'],
         ];
     }
@@ -194,7 +196,7 @@ class SitePackageRequestApiTest extends SitePackageRequestTestCase
     public function test_a_wrong_wish_is_refused(array $wish, string $error): void
     {
         $this->package('tek-sayfa')->update(['is_active' => false]);
-        $this->addon('otocore')->update(['is_active' => false]);
+        $this->addon('toplu-mail')->update(['is_active' => false]);
 
         $answer = $this->cms('POST', '/requests', $this->site(), $wish)->assertStatus(422)->assertJsonPath('ok', false)->assertJsonPath('error', $error);
         $this->assertNotSame('', (string) $answer->json('message'));
