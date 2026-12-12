@@ -94,6 +94,13 @@ final class ControlPlaneAgentContract
     public const TRUSTED_IPS_PATH = '/internal/control/v1/trusted-ips';
 
     /**
+     * Site package: POST replaces what the site may use (package, add-ons, modules, limits)
+     * under a growing `revision` (lower than stored = 409 `stale_revision`) or clears it with
+     * `{"clear": true}`; GET returns the stored snapshot and the current usage. No prices.
+     */
+    public const ENTITLEMENTS_PATH = '/internal/control/v1/entitlements';
+
+    /**
      * Agent pass: POST issues a one-time browser link that opens a Turnstile-free session
      * (`{ttl_minutes, label}` → `{pass: {url, link_expires_at, expires_at, id}}`), GET lists
      * passes, POST /revoke ends one (`{id}`) or all (`{all: true}`). The url carries a
@@ -285,6 +292,11 @@ final class ControlPlaneAgentContract
     public static function trustedIpsPath(): string
     {
         return self::configuredPath('ops.agent.trusted_ips_path', self::TRUSTED_IPS_PATH);
+    }
+
+    public static function entitlementsPath(): string
+    {
+        return self::configuredPath('ops.agent.entitlements_path', self::ENTITLEMENTS_PATH);
     }
 
     public static function agentPassPath(): string

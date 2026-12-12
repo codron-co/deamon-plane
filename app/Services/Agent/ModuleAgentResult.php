@@ -2,6 +2,8 @@
 
 namespace App\Services\Agent;
 
+use App\Services\SitePackages\SiteLimits;
+
 /**
  * Outcome of a module catalog call (GET/POST /internal/control/v1/modules).
  * Module rows are allowlisted; anything else the CMS sends is dropped.
@@ -11,6 +13,7 @@ final class ModuleAgentResult
     /**
      * @param  list<array{slug: string, name: string, tagline: string, category: string, installed: bool, enabled: bool, locked: bool, requires: list<string>}>  $modules
      * @param  list<string>  $changed
+     * @param  list<string>  $blocked  modules the CMS refused because the site package does not have them
      */
     public function __construct(
         public readonly bool $ok,
@@ -23,7 +26,14 @@ final class ModuleAgentResult
         public readonly ?string $errorCode = null,
         public readonly bool $needsSecret = false,
         public readonly bool $unsupported = false,
+        public readonly array $blocked = [],
     ) {}
+
+    /** The CMS refused: the module is not in the site's package. */
+    public function upgradeRequired(): bool
+    {
+        return $this->errorCode === 'upgrade_required';
+    }
 
     public static function failure(string $safeMessage, ?int $httpStatus = null, ?string $errorCode = null, bool $unsupported = false): self
     {
@@ -87,7 +97,11 @@ final class ModuleAgentResult
             default => (string) __('site_modules.errors.http', ['status' => $httpStatus]),
         };
 
-        return self::failure($message, $httpStatus, $code, $unsupported);
+        $blocked = $code === 'upgrade_required' && is_array($payload['modules'] ?? null)
+            ? SiteLimits::cleanModules($payload['modules'])
+            : [];
+
+        return new self(false, $message, $httpStatus, errorCode: $code, unsupported: $unsupported, blocked: $blocked);
     }
 
     /**

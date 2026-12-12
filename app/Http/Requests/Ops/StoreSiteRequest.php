@@ -8,6 +8,7 @@ use App\Http\Requests\Ops\Concerns\ValidatesSiteDomains;
 use App\Models\Site;
 use App\Models\SiteTag;
 use App\Rules\NotHeldByArchivedSite;
+use App\Rules\SelectableSitePackage;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -37,6 +38,7 @@ class StoreSiteRequest extends FormRequest
             'notes' => $this->normalizedOptional('notes'),
             'mail_server_id' => $this->normalizedOptional('mail_server_id'),
             'cloudflare_setting_id' => $this->normalizedOptional('cloudflare_setting_id'),
+            'site_package_id' => $this->normalizedOptional('site_package_id'),
         ]);
         $this->applyAdvancedOverrides();
     }
@@ -47,6 +49,8 @@ class StoreSiteRequest extends FormRequest
     public function rules(): array
     {
         return array_merge([
+            // Package id or slug; what each role may pick: SitePackage::selectableBy().
+            'site_package_id' => ['required', 'string', new SelectableSitePackage($this->user())],
             'slug' => ['required', 'string', 'min:2', 'max:64', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', NotHeldByArchivedSite::slug(), Rule::unique('sites', 'slug')->whereNull('deleted_at')],
             'name' => ['required', 'string', 'max:255'],
             'domain' => ['required', 'string', 'max:255', 'regex:'.$this->hostnamePattern(), NotHeldByArchivedSite::host(), Rule::unique('sites', 'primary_domain')->whereNull('deleted_at'), Rule::unique('site_domains', 'domain')],
@@ -76,6 +80,7 @@ class StoreSiteRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'site_package_id.required' => SelectableSitePackage::requiredMessage($this->user()),
             'slug.regex' => 'Slug may contain lowercase letters, numbers, and hyphens.',
             'domain.regex' => 'Enter a valid hostname (for example shop.example.com).',
             'aliases.*.regex' => 'Enter a valid hostname (for example shop.example.com).',

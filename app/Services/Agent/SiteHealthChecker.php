@@ -117,6 +117,8 @@ class SiteHealthChecker
             'commerce',
             'trusted_ips',
             'agent_pass',
+            'entitlements',
+            'usage',
             'theme_data',
             'http_status',
         ];

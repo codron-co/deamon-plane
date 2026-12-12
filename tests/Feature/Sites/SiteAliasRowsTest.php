@@ -26,6 +26,7 @@ class SiteAliasRowsTest extends TestCase
             ->from(route('ops.sites.create'))
             ->followingRedirects()
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'izyem',
                 'name' => 'Izyem',
                 'domain' => 'izyem.test',

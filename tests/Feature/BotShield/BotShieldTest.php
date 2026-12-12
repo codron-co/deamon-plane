@@ -333,7 +333,7 @@ class BotShieldTest extends TestCase
     {
         return $extra + [
             'enabled' => true, 'mode' => 'observe', 'plane_mode' => $planeMode, 'effective_mode' => $planeMode ?? 'observe',
-            'level' => 'normal', 'level_until' => null, 'applied_at' => '2026-12-12T10:00:00+00:00', 'apply_error' => null,
+            'applied_at' => '2026-12-12T10:00:00+00:00', 'apply_error' => null,
             'ranges_updated_at' => null, 'keys_active' => 0, 'limits' => ['crawler_keys' => 1, 'crawler_rpm' => 60, 'crawler_daily' => null],
             'last_24h' => [],
         ];

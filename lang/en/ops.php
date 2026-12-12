@@ -9,6 +9,7 @@ return [
         'activity' => 'Activity',
         'rollouts' => 'CI rollouts',
         'sites' => 'Sites',
+        'site_packages' => 'Site packages',
         'domains' => 'Domains',
         'coolify' => 'Coolify',
         'databases' => 'Databases',
@@ -368,6 +369,26 @@ return [
                     'disabled' => 'Module turned off',
                     'toggle_failed' => 'Module change failed',
                 ],
+                'agreement' => [
+                    'assigned' => 'Site package given',
+                    'updated' => 'Agreement changed',
+                    'addons_changed' => 'Add-ons changed',
+                    'removed' => 'Site package removed',
+                ],
+                'entitlements' => [
+                    'pushed' => 'Package sent to the site',
+                    'push_failed' => 'Package push failed',
+                ],
+            ],
+            'site_package' => [
+                'created' => 'Site package created',
+                'updated' => 'Site package updated',
+                'deleted' => 'Site package deleted',
+            ],
+            'site_addon' => [
+                'created' => 'Add-on created',
+                'updated' => 'Add-on updated',
+                'deleted' => 'Add-on deleted',
             ],
             'mail_server' => [
                 'created' => 'Mail server created',

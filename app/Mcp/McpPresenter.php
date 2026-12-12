@@ -119,7 +119,7 @@ final class McpPresenter
      */
     public static function siteDetail(Site $site): array
     {
-        $site->loadMissing(['tags', 'turnstile']);
+        $site->loadMissing(['tags', 'turnstile', 'agreement.package', 'agreement.addons.addon']);
         $domains = SiteDomain::query()->where('site_id', $site->id)->orderByDesc('is_primary')->orderBy('domain')->get();
         $installations = SiteThemeInstallation::query()->with('theme')->where('site_id', $site->id)->get();
 
@@ -128,6 +128,14 @@ final class McpPresenter
             'notes' => $site->notes,
             'importance' => $site->importanceLevel()->key(),
             'tags' => $site->tags->pluck('name')->values()->all(),
+            // null = no package, nothing is limited. Details: get_site_agreement.
+            'package' => $site->agreement?->package === null ? null : [
+                'slug' => $site->agreement->package->slug,
+                'name' => $site->agreement->package->name,
+                'mode' => $site->agreement->mode,
+                'addons' => $site->agreement->addons->map(fn ($row): array => ['slug' => $row->addon?->slug, 'quantity' => $row->quantity])->values()->all(),
+                'push' => $site->agreement->pushState(),
+            ],
             'hosts' => $site->operatorHosts(),
             'domains' => $domains->map(fn (SiteDomain $domain): array => self::domain($domain))->values()->all(),
             'waiting_on_dns' => $site->isWaitingOnDns(),

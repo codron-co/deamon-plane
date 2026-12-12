@@ -383,6 +383,64 @@ class Site extends Model
     }
 
     /**
+     * Package, add-ons and terms of this site (docs/modules/site-packages.md). No row or
+     * a row without a package = Plane limits nothing.
+     *
+     * @return HasOne<SiteAgreement, $this>
+     */
+    public function agreement(): HasOne
+    {
+        return $this->hasOne(SiteAgreement::class);
+    }
+
+    /**
+     * Package state the CMS reported in its last health; null when the CMS is older than
+     * site packages or no health arrived yet.
+     *
+     * @return array{assigned: bool, revision: int, mode: string|null, package: string|null}|null
+     */
+    public function reportedEntitlements(): ?array
+    {
+        $payload = is_array($this->last_health_payload) ? $this->last_health_payload : [];
+        $entitlements = $payload['entitlements'] ?? null;
+        if (! is_array($entitlements)) {
+            return null;
+        }
+
+        return [
+            'assigned' => ($entitlements['assigned'] ?? false) === true,
+            'revision' => is_int($entitlements['revision'] ?? null) ? $entitlements['revision'] : 0,
+            'mode' => is_string($entitlements['mode'] ?? null) ? $entitlements['mode'] : null,
+            'package' => is_string($entitlements['package'] ?? null) ? $entitlements['package'] : null,
+        ];
+    }
+
+    /**
+     * A CMS that knows site packages reports `entitlements` in health (capability flag).
+     */
+    public function supportsEntitlements(): bool
+    {
+        return $this->reportedEntitlements() !== null;
+    }
+
+    /**
+     * Counts the CMS reported in its last health, per limit (`custom_pages` is extra
+     * information). A count the CMS could not work out is null.
+     *
+     * @return array<string, int|null>|null
+     */
+    public function reportedUsage(): ?array
+    {
+        $payload = is_array($this->last_health_payload) ? $this->last_health_payload : [];
+        $usage = $payload['usage'] ?? null;
+        if (! is_array($usage)) {
+            return null;
+        }
+
+        return array_map(static fn (mixed $count): ?int => is_int($count) && $count >= 0 ? $count : null, $usage);
+    }
+
+    /**
      * CMS'in son health'te bildirdiği Turnstile durumu ; yoksa null (eski CMS ya da health henüz gelmedi).
      *
      * @return array{enabled: bool, mode: string|null, source: string|null, ready: bool, sitekeys: array<string, string>}|null

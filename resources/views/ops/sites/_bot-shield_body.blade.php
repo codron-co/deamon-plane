@@ -55,9 +55,6 @@
     </div>
     <p class="field-hint" role="status" data-bot-shield-status hidden></p>
     <p class="ops-alert" role="alert" data-bot-shield-failed hidden></p>
-    @if ($shield['level'] === 'high')
-        <p class="site-note">{{ __('bot_shield.level_high') }}</p>
-    @endif
     @if ($shield['apply_error'] !== null)
         <p class="ops-alert ops-alert-warning" role="status">{{ __('bot_shield.apply_error', ['error' => $shield['apply_error']]) }}</p>
     @endif

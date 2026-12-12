@@ -90,4 +90,14 @@ class SitePolicy
     {
         return $user->hasRole(OpsRole::SuperAdmin->value);
     }
+
+    /**
+     * Package, add-ons, mode, period, special price and discount of a site are the
+     * owner's terms with the customer: Super Admin only. Everyone who sees the site
+     * sees the agreement; operators can still push it to the CMS again (update).
+     */
+    public function manageAgreement(User $user, Site $site): bool
+    {
+        return $user->can('ops.packages');
+    }
 }

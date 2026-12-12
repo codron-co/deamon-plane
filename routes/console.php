@@ -7,6 +7,7 @@ use App\Jobs\ReconcileComailPushJob;
 use App\Jobs\ReconcileDeskronPushJob;
 use App\Jobs\ReconcileInstagramPushJob;
 use App\Jobs\ReconcileMailPushJob;
+use App\Jobs\ReconcileSiteEntitlementsJob;
 use App\Jobs\ReconcileSiteSearchIntegrationsJob;
 use App\Jobs\ReconcileSiteTurnstileJob;
 use App\Jobs\ReconcileTrustedIpsPushJob;
@@ -70,6 +71,13 @@ Schedule::job(new ReconcileSiteTurnstileJob)
 Schedule::job(new ReconcileTrustedIpsPushJob)
     ->hourlyAt(28)
     ->name('ops-trusted-ips-reconcile')
+    ->withoutOverlapping();
+
+// Site packages: push the entitlements to live sites whose CMS is behind (down at save
+// time, older CMS now upgraded) or reports another revision. No agreement = no call.
+Schedule::job(new ReconcileSiteEntitlementsJob)
+    ->hourlyAt(50)
+    ->name('ops-site-entitlements-reconcile')
     ->withoutOverlapping();
 
 // CoMail: re-push the configure to CMSes with a CoMail domain whose last push

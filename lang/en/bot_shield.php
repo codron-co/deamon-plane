@@ -20,7 +20,6 @@ return [
         'would_stop' => 'Would have been stopped in the last 24 hours',
         'mode' => 'Plane mode',
     ],
-    'level_high' => 'Under heavy traffic: protection is temporarily stricter.',
     'apply_error' => 'The site could not apply the setting to its web server: :error',
     'confirm' => [
         'title' => 'Bot shield mode',

@@ -18,6 +18,8 @@ Expected JSON (no secrets):
 | `site_name` | CMS display name (CMS 1.2.27+). Compared with Plane's `sites.name`; a mismatch triggers `SiteIdentityPusher`. |
 | `site_status` | CMS publish state (`draft` \| `published`). Absent on CMS < 1.2.x. Mirrored onto `sites.cms_site_status` |
 | `search_integrations` | CMS 1.2.49+. `{module_enabled, google_verification, measurement, managed_at}` — shown on the site's **Arama & Analitik** tab as "Site bildiriyor". See [search-integrations.md](search-integrations.md). |
+| `entitlements` | `{mode, revision, package}` of the package the CMS holds. A different revision triggers a push. See [site-packages.md](site-packages.md). |
+| `usage` | Pages, languages, products, products on sale, blog posts, forms, admins, storage (MB); shown against the limits on the Package card. |
 | `core_theme.in_sync` | CMS 1.2.30+. Stored as `core_theme_in_sync`. `false` = `themes/default` on the volume is older than the image seed (core:: views may 500). App health shows `core_theme_stale` (**Yeniden başlat**) and `CoreThemeHealer` restarts the app through Coolify once per `ops.agent.core_theme_restart_window_hours` (default 6); the entrypoint then refreshes the copy. Audit `site.core_theme_restarted` / `site.core_theme_restart_failed`. Off: `OPS_CORE_THEME_AUTO_RESTART=false`. |
 | `theme_data` | `{mounted, writable, package}`: is `storage/app/theme-data` a volume, can php-fpm write to it, where is the active theme's data package (`installed`, `git`, `theme`, `missing`). Its presence marks an image that owns the volume; `ops:theme-data-volume` adds the volume only then. See [theme-data-volume.md](../runbooks/theme-data-volume.md). |
 
@@ -46,6 +48,7 @@ Header names live in `App\Services\Agent\ControlPlaneAgentContract`. Signing is 
 | `SiteHealthChecker` | Persists `last_health_at` + allowlisted summary (`deamon_version`, `active_theme_id`, `queue_ok`, …) and mirrors `site_status` onto `cms_site_status` / `cms_site_status_at`. |
 | _Pattern_ | Per-site settings travel this way (signed push → site DB, CMS default, drift re-push from health) instead of Coolify env — [ADR-12](../decisions/adr-12-site-config-from-plane.md). |
 | `SiteIdentityPusher` | Pushes Plane's `sites.name` through `POST /internal/control/v1/site/identity` (CMS **1.2.27+**) on rename, and from every health poll when the CMS reports a different `site_name`. Env `DEAMON_SITE_NAME` only seeds the CMS on first boot; renames never need env or a redeploy. Audit `site.name_pushed`. |
+| `SiteEntitlementsAgent` | Pushes the site package (modules + limits) through `POST /internal/control/v1/entitlements`. See [site-packages.md](site-packages.md). |
 | `SitePublishStateUpdater` | Writes the publish state through `POST /internal/control/v1/site/status`, then mirrors **what the CMS echoed**. See [ops-sites.md](ops-sites.md#yayın-durumu-cms-publish-state). |
 | `CheckSiteHealthJob` | One site. Unique per site for 4 minutes. |
 | `DispatchSiteHealthChecksJob` | Scheduler fan-out. |

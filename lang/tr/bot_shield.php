@@ -20,7 +20,6 @@ return [
         'would_stop' => 'Son 24 saatte, açık olsaydı durdurulacak',
         'mode' => 'Plane kipi',
     ],
-    'level_high' => 'Yoğun istek altında: koruma geçici olarak sıkılaştı.',
     'apply_error' => 'Site ayarı web sunucusuna uygulayamadı: :error',
     'confirm' => [
         'title' => 'Bot Koruması kipi',

@@ -87,8 +87,6 @@ final class BotShieldResult
             'mode' => self::mode($body['mode'] ?? null),
             'plane_mode' => self::mode($body['plane_mode'] ?? null),
             'effective_mode' => self::mode($body['effective_mode'] ?? null),
-            'level' => ($body['level'] ?? null) === 'high' ? 'high' : 'normal',
-            'level_until' => self::str($body['level_until'] ?? null),
             'applied_at' => self::str($body['applied_at'] ?? null),
             'apply_error' => self::str($body['apply_error'] ?? null),
             'ranges_updated_at' => self::str($body['ranges_updated_at'] ?? null),

@@ -52,6 +52,10 @@ Cursor / other clients (`mcp.json`):
 
 `list_site_modules` (`site`) reads the CMS module catalog live; `set_site_module` (`site`, `module`, `enabled`) turns one module on (installs it with its dependencies when needed) or off (data kept). Locked core modules cannot be turned off; sites on an older CMS answer `unsupported`. See [site-modules.md](site-modules.md).
 
+## Site packages
+
+`list_site_packages`, `list_site_addons`, `get_site_agreement`, `get_site_usage` (read); `push_site_entitlements` (write); `set_site_package`, `update_site_agreement`, `add_site_addon`, `remove_site_addon`, `create_site_package` / `update_site_package`, `create_site_addon` / `update_site_addon` (write, Super Admin only). `create_site` requires `site_package_id` (slug or id from `get_setup_options.site_packages`); a new site starts in `enforce`, an adopted app in `observe`. `set_site_package` / `update_site_agreement` put special prices back to the list price when the package or period changes and no new value is passed (`reset_to_list_price` in the answer). Package and add-on tools take `module_limits`. `set_site_module` answers `upgrade_required` with an `upgrade` object when an enforced package does not include the module. See [site-packages.md](site-packages.md).
+
 ## Scraping credits
 
 `get_scraper_wallet` (read), `set_scraper_package`, `grant_scraper_credits` (reason required; both Super Admin only), `push_scraper_settings` (write). See [scraper-credits.md](scraper-credits.md).

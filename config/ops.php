@@ -316,6 +316,11 @@ return [
         'batch_pause_seconds' => (int) env('OPS_BOT_SHIELD_BATCH_PAUSE', 5),
     ],
 
+    // Site package pushes after a package / add-on edit (docs/modules/site-packages.md). Not an env setting.
+    'entitlements' => [
+        'push_spacing_seconds' => 2,
+    ],
+
     'coolify' => [
         'base_url' => env('COOLIFY_BASE_URL'),
         'api_token' => env('COOLIFY_API_TOKEN'),

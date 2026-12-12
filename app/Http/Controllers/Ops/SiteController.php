@@ -22,7 +22,9 @@ use App\Models\CoolifyServer;
 use App\Models\Deployment;
 use App\Models\MailServer;
 use App\Models\Site;
+use App\Models\SiteAgreement;
 use App\Models\SiteMailboxRequest;
+use App\Models\SitePackage;
 use App\Models\SiteTag;
 use App\Models\Theme;
 use App\Services\Agent\AgentHealthStatus;
@@ -34,6 +36,7 @@ use App\Services\Mail\PlatformNotificationCatalog;
 use App\Services\Mail\SiteMailConfigurer;
 use App\Services\Mail\SiteMailOrderBinder;
 use App\Services\Mail\SiteMailOrderBindResult;
+use App\Services\SitePackages\SiteAgreementManager;
 use App\Services\Sites\ChannelSwitcher;
 use App\Services\Sites\ChannelSwitchException;
 use App\Services\Sites\SiteAgentSecretInjector;
@@ -523,17 +526,18 @@ class SiteController extends Controller
             'siteTags' => SiteTag::query()->orderBy('name')->get(),
             'mailServers' => $this->mailServerOptions(),
             'cloudflareAccounts' => CloudflareAccounts::enabled(),
+            'sitePackages' => SitePackage::selectableBy($request->user()),
             ...$this->coolifyFormData($connection, $request, $site),
         ]);
     }
 
-    public function store(StoreSiteRequest $request, SiteAttacher $attacher, SiteMailOrderBinder $binder, SiteMailConfigurer $configurer, SiteDomainSync $domains): RedirectResponse
+    public function store(StoreSiteRequest $request, SiteAttacher $attacher, SiteMailOrderBinder $binder, SiteMailConfigurer $configurer, SiteDomainSync $domains, SiteAgreementManager $agreements): RedirectResponse
     {
         $data = $request->validated();
         $targets = $this->coolifyTargetsFrom($data);
 
         try {
-            $site = DB::transaction(function () use ($request, $data, $targets, $attacher, $domains): Site {
+            $site = DB::transaction(function () use ($request, $data, $targets, $attacher, $domains, $agreements): Site {
                 $site = Site::query()->create([
                     'slug' => $data['slug'],
                     'name' => $data['name'],
@@ -554,7 +558,8 @@ class SiteController extends Controller
                 $domains->sync($site, $data['domain'], $data['aliases'] ?? []);
                 $this->applyOrganisation($site, $data);
 
-                if (($data['placement'] ?? 'provision') === 'attach' && filled($data['attach_app_uuid'] ?? null)) {
+                $attached = ($data['placement'] ?? 'provision') === 'attach' && filled($data['attach_app_uuid'] ?? null);
+                if ($attached) {
                     $connection = CoolifyConnection::query()->find($targets['connection_id']);
                     if (! $connection instanceof CoolifyConnection) {
                         throw new SiteProvisionException('Mevcut uygulamayı bağlamak için Coolify bağlantısı seçin.');
@@ -570,6 +575,16 @@ class SiteController extends Controller
                     'after' => $this->auditSnapshot($site->fresh() ?? $site),
                     'ip' => $request->ip(),
                 ]);
+
+                // A new site starts inside its package. An app that is already live may use
+                // more than that: it is only watched until somebody decides.
+                $agreements->save(
+                    $site,
+                    SitePackage::findByRef($data['site_package_id']),
+                    ['mode' => $attached ? SiteAgreement::MODE_OBSERVE : SiteAgreement::MODE_ENFORCE],
+                    $request->user(),
+                    $request->ip(),
+                );
 
                 return $site;
             });

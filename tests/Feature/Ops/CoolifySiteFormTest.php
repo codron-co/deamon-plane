@@ -103,6 +103,7 @@ class CoolifySiteFormTest extends TestCase
 
         $this->actingAs($this->user(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'izyem',
                 'name' => 'Izyem',
                 'domain' => 'shop.izyem.example.test',
@@ -121,6 +122,7 @@ class CoolifySiteFormTest extends TestCase
 
         $this->actingAs($this->user(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'izyem',
                 'name' => 'Izyem',
                 'domain' => 'shop.izyem.example.test',
@@ -161,6 +163,7 @@ class CoolifySiteFormTest extends TestCase
 
         $this->actingAs($this->user(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'susa',
                 'name' => 'Susa',
                 'domain' => 'placeholder.example.test',
@@ -179,6 +182,8 @@ class CoolifySiteFormTest extends TestCase
         $this->assertSame(Channel::Beta, $site->channel);
         $this->assertFalse($site->channel_needs_review);
         $this->assertSame(SiteStatus::Active, $site->status);
+        // It is already live and may use more than its package: watched, not refused.
+        $this->assertSame('observe', $site->agreement->mode);
 
         Http::assertSent(fn ($request) => $request->method() === 'GET' && str_contains($request->url(), '/applications/crxguq6nodorlzy88wf9x305'));
         Http::assertNotSent(fn ($request) => $request->method() === 'POST' && str_contains($request->url(), '/applications/'));
@@ -208,6 +213,7 @@ class CoolifySiteFormTest extends TestCase
 
         $this->actingAs($this->user(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'susa-twin',
                 'name' => 'Susa Twin',
                 'domain' => 'twin.example.test',
@@ -310,6 +316,7 @@ class CoolifySiteFormTest extends TestCase
 
         $this->actingAs($this->user(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'nightly',
                 'name' => 'Nightly',
                 'domain' => 'nightly.example.test',

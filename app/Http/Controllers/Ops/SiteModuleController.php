@@ -7,6 +7,9 @@ use App\Jobs\PushScraperSettingsJob;
 use App\Models\Site;
 use App\Services\Agent\ModuleAgentResult;
 use App\Services\Agent\SiteAgentClient;
+use App\Services\SitePackages\SiteEntitlements;
+use App\Services\SitePackages\SiteLimits;
+use App\Services\SitePackages\SiteModuleGate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -17,6 +20,8 @@ use Illuminate\Support\Facades\Validator;
  * (GET/POST /internal/control/v1/modules). Turning a module on installs it with
  * its dependencies when needed; turning it off only disables it (data kept).
  * Plane stores nothing about modules; every toggle lands in the audit log.
+ * A site whose agreement is enforced cannot turn on a module outside its package that is off
+ * (docs/modules/site-packages.md); turning off is never refused.
  */
 class SiteModuleController extends Controller
 {
@@ -27,6 +32,7 @@ class SiteModuleController extends Controller
 
     public function __construct(
         private readonly SiteAgentClient $agent = new SiteAgentClient,
+        private readonly SiteModuleGate $gate = new SiteModuleGate,
     ) {}
 
     /**
@@ -44,6 +50,7 @@ class SiteModuleController extends Controller
             'modulesResult' => $result,
             'moduleGroups' => self::group($result->modules),
             'canToggleModules' => $request->user()?->can('update', $site) ?? false,
+            'entitlements' => SiteEntitlements::forSite($site),
         ]);
     }
 
@@ -71,7 +78,7 @@ class SiteModuleController extends Controller
         $this->authorize('update', $site);
 
         $validator = Validator::make($request->all(), [
-            'module' => ['required', 'string', 'max:64', 'regex:/^[a-z0-9][a-z0-9._-]*$/'],
+            'module' => ['required', 'string', 'regex:'.SiteLimits::MODULE_PATTERN],
             'enabled' => ['required', 'boolean'],
         ]);
         if ($validator->fails()) {
@@ -118,6 +125,18 @@ class SiteModuleController extends Controller
         }
 
         $before = ['module' => $slug, 'installed' => $current['installed'], 'enabled' => $current['enabled']];
+
+        // A module that is already on stays allowed outside the package: asking for it again
+        // changes nothing, and the CMS accepts it too. Turning one on would also turn on its
+        // dependencies, so those have to be in the package as well.
+        $refusal = ! $enabled ? null : (
+            $this->gate->refusal($site, $current['enabled'] ? [] : [$slug])
+            ?? $this->gate->refusal($site, self::disabledRequirements($catalog->modules, $slug))
+        );
+        if ($refusal !== null) {
+            return $this->upgradeRequired($request, $site, $slug, $before, $refusal);
+        }
+
         $result = $this->agent->setModule($site, $slug, $enabled);
 
         if (! $result->ok) {
@@ -192,9 +211,57 @@ class SiteModuleController extends Controller
         return $ordered;
     }
 
+    /**
+     * Dependencies of a module (and theirs) that are off now, from the live catalog.
+     *
+     * @param  list<array<string, mixed>>  $modules
+     * @return list<string>
+     */
+    private static function disabledRequirements(array $modules, string $slug): array
+    {
+        $bySlug = array_column($modules, null, 'slug');
+        $found = [];
+        $queue = $bySlug[$slug]['requires'] ?? [];
+        while ($queue !== []) {
+            $next = (string) array_shift($queue);
+            if (isset($found[$next])) {
+                continue;
+            }
+            $found[$next] = ! (bool) ($bySlug[$next]['enabled'] ?? false);
+            array_push($queue, ...($bySlug[$next]['requires'] ?? []));
+        }
+
+        return array_map('strval', array_keys(array_filter($found)));
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $before
+     * @param  array{message: string, modules: list<string>, package: string, packages: list<string>, addons: list<string>}  $refusal
+     */
+    private function upgradeRequired(Request $request, Site $site, string $slug, ?array $before, array $refusal): JsonResponse
+    {
+        $this->audit($request, $site, 'site.module.toggle_failed', $before, [
+            'module' => $slug,
+            'enabled' => true,
+            'error' => 'upgrade_required',
+            'message' => $refusal['message'],
+        ]);
+
+        return response()->json([
+            'ok' => false,
+            'type' => 'upgrade_required',
+            'error' => 'upgrade_required',
+            'message' => $refusal['message'],
+            'modules' => $refusal['modules'],
+            'package' => $refusal['package'],
+            'upgrade' => ['packages' => $refusal['packages'], 'addons' => $refusal['addons']],
+        ], 422);
+    }
+
     private function failure(ModuleAgentResult $result): JsonResponse
     {
         $type = match (true) {
+            $result->upgradeRequired() => 'upgrade_required',
             $result->needsSecret => 'needs_agent_secret',
             $result->unsupported => 'unsupported',
             default => 'agent_error',
@@ -205,6 +272,7 @@ class SiteModuleController extends Controller
             'type' => $type,
             'message' => $result->safeMessage,
             'error' => $result->errorCode,
+            ...($result->blocked !== [] ? ['modules' => $result->blocked] : []),
         ], $result->httpStatus === 422 ? 422 : 502);
     }
 

@@ -27,6 +27,7 @@
 - [Activity](modules/ops-activity.md) — jobs + deploys + audit rows; fleet history the widget is not
 - [Mail servers](modules/mail-servers.md) — Hostinger token in Plane; CMS HMAC proxy
 - [CoMail](modules/comail.md) — shared mailcow: packages, mail domains, DNS, CMS configure + site API
+- [Site packages](modules/site-packages.md) — modules and limits per customer site, paid add-ons, agreement + discount, signed push to the CMS
 - [Scraping credits](modules/scraper-credits.md) — per-site wallet, worker ledger API, site token push
 - [Database servers](modules/database-servers.md) — shared MySQL for sites, SQL console, moving a site, watch list
 - [Software mail](modules/platform-mail.md) — Deamon product SMTP + notification toggles (global + per-site)

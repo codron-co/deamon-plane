@@ -38,6 +38,8 @@ final class RouteTool implements McpTool
         'comail_domain' => ['domain'],
         'mail_package' => ['package'],
         'mail_order' => ['order'],
+        'site_package' => ['package'],
+        'site_addon' => ['addon'],
     ];
 
     /**
@@ -129,6 +131,8 @@ final class RouteTool implements McpTool
                     'errors' => $result['errors'] ?? null,
                     // Machine-readable reason a JSON route gave (too_many_active_passes, cms_too_old, ...).
                     'error' => is_string($result['data']['error'] ?? null) ? $result['data']['error'] : null,
+                    // What to buy when the site's package lacks a module (set_site_module).
+                    'upgrade' => $result['data']['upgrade'] ?? null,
                     'http_status' => $result['http_status'],
                 ]),
             );
@@ -189,6 +193,8 @@ final class RouteTool implements McpTool
             'comail_domain' => McpModels::comailDomain($site, $arguments['domain'] ?? ''),
             'mail_package' => McpModels::mailPackage($arguments['package'] ?? ''),
             'mail_order' => McpModels::mailOrder($arguments['order'] ?? ''),
+            'site_package' => McpModels::sitePackage($arguments['package'] ?? ''),
+            'site_addon' => McpModels::siteAddon($arguments['addon'] ?? ''),
             default => throw new \LogicException("Unknown resolver [{$resolver}]."),
         };
     }

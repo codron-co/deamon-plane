@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Services\SitePackages;
+
+use App\Models\SiteAgreement;
+use App\Models\SitePackage;
+
+/**
+ * Total of an agreement for its period: list prices, special prices, discount.
+ *
+ * A missing price is never counted as zero: the total stays null and `missing`
+ * names what has no price. Prices in different currencies are not added up, and an
+ * amount above Money::MAX_TOTAL_MINOR is reported as `too_large`, not worked out.
+ */
+final class SiteAgreementPricing
+{
+    /**
+     * @return array{
+     *     period: string, currency: string|null, complete: bool, currency_mismatch: bool, too_large: bool, missing: list<string>,
+     *     lines: list<array{kind: string, slug: string, name: string, quantity: int, currency: string, list_price: string|null, unit_price: string|null, custom: bool, total: string|null}>,
+     *     list_total: string|null, subtotal: string|null, discount: string|null, total: string|null
+     * }|null null = no package on the agreement
+     */
+    public static function for(SiteAgreement $agreement): ?array
+    {
+        $agreement->loadMissing(['package', 'addons.addon']);
+        $package = $agreement->package;
+        if (! $package instanceof SitePackage) {
+            return null;
+        }
+
+        $lines = [self::line('package', $package->slug, $package->name, 1, $package->currency, $package->priceFor($agreement->period), $agreement->package_price)];
+        foreach ($agreement->addons as $row) {
+            if ($row->addon !== null) {
+                $lines[] = self::line('addon', $row->addon->slug, $row->addon->name, max(1, $row->quantity), $row->addon->currency, $row->addon->priceFor($agreement->period), $row->unit_price);
+            }
+        }
+
+        $currencies = array_values(array_unique(array_column($lines, 'currency')));
+        $mismatch = count($currencies) > 1;
+        $missing = array_values(array_map(
+            static fn (array $line): string => $line['name'],
+            array_filter($lines, static fn (array $line): bool => $line['unit_price'] === null),
+        ));
+
+        $listTotal = $mismatch ? null : self::sum($lines, 'list_price');
+        $subtotal = $mismatch ? null : self::sum($lines, 'unit_price');
+        $discount = $subtotal === null ? null : self::discount($agreement, $subtotal);
+
+        return [
+            'period' => $agreement->period,
+            'currency' => $mismatch ? null : $currencies[0],
+            'complete' => $subtotal !== null,
+            'currency_mismatch' => $mismatch,
+            'too_large' => ! $mismatch && $missing === [] && $subtotal === null,
+            'missing' => $missing,
+            'lines' => $lines,
+            'list_total' => Money::toDecimal($listTotal),
+            'subtotal' => Money::toDecimal($subtotal),
+            'discount' => Money::toDecimal($discount),
+            'total' => $subtotal === null ? null : Money::toDecimal($subtotal - (int) $discount),
+        ];
+    }
+
+    /**
+     * @return array{kind: string, slug: string, name: string, quantity: int, currency: string, list_price: string|null, unit_price: string|null, custom: bool, total: string|null}
+     */
+    private static function line(string $kind, string $slug, string $name, int $quantity, string $currency, ?string $list, ?string $custom): array
+    {
+        $unit = $custom ?? $list;
+        $minor = Money::toMinor($unit);
+
+        return [
+            'kind' => $kind,
+            'slug' => $slug,
+            'name' => $name,
+            'quantity' => $quantity,
+            'currency' => $currency,
+            'list_price' => $list,
+            'unit_price' => $unit,
+            'custom' => $custom !== null,
+            'total' => $minor === null ? null : Money::toDecimal(self::capped($minor * $quantity)),
+        ];
+    }
+
+    /**
+     * @param  list<array{quantity: int, list_price: string|null, unit_price: string|null}>  $lines
+     * @param  'list_price'|'unit_price'  $field
+     */
+    private static function sum(array $lines, string $field): ?int
+    {
+        $sum = 0;
+        foreach ($lines as $line) {
+            $minor = Money::toMinor($line[$field]);
+            if ($minor === null) {
+                return null;
+            }
+            $sum = self::capped($sum + $minor * $line['quantity']);
+            if ($sum === null) {
+                return null;
+            }
+        }
+
+        return $sum;
+    }
+
+    /** null = too large to work with (PHP turns an integer overflow into a float). */
+    private static function capped(int|float $minor): ?int
+    {
+        return is_int($minor) && $minor <= Money::MAX_TOTAL_MINOR ? $minor : null;
+    }
+
+    /** Kuruş off the subtotal: percent rounded half up, never more than the subtotal. */
+    private static function discount(SiteAgreement $agreement, int $subtotal): int
+    {
+        $value = Money::toMinor($agreement->discount_value) ?? 0;
+
+        return min($subtotal, match ($agreement->discount_type) {
+            // 12.50 % is 1250 here, so the divisor is 100 × 100.
+            SiteAgreement::DISCOUNT_PERCENT => intdiv($subtotal * $value + 5000, 10000),
+            SiteAgreement::DISCOUNT_FIXED => $value,
+            default => 0,
+        });
+    }
+}

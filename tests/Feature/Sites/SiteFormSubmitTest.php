@@ -40,6 +40,7 @@ class SiteFormSubmitTest extends TestCase
         $this->actingAs($this->user(OpsRole::Operator))
             ->from(route('ops.sites.create'))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'Bad Slug',
                 'name' => 'Keep Me',
                 'domain' => 'not a host',
