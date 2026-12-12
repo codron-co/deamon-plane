@@ -8,6 +8,25 @@ use PHPUnit\Framework\TestCase;
 
 class MarketTextScannerTest extends TestCase
 {
+    /** The same list is in the CMS repository: both sides must give the same answer. */
+    public function test_the_cases_shared_with_the_cms(): void
+    {
+        $cases = json_decode((string) file_get_contents(__DIR__.'/../../Fixtures/automation-market-text-cases.json'), true, 4, JSON_THROW_ON_ERROR);
+        $wrong = [];
+        foreach ($cases['allowed'] as $text) {
+            if (($found = (new MarketTextScanner)->scan($text)) !== []) {
+                $wrong[] = 'should pass: '.$text.' ('.implode(', ', $found).')';
+            }
+        }
+        foreach ($cases['refused'] as $text) {
+            if ((new MarketTextScanner)->scan($text) === []) {
+                $wrong[] = 'should be refused: '.$text;
+            }
+        }
+
+        $this->assertSame([], $wrong);
+    }
+
     #[DataProvider('ordinaryTexts')]
     public function test_ordinary_texts_pass(string $text): void
     {

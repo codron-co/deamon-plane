@@ -39,27 +39,41 @@ final class MarketTextScanner
     /** Between two digits of a phone number people write spaces, dots, dashes, brackets. */
     private const SEP = '[\s.\-()\/_*|;~\']{0,3}';
 
+    /** The same with a comma and a colon: only right after a full area code. */
+    private const WIDE_SEP = '[\s.,:\-()\/_*|;~\']{0,3}';
+
+    /**
+     * Area codes in use: landlines, service numbers and every mobile prefix except 500, so that
+     * "0 250 500 1000" and "320 180 75 20" stay numbers.
+     */
+    private const AREA = '(?:2(?:1[26]|2[2468]|3[26]|4[268]|5[268]|6[246]|7[246]|8[2468])|3(?:1[28]|2[2468]|3[28]|4[2468]|5[2468]|6[2468]|7[02468]|8[02468]|92)'
+        .'|4(?:1[246]|2[2468]|3[2468]|4[26]|5[2468]|6[246]|7[2468]|8[2468])|5(?!00)\d\d|8(?:00|11|22|50|88))';
+
     /** Endings that count after any name, "x.com" and "163.com" included. */
     private const MAIN_TLDS = ['com', 'net', 'org', 'tr', 'co', 'io'];
 
-    /** Other endings, any letter case; the name before them needs two characters and a letter ("1.si", "T.C.İstanbul" are text). */
-    private const TLDS = [
-        'edu', 'gov', 'mil', 'int', 'info', 'biz', 'name', 'pro', 'mobi', 'app', 'dev', 'web',
-        'xyz', 'online', 'site', 'store', 'shop', 'cloud', 'tech', 'space', 'website', 'click', 'link', 'live', 'life',
-        'club', 'vip', 'top', 'icu', 'fun', 'page', 'blog', 'email', 'host', 'press', 'agency', 'digital', 'media',
-        'network', 'group', 'company', 'solutions', 'services', 'center', 'world', 'today', 'news', 'zone', 'run',
-        'bet', 'casino', 'poker', 'buzz', 'cyou', 'cfd', 'sbs', 'rest', 'bar', 'monster', 'quest', 'support', 'help',
-        'istanbul', 'ist', 'bel', 'k12', 'zip', 'mov', 'lol', 'wtf', 'ink', 'one', 'work', 'works', 'team', 'studio',
-        'uk', 'eu', 'us', 'ru', 'ua', 'ai', 'me', 'tv', 'cc', 'gg', 'ly', 'gl', 'to', 'sh', 'fm', 'ws',
-        'pw', 'tk', 'ga', 'cf', 'gq', 'ml', 'de', 'fr', 'nl', 'es', 'pt', 'pl', 'cz', 'sk', 'ro', 'bg', 'gr',
-        'hu', 'rs', 'hr', 'si', 'se', 'dk', 'fi', 'ee', 'lt', 'lv', 'ch', 'ie', 'ca', 'mx', 'br', 'ar', 'cl',
-        'cn', 'jp', 'kr', 'hk', 'tw', 'sg', 'my', 'ph', 'vn', 'id', 'pk', 'ir', 'iq', 'sa', 'ae', 'qa', 'kw', 'sy',
-        'ge', 'am', 'kz', 'uz', 'tm', 'kg', 'by', 'md', 'mk', 'ba', 'cy', 'il', 'eg', 'ng', 'ke', 'za', 'au', 'nz',
-        'st', 'vc', 'gd', 'im', 'nu', 'tl', 'cx', 'ax', 'li', 'lc', 'pe', 'ma', 'tn', 'dz', 'xn--[a-z0-9-]+',
+    /** Common enough to count when the dot is written out or stands apart: "ornek nokta net". */
+    private const SPOKEN_TLDS = ['com', 'net', 'org', 'tr', 'co', 'io', 'info', 'biz', 'shop', 'store', 'online', 'site', 'xyz'];
+
+    /**
+     * Endings that are also words a Turkish sentence starts with. "Bitti.Ve sonra" and "Fiyat.Net tutar"
+     * miss a space; "ornek.ve", "ORNEK.VE" and "Ornek.Net/x" are addresses.
+     */
+    private const SENTENCE_WORDS = [
+        'net', 'info', 'top', 'no', 'istanbul', 'kim', 'tel', 'bar', 'art', 'pay', 'moda', 'film',
+        'ad', 'al', 'an', 'as', 'at', 'az', 'be', 'et', 'in', 'is', 'it', 'ki', 'la', 'mu', 'na', 'ne', 'so', 'su', 've', 'ye',
     ];
 
-    /** Endings that are also Turkish words or suffixes: "Bitti.Ve sonra" is a missing space, "x.ve" is an address. */
-    private const WORD_TLDS = ['ve', 'al', 'ad', 'at', 'az', 'ne', 'su', 'is', 'as', 'an', 'ki', 'la', 'na', 'ye', 'et', 'mu', 'so', 'in', 'it', 'be'];
+    /** "KDV.li", "SGK.ye": a suffix after a short name in capitals. */
+    private const SUFFIXES = ['in', 'la', 'li', 'mu', 'na', 'ne', 'si', 'su', 'ye'];
+
+    /** Shortened words that stand before these endings: "sip.no", "San.ve Tic.Ltd.". */
+    private const ABBREVIATIONS = [
+        'sip', 'sipariş', 'siparis', 'fat', 'fatura', 'sıra', 'sira', 'seri', 'takip', 'ürün', 'urun', 'müş', 'mus', 'ref', 'kart', 'tel',
+        'san', 'tic', 'paz', 'ith', 'ihr', 'inş', 'ins', 'tur', 'taş', 'tas', 'gıd', 'gid', 'teks', 'oto', 'mad', 'müh', 'muh',
+    ];
+
+    private const ABBREVIATED_ENDINGS = ['no', 've', 'ltd', 'as'];
 
     /** Look-alike letters of other alphabets and the Turkish letters people swap for ASCII. */
     private const LOOKALIKES = [
@@ -70,7 +84,7 @@ final class MarketTextScanner
         'α' => 'a', 'β' => 'b', 'ϲ' => 'c', 'ε' => 'e', 'η' => 'n', 'ι' => 'i', 'κ' => 'k', 'μ' => 'm', 'ν' => 'v', 'ο' => 'o', 'ρ' => 'p',
         'τ' => 't', 'υ' => 'u', 'χ' => 'x', 'ω' => 'w', 'Α' => 'a', 'Β' => 'b', 'Ε' => 'e', 'Ζ' => 'z', 'Η' => 'h', 'Ι' => 'i', 'Κ' => 'k',
         'Μ' => 'm', 'Ν' => 'n', 'Ο' => 'o', 'Ρ' => 'p', 'Τ' => 't', 'Υ' => 'y', 'Χ' => 'x', 'օ' => 'o', 'ո' => 'n', 'ս' => 'u', 'հ' => 'h',
-        'ı' => 'i', 'İ' => 'i', 'ɑ' => 'a', 'ɡ' => 'g', 'ɩ' => 'i', 'ʟ' => 'l', 'ᴄ' => 'c', 'ᴏ' => 'o', 'ᴍ' => 'm', 'ɴ' => 'n', 'ᴛ' => 't', 'ʀ' => 'r',
+        'ı' => 'i', 'İ' => 'I', 'ɑ' => 'a', 'ɡ' => 'g', 'ɩ' => 'i', 'ʟ' => 'l', 'ᴄ' => 'c', 'ᴏ' => 'o', 'ᴍ' => 'm', 'ɴ' => 'n', 'ᴛ' => 't', 'ʀ' => 'r',
     ];
 
     /** Characters that look like a dot, a slash, a colon or an at sign. */
@@ -133,6 +147,19 @@ final class MarketTextScanner
         // Without variables there may be no @ at all: `x@{{ trigger.y }}` builds an address at run time.
         if (str_contains($outside, '@')) {
             $found[self::EMAIL] = true;
+        }
+
+        // An address finished by a variable: `ornek.{{ trigger.x }}`. Dates and counters are numbers.
+        $counted = self::sub('/\{\{\s*(?:now|loop)\.[A-Za-z0-9_.]+\s*\}\}/', '1', $clean);
+        if (self::hit('/(?:\p{L}[\p{N}_\-]*|\}\})\.\{\{/u', $counted)
+            || $this->hasDomain(self::sub(self::EXPRESSION_PATTERN, '.', $counted))) {
+            $found[self::URL] = true;
+        }
+
+        // Letters written one by one: "o r n e k . c o m".
+        $joined = $this->joinLetters($clean);
+        if ($joined !== $clean && $this->hasUrl($this->joinDots($joined))) {
+            $found[self::URL] = true;
         }
 
         // A variable path can carry digits too: {{ trigger.05321234567 }}.
@@ -205,6 +232,12 @@ final class MarketTextScanner
         return array_values(array_unique($matches[1]));
     }
 
+    /** The text somebody wrote around the variables. */
+    public static function withoutExpressions(string $text): string
+    {
+        return trim((string) preg_replace(self::EXPRESSION_PATTERN, '', $text));
+    }
+
     /**
      * Lower-case ASCII skeleton: look-alike letters, accents and digits folded, the rest dropped.
      */
@@ -230,7 +263,7 @@ final class MarketTextScanner
         foreach ([' ', '', 'x'] as $replacement) {
             $plain = self::sub(self::EXPRESSION_PATTERN, $replacement, $text);
             $forms[] = $plain;
-            $forms[] = strtr($plain, self::LOOKALIKES);
+            $forms[] = $this->joinDots(strtr($plain, self::LOOKALIKES));
         }
 
         return array_values(array_unique($forms));
@@ -263,46 +296,92 @@ final class MarketTextScanner
 
     private function hasUrl(string $text): bool
     {
-        if (self::hit('~\bhttps?\s*:|[a-z][a-z0-9+.\-]*\s*:\s*[/\\\\]\s*[/\\\\]|(?<![:/])//[\p{L}\p{N}]|(?<![\p{L}\p{N}])www\s*\.|\b(?:javascript|vbscript|mailto)\s*:|\bdata:[a-z]+/|\b(?:wa|t)\.me\b~iu', $text)) {
+        return self::hit('~\bhttps?\s*:|[a-z][a-z0-9+.\-]*\s*:\s*[/\\\\]\s*[/\\\\]|(?<![:/])//[\p{L}\p{N}]|(?<![\p{L}\p{N}])www(?:\s*\.|\s+[\p{L}\p{N}\-]+\s+(?:com|net|org|info|biz|app|xyz|site|online|store|shop)(?![\p{L}\p{N}]))|\b(?:javascript|vbscript|mailto)\s*:|\bdata:[a-z]+/~iu', $text)
+            // "t.me", "t me/ornek", "bit ly/abc"
+            || self::hit('~\b(?:wa|t)\.me\b|(?<![\p{L}\p{N}])(?:wa|t)[\s.,]{1,3}me\s*/|[\p{L}\p{N}]\s+(?:com|org|ly|me|gg|co|xyz|io)\s*/\s*[\p{L}\p{N}]~iu', $text)
+            // "ornek com", "ornek-com"
+            || self::hit('~[\p{L}\p{N}][\s\-_/]{1,3}com(?![\p{L}\p{N}])~iu', $text)
+            || $this->hasDomain($text)
+            || $this->hasIpAddress($text);
+    }
+
+    /** "name.ending" where the ending is a top-level domain and the pair is not two Turkish words. */
+    private function hasDomain(string $text): bool
+    {
+        // The ending is only looked at, so "www.ornek.com" is read as two pairs.
+        $count = preg_match_all('~([\p{L}\p{M}\p{N}_\-]{1,63})\.(?=(xn--[a-z0-9\-]+|[\p{L}\p{M}]+)(:\d|.)?)~iu', $text, $pairs, PREG_SET_ORDER);
+        if ($count === false) {
+            throw new UnexpectedValueException('Market text check failed: '.preg_last_error_msg());
+        }
+        foreach ($pairs as $pair) {
+            if ($this->isDomain($pair[1], $pair[2], $pair[3] ?? '')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isDomain(string $name, string $ending, string $next): bool
+    {
+        $tld = self::lower($ending);
+        if (! MarketTlds::has($tld) || (self::hit('/^\p{N}/u', $next) && ! in_array($tld, ['com', 'net', 'org'], true))) {
+            return false;
+        }
+
+        $sentenceWord = in_array($tld, self::SENTENCE_WORDS, true);
+        if (! self::hit('~^(?:[/\\\\#]|:\d)~', $next)) {
+            $capitalised = self::hit('/^\p{Lu}\p{Ll}+$/u', $ending);
+            if (($sentenceWord && $capitalised) || $ending === 'TL'
+                || (in_array($tld, self::ABBREVIATED_ENDINGS, true) && in_array(self::lower($name), self::ABBREVIATIONS, true))
+                || (in_array($ending, self::SUFFIXES, true) && self::hit('/^\p{Lu}{2,4}$/u', $name))) {
+                return false;
+            }
+        }
+        if (in_array($tld, self::MAIN_TLDS, true)) {
             return true;
         }
 
-        $start = '(?<![\p{L}\p{N}_])';
-        $end = '(?![\p{L}\p{N}_\-])';
-        $name = '(?=[\p{L}\p{N}_\-]*\p{L})[\p{L}\p{N}][\p{L}\p{N}_\-]{1,62}';
-        if (self::hit('~'.$start.'[\p{L}\p{N}][\p{L}\p{N}_\-]{0,62}\.(?:'.implode('|', self::MAIN_TLDS).')'.$end.'~iu', $text)
-            || self::hit('~'.$start.$name.'\.(?:'.implode('|', self::TLDS).')'.$end.'~iu', $text)) {
-            return true;
+        // "T.C.İstanbul" and "1.si" are text, "777.bet" is not.
+        $length = mb_strlen(trim($name, '_-'));
+
+        return $length >= 2 && (self::hit('/\p{L}/u', $name) || (! $sentenceWord && strlen($tld) >= 3 && $ending === $tld));
+    }
+
+    /** A public-looking IPv4 address; "1.2.3.4" alone is a clause number. */
+    private function hasIpAddress(string $text): bool
+    {
+        $part = '(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)';
+        if (preg_match_all('/(?<![\d.])'.$part.'(?:\.'.$part.'){3}(?![\d.,]*\d)(:\d|\/)?/', $text, $matches, PREG_SET_ORDER) === false) {
+            throw new UnexpectedValueException('Market text check failed: '.preg_last_error_msg());
+        }
+        foreach ($matches as $match) {
+            if (isset($match[1]) || max(array_map(intval(...), explode('.', $match[0]))) > 9) {
+                return true;
+            }
         }
 
-        // "Bitti.Ve" is a missing space; "ornek.ve", "ORNEK.VE" and "ornek.Ve/x" are addresses. "Sip.No" is an abbreviation.
-        $words = implode('|', self::WORD_TLDS);
-        if (self::hit('~'.$start.$name.'\.(?:(?:'.$words.')|(?:'.strtoupper($words).'))'.$end.'~u', $text)
-            || self::hit('~'.$start.$name.'\.(?:'.$words.'|no)/~iu', $text)) {
-            return true;
-        }
-
-        // Cyrillic country endings, and a public IPv4 address.
-        return self::hit('~'.$start.$name.'\.(?:рф|рус|укр|бел|срб|бг|онлайн|сайт)'.$end.'~iu', $text)
-            || self::hit('/(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?![\d.,]*\d)/', $text);
+        return false;
     }
 
     private function hasPhone(string $text): bool
     {
         $s = self::SEP;
-        $any = '[\s.,\-()\/_*|;~\']{0,3}';
+        $any = self::WIDE_SEP;
+        $area = self::AREA;
 
         $patterns = [
             // Turkish, 0 and the area code together: the rest in any grouping.
-            '/(?<!\d)0[2-58]\d\d(?:'.$any.'\d){7}(?!\d)/u',
+            '/(?<!\d)0'.$area.'(?:'.$any.'\d){7}(?!\d)/u',
             // 0 / 90 / +90 / 0090 apart from the area code. No comma here: "0, 250, 500, 1000" is a price list.
-            '/(?<!\d)(?:\+?\s*90|00\s*90|0)'.$s.'0?[2-58]\d\d(?:'.$s.'\d){7}(?!\d)/u',
+            '/(?<!\d)(?:\+?\s*90|00\s*90|0)'.$s.'0?'.$area.'(?:'.$s.'\d){7}(?!\d)/u',
             // The same, every digit apart.
             '/(?<!\d)(?:9[\s.,\-_]{1,3})?0[\s.,\-_]{1,3}[2-58](?:[\s.,\-_]{1,3}\d){9}(?![\s.,\-_]{0,3}\d)/u',
             // Mobile without the leading 0.
-            '/(?<![\d.,])5\d\d'.$any.'\d{3}'.$any.'\d{2}'.$any.'\d{2}(?!\d)/u',
-            // Landline without the leading 0, written as a phone number.
-            '/(?<![\d.,])(?:[2-48]\d\d[ \-]\d{3}[ \-]\d{2}[ \-]\d{2}|\([2-58]\d\d\)\s*\d{3}[ \-.]?\d{2}[ \-.]?\d{2})(?![\d.,]*\d)/u',
+            '/(?<![\d.,])5(?!00)\d\d'.$any.'\d{3}'.$any.'\d{2}'.$any.'\d{2}(?!\d)/u',
+            '/(?<![\d.,])5[0-5]\d\d[ \-.]\d\d[ \-.]\d\d[ \-.]\d\d(?![\d.,]*\d)/u',
+            // Landline without the leading 0, written as a phone number; subscriber numbers start with 2 to 9.
+            '/(?<![\d.,])(?:'.$area.'[ \-.][2-9]\d\d[ \-.]\d{2}[ \-.]\d{2}|\('.$area.'\)\s*\d{3}[ \-.]?\d{2}[ \-.]?\d{2})(?![\d.,]*\d)/u',
             // Short business numbers: 444 0 123, 444 01 23.
             '/(?<![\d.,])444[ \-.]\d[ \-.]?\d[ \-.]?\d[ \-.]?\d(?![\d.,]*\d)/u',
             // Any country, written with + or 00.
@@ -380,7 +459,8 @@ final class MarketTextScanner
 
     private function hasHtml(string $text): bool
     {
-        return self::hit('~</?[a-z][^<>]*>|</?(?:a|b|i|u|p|br|hr|div|span|img|svg|math|script|style|iframe|object|embed|form|input|button|link|meta|base|video|audio|body|html|table|template|details|marquee)(?![\p{L}\p{N}])|<!--|<!\[|<!doctype|\bon(?:error|load|click|mouseover|focus)\s*=~iu', $text);
+        // A short tag left open needs an attribute: "a <b olur" is a comparison.
+        return self::hit('~</?[a-z][^<>]*>|</?(?:a|b|i|u|p|br|hr)(?:/|\s+[a-z:-]+\s*=)|</?(?:div|span|img|svg|math|script|style|iframe|object|embed|form|input|button|link|meta|base|video|audio|body|html|table|template|details|marquee)(?![\p{L}\p{N}])|<!--|<!\[|<!doctype|\bon(?:error|load|click|mouseover|focus)\s*=~iu', $text);
     }
 
     /**
@@ -412,12 +492,41 @@ final class MarketTextScanner
         // ornek[.]com, ornek (nokta) com, ornek nokta com, ali (at) ornek
         $text = self::sub('/\s*[\[({<]\s*(?:\.|dot|nokta)\s*[\])}>]\s*/iu', '.', $text);
         $text = self::sub('/\s*(?:\[\s*(?:@|at)\s*\]|[({<]\s*@\s*[)}>]|[({<]\s*at\s*[)}>](?=\s*[\p{L}\p{N}\-]+\s*\.))\s*/iu', '@', $text);
-        $text = self::sub('/(?<=[\p{L}\p{N}])\s+(?:dot|nokta)\s+(?=(?:com|net|org|info|biz|co|io|tr|shop|store|online|site|xyz)(?![\p{L}\p{N}]))/iu', '.', $text);
 
-        // "ornek .com", "ornek . com", "ornek.\ncom"
-        $text = self::sub('/(?<=[\p{L}\p{N}])\s+\.\s*(?=(?:com|net|org|info|biz|co|io|tr|shop|store|online|site|xyz)(?![\p{L}\p{N}]))/iu', '.', $text);
+        return $this->joinDots($text);
+    }
 
-        return self::sub('/(?<=[\p{L}\p{N}])\.\s+(?=(?:com|org)(?![\p{L}\p{N}]))/u', '.', $text);
+    /** A dot written out, set apart or swapped for a comma, when an ending follows it. */
+    private function joinDots(string $text): string
+    {
+        // "ornek nokta com", "ornek .com", "ornek . com"
+        $text = preg_replace_callback(
+            '/(?<=[\p{L}\p{N}])(?:\s+(?:dot|nokta)\s+|\s+\.\s*)(?=(\p{L}+)(?!\p{L}))/iu',
+            static function (array $match): string {
+                $tld = self::lower($match[1]);
+                $counts = in_array($tld, self::SPOKEN_TLDS, true) || (MarketTlds::has($tld) && ! in_array($tld, self::SENTENCE_WORDS, true));
+
+                return $counts ? '.' : $match[0];
+            },
+            $text,
+        ) ?? throw new UnexpectedValueException('Market text check failed: '.preg_last_error_msg());
+
+        // "ornek.c o m"
+        $text = self::sub('/(?<=[\p{L}\p{N}])\s*[.,]\s*c[\s\-_.]+o[\s\-_.]+m(?!\p{L})/iu', '.com', $text);
+        // "ornek. com", "ornek,com"; a sentence may start in lower case, so only endings that are no Turkish words.
+        $text = self::sub('/(?<=[\p{L}\p{N}])\.\s+(?=(?:com|org|app|xyz|biz|finance|social)(?![\p{L}\p{N}]))/u', '.', $text);
+
+        return self::sub('/(?<=[\p{L}\p{N}])(?:\s*[,;:|*]\s*(?=com(?!\p{L}))|,(?=(?:org|xyz|biz)(?!\p{L})))/iu', '.', $text);
+    }
+
+    /** Single letters set apart, put together: "o r n e k", "o-r-n-e-k". */
+    private function joinLetters(string $text): string
+    {
+        return preg_replace_callback(
+            '/(?<![\p{L}\p{N}])(?:[\p{L}\p{N}:\/][\s\-_*]+){2,}[\p{L}\p{N}\/](?![\p{L}\p{N}])/u',
+            static fn (array $match): string => self::sub('/[\s\-_*]+/', '', $match[0]),
+            $text,
+        ) ?? throw new UnexpectedValueException('Market text check failed: '.preg_last_error_msg());
     }
 
     /** HTML entities, and @ / \x40 written as text. */
@@ -471,6 +580,11 @@ final class MarketTextScanner
         }
 
         return $map;
+    }
+
+    private static function lower(string $text): string
+    {
+        return mb_strtolower(strtr($text, ['İ' => 'i']));
     }
 
     private static function hit(string $pattern, string $text): bool
