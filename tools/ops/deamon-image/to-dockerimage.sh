@@ -39,6 +39,13 @@ img=$(docker inspect "$c" --format '{{.Config.Image}}'); sha=${img##*:}
 "$DIR/tag-images.sh"
 curl -sf -o /dev/null -H 'Accept: application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.v2+json' \
   "http://127.0.0.1:5000/v2/deamon-cms/manifests/$sha" || die "$REG:${sha:0:8} not in registry"
+# theme-data volume only for an image whose entrypoint hands it to www-data (an older one
+# leaves it root-owned and theme installs fail).
+VOLS="deamon-storage deamon-private deamon-themes"; TD=""
+if docker exec "$c" grep -q 'own_volume_dir storage/app/theme-data' /entrypoint.sh; then
+  VOLS="$VOLS deamon-theme-data"; TD="'deamon-theme-data' => '/var/www/html/storage/app/theme-data', "
+fi
+NVOL=$(wc -w <<< "$VOLS" | tr -d ' ')
 echo "site:    $name ($OLD), container $c"
 echo "image:   $REG:$sha"
 echo "domains: $domains"
@@ -80,13 +87,13 @@ if (! \$uuid) { echo 'FAIL create ', \$r['status'], ' ', json_encode(\$r['json']
 \$data = [];
 foreach (\$env as \$k => \$v) \$data[] = ['key' => \$k, 'value' => \$v, 'is_literal' => true];
 \$ok = cool('PATCH', "api/v1/applications/\$uuid/envs/bulk", ['data' => \$data])['status'] < 300;
-foreach (['deamon-storage' => '/var/www/html/storage/app/public', 'deamon-private' => '/var/www/html/storage/app/private', 'deamon-theme-data' => '/var/www/html/storage/app/theme-data', 'deamon-themes' => '/var/www/html/themes'] as \$n => \$m) {
+foreach (['deamon-storage' => '/var/www/html/storage/app/public', 'deamon-private' => '/var/www/html/storage/app/private', ${TD}'deamon-themes' => '/var/www/html/themes'] as \$n => \$m) {
     \$ok = cool('POST', "api/v1/applications/\$uuid/storages", ['type' => 'persistent', 'name' => \$n, 'mount_path' => \$m])['status'] < 300 && \$ok;
 }
 echo (\$ok ? 'NEWAPP ' : 'PARTIAL '), \$uuid, ' envs=', count(\$data), PHP_EOL;
 PHP
 # A run that stopped after creating the app (envs + volumes done) is picked up again.
-new=$(q "SELECT a.uuid FROM applications a WHERE a.description LIKE '%was compose app $OLD' AND a.deleted_at IS NULL AND (SELECT count(*) FROM local_persistent_volumes v WHERE v.resource_id = a.id AND v.resource_type = 'App\\Models\\Application') = 4 LIMIT 1")
+new=$(q "SELECT a.uuid FROM applications a WHERE a.description LIKE '%was compose app $OLD' AND a.deleted_at IS NULL AND (SELECT count(*) FROM local_persistent_volumes v WHERE v.resource_id = a.id AND v.resource_type = 'App\\Models\\Application') = $NVOL LIMIT 1")
 if [ -n "$new" ]; then
   docker exec "$plane" rm -f "/tmp/dtimg-env-$OLD"; log "reusing $new from an earlier run"
 else
@@ -109,7 +116,7 @@ labels=$(printf '%s\n' "$plain" | grep -v 'serverstransport=deamon-fast@file' \
   | sed -E "s#^(traefik\.http\.services\.(https?-[0-9]+-$new)\.loadbalancer\.server\.port=8080)\$#\1\ntraefik.http.services.\2.loadbalancer.serverstransport=deamon-fast@file#")
 grep -q 'deamon-retry@file' <<< "$labels" && grep -q 'deamon-fast@file' <<< "$labels" || die "labels not patched ($new created, not deployed)"
 q "UPDATE applications SET custom_labels = '$(base64 -w0 <<< "$labels")' WHERE id = $id" >/dev/null
-for v in deamon-storage deamon-private deamon-theme-data deamon-themes; do
+for v in $VOLS; do
   [ "$(q "SELECT count(*) FROM local_persistent_volumes WHERE resource_id = $id AND name = '${OLD}_$v'")" = 1 ] \
     || die "volume ${OLD}_$v not mapped ($new created, not deployed)"
 done

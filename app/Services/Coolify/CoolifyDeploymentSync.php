@@ -15,7 +15,6 @@ use App\Services\Mail\DeployFailedNotifier;
 use App\Services\Sites\DeploymentFailureText;
 use App\Services\Sites\SiteAppHealthInspector;
 use App\Services\Sites\SiteSettingsAfterDeploy;
-use App\Services\Sites\ThemeDataVolume;
 
 class CoolifyDeploymentSync
 {
@@ -191,7 +190,6 @@ class CoolifyDeploymentSync
         if ($becameFinished) {
             $this->dispatchDeferredThemeSync($site);
             app(SiteSettingsAfterDeploy::class)->dispatchTrustedIps($site);
-            ThemeDataVolume::dispatchAfterDeploy($site);
         }
 
         if ($becameFinished || $effective === DeploymentStatus::Finished) {

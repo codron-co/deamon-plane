@@ -4,26 +4,27 @@ namespace App\Jobs;
 
 use App\Models\Site;
 use App\Services\Sites\ThemeDataVolume;
-use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use RuntimeException;
+use Illuminate\Support\Facades\Log;
 
 /**
- * One-time fill of a freshly mounted theme-data volume, after the deploy that mounted it.
- * A CMS still booting or holding its theme sync lock gets a few retries. Whatever stays
- * pending is tried again after the next deploy, or by `ops:theme-data-volume fill`.
+ * One-time fill of a freshly mounted theme-data volume, queued by the health poll
+ * ({@see ThemeDataVolume::fillFromHealth()}). No queue retries: a site that stays pending
+ * (CMS busy, agent down) is queued again by a later poll, and the reason is on the site.
  */
-class FillThemeDataJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
+class FillThemeDataJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 5;
+    public int $tries = 1;
 
     /** Below the Redis retry_after (180). */
     public int $timeout = 150;
 
-    public int $uniqueFor = 300;
+    /** Delay (60 s) plus timeout, with room for a busy queue. */
+    public int $uniqueFor = 900;
 
     public function __construct(
         public readonly string $siteId,
@@ -32,14 +33,6 @@ class FillThemeDataJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
     public function uniqueId(): string
     {
         return 'theme-data-fill-'.$this->siteId;
-    }
-
-    /**
-     * @return list<int>
-     */
-    public function backoff(): array
-    {
-        return [60, 180, 600];
     }
 
     public function handle(ThemeDataVolume $volume): void
@@ -51,8 +44,13 @@ class FillThemeDataJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
         $outcome = $volume->fill($site);
 
-        if ($outcome['result'] === ThemeDataVolume::FAILED) {
-            throw new RuntimeException('Theme data fill failed for site '.$site->slug.'.');
+        if ($outcome['result'] !== ThemeDataVolume::FILLED) {
+            Log::warning('site.theme_data_fill_pending', [
+                'site_id' => $site->id,
+                'site_slug' => $site->slug,
+                'result' => $outcome['result'],
+                'error' => $outcome['error'],
+            ]);
         }
     }
 }

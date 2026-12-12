@@ -12,19 +12,20 @@ use App\Models\Deployment;
 use App\Models\Site;
 use App\Models\SiteThemeInstallation;
 use App\Models\Theme;
-use App\Services\Coolify\CoolifyDeploymentSync;
+use App\Services\Agent\SiteHealthChecker;
 use App\Services\Coolify\Dto\CoolifyDeployment;
+use App\Services\Sites\ChannelSwitcher;
 use App\Services\Sites\ThemeDataVolume;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use RuntimeException;
 use Tests\TestCase;
 
 /**
  * Persistent theme-data volume on existing sites: added without a deploy, filled once
- * after the deploy that mounts it (docs/runbooks/theme-data-volume.md).
+ * the site reports it mounted (docs/runbooks/theme-data-volume.md).
  */
 class ThemeDataVolumeTest extends TestCase
 {
@@ -42,6 +43,8 @@ class ThemeDataVolumeTest extends TestCase
     private ?array $themeData = ['mounted' => true, 'writable' => true, 'package' => 'git'];
 
     private string $activeTheme = 'izyem';
+
+    private int $healthStatus = 200;
 
     /** @var array<string, array{0: array<string, mixed>, 1: int}> theme id => data-install answer */
     private array $answers = [];
@@ -103,7 +106,7 @@ class ThemeDataVolumeTest extends TestCase
         $this->site('beta-site', Channel::Beta);
 
         $this->artisan('ops:theme-data-volume', ['action' => 'attach', '--all' => true, '--channel' => 'alpha', '--apply' => true])
-            ->expectsOutputToContain('3 site(s): added 1, cms_too_old 1, compose 1')
+            ->expectsOutputToContain('3 site(s): added 1, cms_too_old 1, marked 1')
             ->assertSuccessful();
 
         $this->assertCount(1, $this->writes());
@@ -130,17 +133,92 @@ class ThemeDataVolumeTest extends TestCase
         $this->assertNothingWritten();
     }
 
-    public function test_a_finished_deploy_queues_the_fill_only_for_a_site_that_waits_for_it(): void
+    public function test_a_volume_that_is_there_without_a_mark_only_gets_the_mark(): void
+    {
+        $site = $this->site('alpha-one');
+        $this->storages[$site->coolify_app_uuid][] = ['name' => 'by-hand', 'mount_path' => self::MOUNT];
+
+        $this->artisan('ops:theme-data-volume', ['action' => 'attach', 'site' => 'alpha-one'])
+            ->expectsOutputToContain('would_mark')
+            ->doesntExpectOutputToContain('nothing to do')
+            ->assertSuccessful();
+        $this->assertNull($site->fresh()->theme_data_fill_pending_at);
+
+        $this->artisan('ops:theme-data-volume', ['action' => 'attach', 'site' => 'alpha-one', '--apply' => true])
+            ->expectsOutputToContain('marked')
+            ->assertSuccessful();
+        $this->assertNotNull($site->fresh()->theme_data_fill_pending_at);
+        $this->assertNothingWritten();
+    }
+
+    public function test_the_health_poll_queues_the_fill_once_the_volume_is_mounted(): void
     {
         Queue::fake();
+        $this->themeData = ['mounted' => false, 'writable' => true, 'package' => 'git'];
         $waiting = $this->site('waiting', pending: true);
         $other = $this->site('other');
 
-        $this->finishDeploy($waiting);
-        $this->finishDeploy($other);
+        $this->poll($waiting);
+        Queue::assertNotPushed(FillThemeDataJob::class);
 
+        // Deployed, by whatever: nothing but the CMS answer changes.
+        $this->themeData['mounted'] = true;
+        $this->poll($waiting);
+        $this->poll($waiting);
+        $this->poll($other);
         Queue::assertPushed(FillThemeDataJob::class, 1);
         Queue::assertPushed(FillThemeDataJob::class, fn (FillThemeDataJob $job): bool => $job->siteId === (string) $waiting->id && $job->delay !== null);
+
+        // Still pending half an hour later (CMS was busy): one more try, then silence once filled.
+        $this->travel(ThemeDataVolume::RETRY_MINUTES + 1)->minutes();
+        Cache::forget('laravel_unique_job:'.FillThemeDataJob::class.':theme-data-fill-'.$waiting->id);
+        $this->poll($waiting);
+        Queue::assertPushed(FillThemeDataJob::class, 2);
+
+        $waiting->fresh()->forceFill(['theme_data_fill_pending_at' => null, 'theme_data_filled_at' => now()])->save();
+        $this->travel(ThemeDataVolume::RETRY_MINUTES + 1)->minutes();
+        $this->poll($waiting);
+        Queue::assertPushed(FillThemeDataJob::class, 2);
+    }
+
+    public function test_an_unreachable_site_is_not_filled_from_its_last_known_state(): void
+    {
+        Queue::fake();
+        $site = $this->site('waiting', pending: true);
+        $this->healthStatus = 500;
+
+        $this->poll($site);
+
+        $this->assertTrue($site->fresh()->reportedThemeData()['mounted'] ?? false);
+        Queue::assertNotPushed(FillThemeDataJob::class);
+    }
+
+    /** Channel switches finish outside CoolifyDeploymentSync; the poll after it fills. */
+    public function test_a_channel_switch_deploy_ends_in_one_fill(): void
+    {
+        $this->themeData = ['mounted' => false, 'writable' => true, 'package' => 'git'];
+        $site = $this->site('alpha-one', pending: true);
+        $site->forceFill(['status' => SiteStatus::Deploying, 'desired_channel' => Channel::Beta])->save();
+        $deployment = Deployment::factory()->create([
+            'site_id' => $site->id,
+            'status' => DeploymentStatus::InProgress,
+            'trigger' => DeploymentTrigger::ChannelSwitch,
+            'channel' => Channel::Beta,
+            'coolify_deployment_uuid' => 'dep-switch',
+            'finished_at' => null,
+        ]);
+
+        app(ChannelSwitcher::class)->applyRemoteDeployment($deployment, CoolifyDeployment::fromArray(['uuid' => 'dep-switch', 'status' => 'finished']));
+        $this->assertSame(Channel::Beta, $site->fresh()->channel);
+        $this->themeData['mounted'] = true;
+
+        // Sync queue: the job runs inside the poll that queued it.
+        $this->poll($site);
+        $this->poll($site);
+
+        $this->assertSame([['theme_id' => 'izyem', 'only_if_missing' => true]], $this->dataInstalls());
+        $this->assertNull($site->fresh()->theme_data_fill_pending_at);
+        $this->assertNotNull($site->fresh()->theme_data_filled_at);
     }
 
     public function test_the_fill_asks_for_every_installed_theme_without_overwriting(): void
@@ -198,19 +276,15 @@ class ThemeDataVolumeTest extends TestCase
         $this->assertNotNull($site->fresh()->theme_data_fill_pending_at);
     }
 
-    public function test_a_locked_cms_keeps_the_site_pending_and_the_job_retries(): void
+    public function test_a_locked_cms_keeps_the_site_pending_with_the_reason(): void
     {
         $this->answers['izyem'] = [['ok' => false, 'error' => 'theme_sync_locked', 'retryable' => true], 409];
         $site = $this->site('alpha-one', pending: true);
 
-        try {
-            (new FillThemeDataJob((string) $site->id))->handle(app(ThemeDataVolume::class));
-            $this->fail('The job must fail so the queue retries it.');
-        } catch (RuntimeException) {
-            $site->refresh();
-            $this->assertNotNull($site->theme_data_fill_pending_at);
-            $this->assertStringContainsString('izyem', (string) $site->theme_data_fill_error);
-        }
+        (new FillThemeDataJob((string) $site->id))->handle(app(ThemeDataVolume::class));
+        $site->refresh();
+        $this->assertNotNull($site->theme_data_fill_pending_at);
+        $this->assertStringContainsString('izyem', (string) $site->theme_data_fill_error);
 
         unset($this->answers['izyem']);
         $this->artisan('ops:theme-data-volume', ['action' => 'fill', '--all' => true, '--apply' => true])
@@ -270,21 +344,10 @@ class ThemeDataVolumeTest extends TestCase
         ]);
     }
 
-    private function finishDeploy(Site $site): void
+    /** What CheckSiteHealthJob does on every turn. */
+    private function poll(Site $site): void
     {
-        $deployment = Deployment::factory()->create([
-            'site_id' => $site->id,
-            'status' => DeploymentStatus::InProgress,
-            'trigger' => DeploymentTrigger::Manual,
-            'coolify_deployment_uuid' => 'dep-'.$site->slug,
-            'started_at' => now()->subMinute(),
-            'finished_at' => null,
-        ]);
-
-        app(CoolifyDeploymentSync::class)->applyExisting(
-            $deployment,
-            CoolifyDeployment::fromArray(['uuid' => 'dep-'.$site->slug, 'status' => 'finished']),
-        );
+        app(SiteHealthChecker::class)->check(Site::query()->findOrFail($site->id));
     }
 
     private function fakeHttp(): void
@@ -311,6 +374,10 @@ class ThemeDataVolumeTest extends TestCase
             }
 
             if (str_ends_with($url, '/internal/control/v1/health')) {
+                if ($this->healthStatus !== 200) {
+                    return Http::response([], $this->healthStatus);
+                }
+
                 return Http::response(array_filter([
                     'deamon_version' => '1.2.133',
                     'queue_ok' => true,

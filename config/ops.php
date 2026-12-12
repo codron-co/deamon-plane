@@ -80,13 +80,19 @@ return [
                 'retries' => 36,
                 'start_period' => 5,
             ],
-            // Persistent volumes: name => mount path in the container. An existing app gets
-            // deamon-theme-data from `ops:theme-data-volume`, only once its image owns it.
+            // Persistent volumes: name => mount path in the container.
             'storages' => [
                 'deamon-storage' => '/var/www/html/storage/app/public',
                 'deamon-private' => '/var/www/html/storage/app/private',
-                'deamon-theme-data' => '/var/www/html/storage/app/theme-data',
                 'deamon-themes' => '/var/www/html/themes',
+            ],
+            // The fourth volume (ThemeDataVolume). An image without the entrypoint's chown
+            // leaves it root-owned and theme installs fail half way, so a new site gets it at
+            // provision only with this on: turn it on once every channel's newest built image
+            // reports `theme_data` in health. Until then `ops:theme-data-volume attach` adds it.
+            'theme_data_volume' => [
+                'provision' => filter_var(env('DEAMON_THEME_DATA_VOLUME', false), FILTER_VALIDATE_BOOLEAN),
+                'mount_path' => '/var/www/html/storage/app/theme-data',
             ],
             // What the CMS compose file sets as constants. A Docker Image app has no
             // compose file, so these are Coolify env rows (APP_URL / DEAMON_SITE_HOST

@@ -8,9 +8,10 @@ use App\Models\Site;
 use App\Models\SiteThemeInstallation;
 use App\Services\Agent\ControlPlaneAgentContract;
 use App\Services\Agent\SiteAgentClient;
-use App\Services\Agent\SiteHealthChecker;
 use App\Services\Coolify\CoolifyApplicationService;
+use App\Services\Coolify\Dto\CoolifyStorages;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -19,14 +20,15 @@ use Throwable;
  * The persistent volume for storage/app/theme-data (the data packages of the installed
  * themes: sync.json, data/, content/). Without it every deploy dropped them.
  *
- * New sites get it at provision (`ops.deamon.docker_image.storages`). An existing Docker
- * Image site goes through three steps, none of which deploys anything:
+ * A new site gets it at provision once `ops.deamon.docker_image.theme_data_volume.provision`
+ * is on. An existing site goes through three steps, none of which deploys anything:
  *
- *   attach  adds the volume to the Coolify app; the next deploy mounts it, empty
- *   deploy  whatever comes next (release, redeploy)
- *   fill    once, after that deploy: the CMS copies each theme's package from its own git
- *           clone (`themes/data-install`, only_if_missing). Files only: no theme file and
- *           no database row changes.
+ *   attach  adds the volume to the Coolify app and marks the site pending; the next deploy
+ *           mounts it, empty
+ *   deploy  whatever comes next, through Plane or not (release.sh, Coolify)
+ *   fill    once: the first health poll that reports the volume mounted queues it. The CMS
+ *           copies each theme's package from its own git clone (`themes/data-install`,
+ *           only_if_missing). Files only: no theme file and no database row changes.
  *
  * A theme without a clone on the site (uploaded as a ZIP) cannot be filled; it is kept in
  * `theme_data_fill_error` and listed by `ops:theme-data-volume status`.
@@ -47,11 +49,14 @@ class ThemeDataVolume
     /** The fill is done; `theme_data_fill_error` may still name themes without a source. */
     public const FILLED = 'filled';
 
-    /** Stays pending for the next deploy: the running container does not have the volume. */
+    /** Stays pending: the running container does not have the volume yet. */
     public const NOT_MOUNTED = 'not_mounted';
 
     /** Stays pending; the same call can work later. */
     public const FAILED = 'failed';
+
+    /** Health polls (every 5-15 min) retry a pending site at most this often. */
+    public const RETRY_MINUTES = 30;
 
     /** Codes of data-install that no retry changes. */
     private const NO_SOURCE = 'data_package_missing';
@@ -60,12 +65,11 @@ class ThemeDataVolume
 
     public function __construct(
         private readonly SiteAgentClient $agent,
-        private readonly SiteHealthChecker $health,
     ) {}
 
     public static function mountPath(): string
     {
-        return (string) config('ops.deamon.docker_image.storages.'.self::VOLUME);
+        return (string) config('ops.deamon.docker_image.theme_data_volume.mount_path');
     }
 
     /**
@@ -108,51 +112,76 @@ class ThemeDataVolume
      * Adds the volume when it is missing and marks the site for the one-time fill.
      * Running it again changes nothing. Never deploys.
      *
-     * @return array{state: string, changed: bool}
+     * A volume that is already there without a mark (added by hand, a run that stopped
+     * between Coolify and this row) only gets the mark. So does a compose app: its volume
+     * comes with the CMS repo's compose file on a later deploy.
+     *
+     * @param  bool  $apply  false: only answer what would happen
+     * @return array{state: string, add: bool, mark: bool}
      */
-    public function attach(Site $site): array
+    public function attach(Site $site, bool $apply): array
     {
         $state = $this->state($site);
+        $add = $state === self::MISSING;
+        $mark = $add || (in_array($state, [self::ATTACHED, self::COMPOSE], true)
+            && $site->theme_data_fill_pending_at === null
+            && $site->theme_data_filled_at === null);
 
-        if ($state === self::ATTACHED) {
-            // Added by hand, or a run that stopped between Coolify and this row.
-            $unmarked = $site->theme_data_fill_pending_at === null && $site->theme_data_filled_at === null;
-            if ($unmarked) {
-                $this->mark($site, ['theme_data_fill_pending_at' => now()]);
-            }
-
-            return ['state' => $state, 'changed' => $unmarked];
+        if ($apply && $add) {
+            self::add($site, CoolifyApplicationService::forSite($site));
+        } elseif ($apply && $mark) {
+            self::markPending($site);
         }
 
-        if ($state !== self::MISSING) {
-            return ['state' => $state, 'changed' => false];
+        return ['state' => $state, 'add' => $add, 'mark' => $mark];
+    }
+
+    /**
+     * SiteProvisioner, for a new app and for a re-provision of an existing one.
+     */
+    public static function addOnProvision(Site $site, CoolifyApplicationService $coolify, CoolifyStorages $mounted): void
+    {
+        if (config('ops.deamon.docker_image.theme_data_volume.provision') === true && ! $mounted->hasMountPath(self::mountPath())) {
+            self::add($site, $coolify);
         }
+    }
 
-        CoolifyApplicationService::forSite($site)
-            ->addPersistentStorage((string) $site->coolify_app_uuid, self::VOLUME, self::mountPath());
+    private static function add(Site $site, CoolifyApplicationService $coolify): void
+    {
+        $coolify->addPersistentStorage((string) $site->coolify_app_uuid, self::VOLUME, self::mountPath());
+        self::markPending($site);
+        self::audit($site, 'site.theme_data_volume_added', ['volume' => self::VOLUME, 'mount_path' => self::mountPath()]);
+    }
 
-        $this->mark($site, [
+    private static function markPending(Site $site): void
+    {
+        self::mark($site, [
             'theme_data_fill_pending_at' => now(),
             'theme_data_filled_at' => null,
             'theme_data_fill_error' => null,
         ]);
-        $this->audit($site, 'site.theme_data_volume_added', ['volume' => self::VOLUME, 'mount_path' => self::mountPath()]);
-
-        return ['state' => self::ATTACHED, 'changed' => true];
     }
 
     /**
-     * After any finished deploy: fill the volume if the site still waits for it.
+     * Every successful health poll: a pending site whose container now has the volume is
+     * filled. Tied to what the site reports, not to a deploy event: channel switches, first
+     * deploys and releases outside Plane all end here. One try per RETRY_MINUTES.
      */
-    public static function dispatchAfterDeploy(Site $site): void
+    public static function fillFromHealth(Site $site): void
     {
+        if ($site->theme_data_fill_pending_at === null || ($site->reportedThemeData()['mounted'] ?? false) !== true) {
+            return;
+        }
+
+        if (! Cache::add('theme-data-fill:'.$site->id, true, now()->addMinutes(self::RETRY_MINUTES))) {
+            return;
+        }
+
         try {
-            $pending = Site::query()->whereKey($site->getKey())->whereNotNull('theme_data_fill_pending_at')->exists();
-            if ($pending) {
-                $delay = now()->addSeconds(max(0, (int) config('ops.provision.settings_push_delay_seconds', 60)));
-                FillThemeDataJob::dispatch((string) $site->getKey())->delay($delay);
-            }
+            // The old container of a rolling update may still answer for a moment.
+            FillThemeDataJob::dispatch((string) $site->id)->delay(now()->addMinute());
         } catch (Throwable $exception) {
+            // A queue that is down must not fail the health poll.
             Log::warning('site.theme_data_fill_dispatch_failed', [
                 'site_id' => $site->id,
                 'site_slug' => $site->slug,
@@ -169,13 +198,14 @@ class ThemeDataVolume
      */
     public function fill(Site $site): array
     {
-        $health = $this->health->check($site);
+        // The agent directly, not SiteHealthChecker: its poll is what queues this fill.
+        $health = $this->agent->health($site);
         if (! $health->ok) {
             return $this->notFilled($site, self::FAILED, 'CMS health: '.$health->safeMessage);
         }
 
-        $themeData = $site->reportedThemeData();
-        if ($themeData === null) {
+        $themeData = $health->summary['theme_data'] ?? null;
+        if (! is_array($themeData)) {
             return $this->notFilled($site, self::CMS_TOO_OLD, 'CMS does not report theme_data; deploy a newer image first.');
         }
         if (! $themeData['mounted']) {
@@ -188,7 +218,7 @@ class ThemeDataVolume
         $filled = [];
         $noSource = [];
         $failed = [];
-        foreach ($this->themeIds($site) as $themeId) {
+        foreach ($this->themeIds($site, $health->activeThemeId) as $themeId) {
             $result = $this->agent->installThemeData($site, ['theme_id' => $themeId, 'only_if_missing' => true]);
 
             if ($result->ok) {
@@ -205,12 +235,12 @@ class ThemeDataVolume
         }
 
         $error = $noSource === [] ? null : 'No package on the site for: '.implode(', ', $noSource).'. Upload its data ZIP.';
-        $this->mark($site, [
+        self::mark($site, [
             'theme_data_fill_pending_at' => null,
             'theme_data_filled_at' => now(),
             'theme_data_fill_error' => $error,
         ]);
-        $this->audit($site, 'site.theme_data_filled', ['themes' => $filled, 'no_source' => $noSource]);
+        self::audit($site, 'site.theme_data_filled', ['themes' => $filled, 'no_source' => $noSource]);
 
         return ['result' => self::FILLED, 'filled' => $filled, 'no_source' => $noSource, 'error' => $error];
     }
@@ -221,7 +251,7 @@ class ThemeDataVolume
      *
      * @return list<string>
      */
-    private function themeIds(Site $site): array
+    private function themeIds(Site $site, ?string $active): array
     {
         $ids = SiteThemeInstallation::query()
             ->with('theme')
@@ -230,8 +260,7 @@ class ThemeDataVolume
             ->toBase()
             ->map(static fn (SiteThemeInstallation $row): string => (string) $row->theme?->theme_id);
 
-        $active = $site->last_health_payload['active_theme_id'] ?? null;
-        if (is_string($active)) {
+        if ($active !== null) {
             $ids->prepend($active);
         }
 
@@ -249,7 +278,7 @@ class ThemeDataVolume
      */
     private function notFilled(Site $site, string $result, string $error, array $filled = [], array $noSource = []): array
     {
-        $this->mark($site, ['theme_data_fill_error' => $error]);
+        self::mark($site, ['theme_data_fill_error' => $error]);
 
         return ['result' => $result, 'filled' => $filled, 'no_source' => $noSource, 'error' => $error];
     }
@@ -257,7 +286,7 @@ class ThemeDataVolume
     /**
      * @param  array<string, mixed>  $values
      */
-    private function mark(Site $site, array $values): void
+    private static function mark(Site $site, array $values): void
     {
         if (isset($values['theme_data_fill_error'])) {
             $values['theme_data_fill_error'] = Str::limit((string) $values['theme_data_fill_error'], 250);
@@ -269,7 +298,7 @@ class ThemeDataVolume
     /**
      * @param  array<string, mixed>  $after
      */
-    private function audit(Site $site, string $action, array $after): void
+    private static function audit(Site $site, string $action, array $after): void
     {
         $site->auditLogs()->create(['actor_user_id' => null, 'action' => $action, 'before' => null, 'after' => $after, 'ip' => null]);
     }

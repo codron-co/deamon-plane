@@ -779,6 +779,7 @@ class SiteProvisioner
                 $coolify->addPersistentStorage($uuid, (string) $name, (string) $mountPath);
             }
         }
+        ThemeDataVolume::addOnProvision($site, $coolify, $mounted);
 
         $binding = $site->coolifyDomainBinding();
         if ($binding !== '') {

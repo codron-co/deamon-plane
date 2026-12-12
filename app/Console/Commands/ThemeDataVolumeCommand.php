@@ -13,7 +13,7 @@ use Throwable;
  *
  *   status  volume on the Coolify app, mounted or not, where the active theme's package is
  *   attach  add the volume where it is missing (mounted by the next deploy; never deploys)
- *   fill    put the packages back now (normally automatic after that deploy)
+ *   fill    put the packages back now (normally the health poll does it once it is mounted)
  *
  * attach and fill only print the plan unless --apply is given. Safe to run again.
  */
@@ -28,7 +28,7 @@ class ThemeDataVolumeCommand extends Command
         {--channel= : with --all, only this channel (alpha|beta|main)}
         {--apply : write (default is a dry run)}';
 
-    protected $description = 'Add the persistent theme-data volume to existing sites and fill it after their next deploy (dry run unless --apply)';
+    protected $description = 'Add the persistent theme-data volume to existing sites; it is filled once mounted (dry run unless --apply)';
 
     public function handle(ThemeDataVolume $volume): int
     {
@@ -118,14 +118,20 @@ class ThemeDataVolumeCommand extends Command
      */
     private function attach(Site $site, ThemeDataVolume $volume, bool $apply): array
     {
-        $outcome = $apply ? $volume->attach($site) : ['state' => $volume->state($site), 'changed' => false];
+        $outcome = $volume->attach($site, $apply);
+        $compose = $outcome['state'] === ThemeDataVolume::COMPOSE;
 
         return match (true) {
-            $outcome['changed'] => ['added', 'mounted by the next deploy, filled after it'],
-            $outcome['state'] === ThemeDataVolume::MISSING => ['would_add', ThemeDataVolume::VOLUME.' -> '.ThemeDataVolume::mountPath()],
-            $outcome['state'] === ThemeDataVolume::COMPOSE => ['compose', 'skipped: comes with docker-compose.coolify.yml'],
+            $outcome['add'] => $apply
+                ? ['added', 'mounted by the next deploy, filled by the health poll after it']
+                : ['would_add', ThemeDataVolume::VOLUME.' -> '.ThemeDataVolume::mountPath()],
+            $outcome['mark'] => [
+                $apply ? 'marked' : 'would_mark',
+                ($compose ? 'compose app: volume comes with docker-compose.coolify.yml' : 'volume is already there')
+                    .'; the fill '.($apply ? 'is' : 'would be').' queued once the site reports it mounted',
+            ],
             $outcome['state'] === ThemeDataVolume::CMS_TOO_OLD => ['cms_too_old', 'skipped: deploy an image that reports theme_data in health first'],
-            default => ['attached', 'nothing to do'],
+            default => [$outcome['state'], 'nothing to do'],
         };
     }
 

@@ -1,17 +1,18 @@
 # Tema veri paketi volume'u (`deamon-theme-data`)
 
-`storage/app/theme-data/{tema}` (kurulu temaların `sync.json`, `data/`, `content/` dosyaları) kalıcı volume değildi: her deploy siliyordu, sonra `deamon:theme-sync` "sync.json tanımlı değil" diyordu. Bu runbook volume'u mevcut sitelere ekler. Yeni siteler provizyonda alır (`config/ops.php` → `ops.deamon.docker_image.storages`).
+`storage/app/theme-data/{tema}` (kurulu temaların `sync.json`, `data/`, `content/` dosyaları) kalıcı volume değildi: her deploy siliyordu, sonra `deamon:theme-sync` "sync.json tanımlı değil" diyordu. Bu runbook volume'u mevcut sitelere ekler ve yeni siteler için açar.
 
-Kod: `ThemeDataVolume`, `ops:theme-data-volume`, `FillThemeDataJob`. Test: `ThemeDataVolumeTest`.
+Kod: `ThemeDataVolume`, `ops:theme-data-volume`, `FillThemeDataJob`. Test: `ThemeDataVolumeTest`, `ProvisionDockerImageTest`.
 
-## Sıra (değiştirilmez)
+## Sıra
 
-1. **CMS imajı.** Entrypoint `storage/app/theme-data`'yı `www-data`'ya devreder ve health `theme_data` bildirir. Volume daha eski bir imajla takılırsa dizin root sahipli kalır: tema kurma/güncelleme ve veri ZIP'i yükleme yazamaz.
-2. **Plane.** Yeni site volume'u provizyonda alır; bu yüzden Plane, CMS değişikliği sitenin kanalındaki imajda olduktan **sonra** yayına çıkar.
+1. **CMS imajı.** Entrypoint `storage/app/theme-data`'yı `www-data`'ya devreder ve health `theme_data` bildirir. Volume daha eski bir imajla takılırsa dizin root sahipli kalır: tema kurma/güncelleme ve veri ZIP'i yükleme yazamaz. `attach` bu yüzden `theme_data` bildirmeyen siteyi atlar.
+2. **Plane.** CMS'ten önce ya da sonra çıkabilir: yeni siteye volume verme kapalı gelir (`DEAMON_THEME_DATA_VOLUME`, 7. adım).
 3. **Yedek betiği.** `tools/ops/backup/deamon-hetzner-yedek.sh` volume adlarını tek tek sayar; sunucudaki kopya (`/usr/local/bin/deamon-hetzner-yedek.sh`) güncellenmezse yeni volume yedeklenmez.
 4. **Ekle** (`attach`). Deploy başlatmaz, site etkilenmez.
 5. **Sonraki deploy** volume'u boş takar. Ayrı deploy turu gerekmez, sıradaki yayın yeter. `release.sh` zaten hedef imajda olan siteyi atlar: yeni commit yoksa site Plane'den yeniden deploy edilir.
-6. **Doldur** (`fill`). Deploy bitince Plane kendisi yapar.
+6. **Doldur** (`fill`). Site volume'u takılı bildirince Plane kendisi yapar.
+7. **Yeni siteler.** Bütün kanalların (alpha ve beta) en yeni imajı `theme_data` bildirdikten sonra Plane'de `DEAMON_THEME_DATA_VOLUME=true` yapılır (Plane yeniden deploy ister). O güne kadar açılan siteler volume'suz kurulur; `attach --all` onları da alır.
 
 ## Komutlar (Plane container'ında)
 
@@ -24,20 +25,22 @@ php artisan ops:theme-data-volume fill izyem-test --apply           # elle / yen
 php artisan ops:theme-data-volume fill --all --apply                # yalnız bekleyenler
 ```
 
-`attach` sonuçları: `added`, `attached` (zaten var), `cms_too_old` (health'te `theme_data` yok; önce yeni imaj), `compose` (volume CMS compose dosyasından gelir), `error`. Yeniden çalıştırmak güvenlidir.
+`attach` sonuçları (kuru çalışmada `would_` ile başlar): `added`; `marked` (volume zaten var ya da compose dosyasından gelecek, yalnız doldurma işareti kondu); `attached` / `compose` (yapılacak bir şey yok); `cms_too_old` (health'te `theme_data` yok, önce yeni imaj); `error`. Yeniden çalıştırmak güvenlidir.
+
+Eski compose uygulaması kaldıysa volume CMS'in `docker-compose.coolify.yml` dosyasından gelir; `attach --apply` yalnız işaretler, doldurma diğerleri gibi kendiliğinden olur.
 
 ## Doldurma
 
-`attach` siteyi `theme_data_fill_pending_at` ile işaretler. Site için biten her deploy'dan `ops.provision.settings_push_delay_seconds` sonra `FillThemeDataJob` çalışır: health'i okur, volume takılıysa kurulu her tema (Plane satırları + CMS'in bildirdiği aktif tema) için `POST /themes/data-install` `{theme_id, only_if_missing: true}` gönderir. CMS paketi `themes/.control-plane-git/{tema}` kopyasından alır; tema dosyasına ve veritabanına dokunmaz, yerinde duran paketi ezmez.
+`attach` siteyi `theme_data_fill_pending_at` ile işaretler. Olağan sağlık turu (5-15 dakikada bir) işaretli bir sitede `mounted: true` görünce `FillThemeDataJob`'ı bir kez kuyruğa atar. Deploy olayına bağlı değildir: kanal değişikliği, ilk deploy, `release.sh` ya da Coolify'dan başlatılan deploy fark etmez. İş kurulu her tema (Plane satırları + CMS'in bildirdiği aktif tema) için `POST /themes/data-install` `{theme_id, only_if_missing: true}` gönderir. CMS paketi `themes/.control-plane-git/{tema}` kopyasından alır; tema dosyasına ve veritabanına dokunmaz, yerinde duran paketi ezmez. Sitenin tema senkronu kilidi doluysa CMS 409 döner, site beklemede kalır.
 
 | Temanın kaynağı (`package`) | Ne olur |
 |---|---|
+| `theme` (eski birleşik düzen: `themes/{id}/sync.json` var) | Kopyalanmaz, git kopyası olsa bile; paket kalıcı `themes` volume'unda duruyor, oradan okunur |
 | `git` | Paket git kopyasından kurulur |
-| `theme` (eski birleşik düzen: `themes/{id}/sync.json`) | Kopyalanmaz; paket kalıcı `themes` volume'unda duruyor, oradan okunur |
 | `missing` (ZIP ile yüklenmiş ya da verisi olmayan repo) | Doldurulamaz. `theme_data_fill_error`'a yazılır, `status` `!` ile listeler, denetim kaydı `site.theme_data_filled` → `no_source` |
 | `installed` | Dokunulmaz |
 
-Volume takılı değilse, CMS kilitliyse ya da cevap vermiyorsa site beklemede kalır: iş 5 kez dener, sonraki deploy'da yeniden gelir, `fill --all --apply` elle çalıştırır.
+CMS kilitliyse, cevap vermiyorsa ya da volume yazılamıyorsa site beklemede kalır, nedeni `theme_data_fill_error`'dadır; sağlık turu 30 dakikada bir yeniden dener, `fill --all --apply` hemen çalıştırır. Durdurulmuş siteye sağlık turu uğramaz: site açılınca dolar.
 
 **`missing` siteler:** Plane'den çözülmez, iki yol var: temanın veri ZIP'ini site panelinde yüklemek (Site Ayarları → Yedekleme → içe aktar) ya da temayı Plane'den git deposuyla kurmak (depoda `sync.json` + `data/` varsa). Aynı sayfadaki dışa aktarma burada işe yaramaz: paket yokken `sync.json` bulamaz ve hata verir. ZIP içe aktarma veri senkronunu da başlatır; müşteri sitesinde bu ayrıca onay ister. Acil değildir: site bugün de paketsiz çalışıyor, eksik olan senkron ve pakete bağlı metinlerdir.
 
@@ -67,4 +70,4 @@ docker exec -i -u www-data <yeni container> tar -C /var/www/html/storage/app/the
 
 - **Deploy'dan önce:** Coolify → uygulama → Persistent Storage → `deamon-theme-data` satırını kaldır. Çalışan siteye etkisi yok.
 - **Deploy'dan sonra:** genellikle bir şey gerekmez. Volume bir kez `www-data`'ya geçtiği için eski imaja dönmek de güvenlidir. Volume'suz düzene dönmek için satırı kaldırıp siteyi yeniden deploy et: paket eskisi gibi container katmanında kalır, sonraki deploy'da silinir.
-- **Plane:** geri alınırsa yeni siteler volume'suz kurulur, eklenmiş volume'lar Coolify'da durur. Üç sütun boş bırakılabilir.
+- **Plane:** geri alınırsa (ya da `DEAMON_THEME_DATA_VOLUME` kapatılırsa) yeni siteler volume'suz kurulur, eklenmiş volume'lar Coolify'da durur. Üç sütun boş bırakılabilir.
