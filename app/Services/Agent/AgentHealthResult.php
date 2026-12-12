@@ -210,7 +210,7 @@ final class AgentHealthResult
     }
 
     /**
-     * @return array{assigned: bool, revision: int, mode: string|null, package: string|null}|null
+     * @return array{assigned: bool, revision: int, mode: string|null, package: string|null, features?: list<string>}|null
      */
     private static function entitlements(mixed $value): ?array
     {
@@ -226,7 +226,23 @@ final class AgentHealthResult
             'revision' => is_int($revision) && $revision >= 0 ? $revision : 0,
             'mode' => in_array($mode, SiteAgreement::MODES, true) ? $mode : null,
             'package' => self::nullableString($value['package'] ?? null),
+            // Optional body fields this CMS takes; an older one has no list.
+            ...(is_array($value['features'] ?? null) ? ['features' => self::features($value['features'])] : []),
         ];
+    }
+
+    /**
+     * @param  array<mixed>  $value
+     * @return list<string>
+     */
+    private static function features(array $value): array
+    {
+        $slugs = array_filter(
+            array_slice($value, 0, 32),
+            static fn (mixed $slug): bool => is_string($slug) && preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/', $slug) === 1,
+        );
+
+        return array_values(array_unique($slugs));
     }
 
     /**

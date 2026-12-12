@@ -103,7 +103,8 @@ final class SiteEntitlementsAgent
             return $this->fail($site, $agreement, 'unsupported');
         }
 
-        $body = ControlPlaneAgentContract::encodeJson(SiteEntitlements::body($agreement));
+        $fields = SiteEntitlements::body($agreement, $site);
+        $body = ControlPlaneAgentContract::encodeJson($fields);
         $signed = ControlPlaneAgentSignature::headers((string) $site->agent_secret_encrypted, $body);
 
         try {
@@ -130,6 +131,7 @@ final class SiteEntitlementsAgent
         $this->record($agreement, [
             'pushed_revision' => $agreement->revision,
             'pushed_at' => now(),
+            'pushed_connection' => SiteEntitlements::connectionHash($fields),
             'push_failed_at' => null,
             'push_error' => null,
         ]);

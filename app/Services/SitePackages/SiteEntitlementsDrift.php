@@ -34,6 +34,12 @@ final class SiteEntitlementsDrift
             return true;
         }
 
+        // The CMS learned to take Plane's address since the last push, or the address changed.
+        $connection = $agreement->site_package_id === null ? null : SiteEntitlements::connectionHash(SiteEntitlements::connection($site));
+        if ($connection !== null && $connection !== $agreement->pushed_connection) {
+            return true;
+        }
+
         // The CMS lost or never kept what Plane pushed (restored database). Only a health
         // read after the push can tell.
         $reported = $site->reportedEntitlements();

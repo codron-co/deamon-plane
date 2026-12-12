@@ -425,6 +425,15 @@ class Site extends Model
         return $this->reportedEntitlements() !== null;
     }
 
+    /** The CMS takes Plane's address and its own Plane id with the entitlements. */
+    public function supportsPlaneConnection(): bool
+    {
+        $payload = is_array($this->last_health_payload) ? $this->last_health_payload : [];
+        $features = $payload['entitlements']['features'] ?? null;
+
+        return is_array($features) && in_array('plane_connection', $features, true);
+    }
+
     /**
      * Counts the CMS reported in its last health, per limit (`custom_pages` is extra
      * information). A count the CMS could not work out is null.

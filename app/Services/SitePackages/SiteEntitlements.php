@@ -6,6 +6,7 @@ use App\Models\Site;
 use App\Models\SiteAgreement;
 use App\Models\SiteAgreementAddon;
 use App\Models\SitePackage;
+use App\Support\PublicAppUrl;
 
 /**
  * What a site may use: its package plus its add-ons. A null limit is unlimited
@@ -105,7 +106,7 @@ final class SiteEntitlements
      *
      * @return array<string, mixed>
      */
-    public static function body(SiteAgreement $agreement): array
+    public static function body(SiteAgreement $agreement, ?Site $site = null): array
     {
         $entitlements = self::forAgreement($agreement);
         if ($entitlements === null) {
@@ -122,6 +123,43 @@ final class SiteEntitlements
             'limits' => $entitlements->limits,
             // Optional in the contract: left out when there are none, never an empty list.
             ...($entitlements->moduleLimits === [] ? [] : ['module_limits' => (object) $entitlements->moduleLimits]),
+            // Where the CMS sends its package requests and as whom. Not part of the agreement:
+            // a new address raises no revision (SiteEntitlementsDrift sends it).
+            ...(self::connection($site ?? $agreement->site) ?? []),
         ];
+    }
+
+    /**
+     * Plane's address and the site's id in Plane, both or neither. A CMS that does not report
+     * `plane_connection` refuses unknown fields, so it never gets them; nor does anyone get an
+     * address that is not a plain https root.
+     *
+     * @return array{plane_base_url: string, plane_site_id: string}|null
+     */
+    public static function connection(?Site $site): ?array
+    {
+        $url = $site?->supportsPlaneConnection() === true ? PublicAppUrl::forAgents() : '';
+        if (strlen($url) > 255 || filter_var($url, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        $port = parse_url($url, PHP_URL_PORT);
+
+        return $host !== '' && $url === 'https://'.$host.($port ? ':'.$port : '')
+            ? ['plane_base_url' => $url, 'plane_site_id' => (string) $site->id]
+            : null;
+    }
+
+    /**
+     * What SiteEntitlementsAgent remembers of the connection in a body the CMS accepted.
+     *
+     * @param  array<string, mixed>|null  $fields  a body or connection()
+     */
+    public static function connectionHash(?array $fields): ?string
+    {
+        return isset($fields['plane_base_url'], $fields['plane_site_id'])
+            ? hash('sha256', $fields['plane_base_url'].'|'.$fields['plane_site_id'])
+            : null;
     }
 }

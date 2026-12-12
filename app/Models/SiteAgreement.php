@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property int $revision
  * @property int|null $pushed_revision
  * @property Carbon|null $pushed_at
+ * @property string|null $pushed_connection
  * @property Carbon|null $push_failed_at
  * @property string|null $push_error
  */

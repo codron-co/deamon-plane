@@ -53,6 +53,117 @@ class SiteEntitlementsTest extends SitePackageTestCase
         $this->assertSame([null], array_values(array_unique($free->limits)));
     }
 
+    /**
+     * @param  list<mixed>|null  $features
+     * @return array<string, mixed>
+     */
+    private function healthWith(?array $features, int $revision = 1): array
+    {
+        return ['last_health_at' => now(), 'last_health_payload' => AgentHealthResult::fromCmsPayload([
+            'ok' => true, 'deamon_version' => '9.9.9', 'queue_ok' => true,
+            'entitlements' => ['assigned' => true, 'revision' => $revision, 'mode' => 'observe', 'package' => 'kurumsal'] + ($features === null ? [] : ['features' => $features]),
+        ], 200)->summary];
+    }
+
+    public function test_only_a_cms_that_takes_it_gets_the_address_of_plane(): void
+    {
+        Queue::fake();
+        config()->set('app.url', 'https://plane.example.com');
+        $site = $this->site($this->healthWith(null));
+        $this->agree($site);
+        $body = fn (): array => SiteEntitlements::body($site->fresh()->agreement);
+        $before = $body();
+        $this->assertSame(['schema', 'revision', 'mode', 'package', 'addons', 'modules', 'limits'], array_keys($before));
+
+        $site->forceFill($this->healthWith(['something_else']))->save();
+        $this->assertSame(json_encode($before), json_encode($body()));
+
+        $site->forceFill($this->healthWith(['plane_connection']))->save();
+        $this->assertSame($before + ['plane_base_url' => 'https://plane.example.com', 'plane_site_id' => $site->id], $body());
+
+        app(SiteAgreementManager::class)->clear($site, null, null);
+        $this->assertSame(['schema' => 1, 'revision' => 2, 'clear' => true], $body());
+    }
+
+    public function test_an_address_that_is_not_an_https_root_is_left_out(): void
+    {
+        Queue::fake();
+        $site = $this->site($this->healthWith(['plane_connection']));
+        $this->agree($site);
+
+        $urls = [
+            'https://plane.example.com/' => 'https://plane.example.com',
+            'http://plane.example.com' => 'https://plane.example.com',
+            'https://plane.example.com:8443' => 'https://plane.example.com:8443',
+            'http://localhost:8088' => null,
+            'https://plane.example.com/panel' => null,
+            'https://plane.example.com?a=1' => null,
+            'https://user@plane.example.com' => null,
+            'https://'.str_repeat('a.', 125).'example.com' => null,
+            'plane.example.com' => null,
+            '' => null,
+        ];
+        foreach ($urls as $configured => $sent) {
+            config()->set('app.url', $configured);
+            $body = SiteEntitlements::body($site->fresh()->agreement);
+            $this->assertSame($sent, $body['plane_base_url'] ?? null, $configured);
+            $this->assertSame($sent !== null, array_key_exists('plane_site_id', $body), $configured);
+            $this->assertSame(1, $body['revision']);
+        }
+    }
+
+    public function test_a_cms_that_learns_to_take_the_address_gets_it_once(): void
+    {
+        Queue::fake();
+        config()->set('app.url', 'https://plane.example.com');
+        $site = $this->site($this->healthWith(null));
+        $this->agree($site);
+        $this->fakeCms();
+        $pass = fn () => (new ReconcileSiteEntitlementsJob)->handle(app(SiteEntitlementsAgent::class));
+
+        $pass();
+        $pass();
+        $this->assertCount(1, $this->pushes());
+        $this->assertArrayNotHasKey('plane_base_url', $this->pushes()[0]);
+
+        // The CMS was updated; the next health says what it takes.
+        $this->travel(2)->hours();
+        $site->forceFill($this->healthWith(['plane_connection']))->save();
+        $pass();
+        $pass();
+        $this->assertCount(2, $this->pushes());
+        $this->assertSame(['https://plane.example.com', $site->id, 1], [$this->pushes()[1]['plane_base_url'], $this->pushes()[1]['plane_site_id'], $this->pushes()[1]['revision']]);
+
+        // Plane moved: sent once more under the same revision.
+        config()->set('app.url', 'https://new.example.com');
+        $pass();
+        $pass();
+        $this->assertCount(3, $this->pushes());
+        $this->assertSame(1, $site->agreement()->first()->revision);
+
+        // An address that cannot be sent is no reason to push.
+        config()->set('app.url', 'http://localhost:8088');
+        $pass();
+        $this->assertCount(3, $this->pushes());
+
+        // Nor is it for a site whose package was taken away.
+        config()->set('app.url', 'https://plane.example.com');
+        app(SiteAgreementManager::class)->clear($site, null, null);
+        $pass();
+        $pass();
+        $this->assertCount(4, $this->pushes());
+        $this->assertSame(['schema' => 1, 'revision' => 2, 'clear' => true], $this->pushes()[3]);
+    }
+
+    public function test_health_keeps_a_short_list_of_feature_slugs(): void
+    {
+        $features = fn (mixed $value): mixed => AgentHealthResult::fromCmsPayload(['ok' => true, 'deamon_version' => '9.9.9', 'entitlements' => ['features' => $value]], 200)->summary['entitlements']['features'] ?? null;
+
+        $this->assertSame(['plane_connection'], $features(['plane_connection', 'plane_connection', '<b>', 7, ['x'], "a\n", str_repeat('a', 65), 'Büyük']));
+        $this->assertCount(32, $features(array_map(static fn (int $i): string => 'f'.$i, range(1, 100))));
+        $this->assertNull($features('plane_connection'));
+    }
+
     public function test_the_body_follows_the_contract_and_carries_no_commercial_terms(): void
     {
         Queue::fake();
