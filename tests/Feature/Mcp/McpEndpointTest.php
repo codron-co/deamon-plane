@@ -305,6 +305,7 @@ class McpEndpointTest extends TestCase
             'list_jobs' => ['active_only' => true],
             'get_deployment' => ['site' => 'smoke'],
             'list_site_activity' => ['site' => 'smoke'],
+            'list_automation_market' => [],
         ] as $tool => $arguments) {
             $result = $this->tool($tool, $arguments, $plain);
             $this->assertFalse($result['isError'], $tool.': '.json_encode($result['structuredContent']));

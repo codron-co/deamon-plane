@@ -40,6 +40,7 @@ final class RouteTool implements McpTool
         'mail_order' => ['order'],
         'site_package' => ['package'],
         'site_addon' => ['addon'],
+        'automation_listing' => ['listing'],
     ];
 
     /**
@@ -195,6 +196,7 @@ final class RouteTool implements McpTool
             'mail_order' => McpModels::mailOrder($arguments['order'] ?? ''),
             'site_package' => McpModels::sitePackage($arguments['package'] ?? ''),
             'site_addon' => McpModels::siteAddon($arguments['addon'] ?? ''),
+            'automation_listing' => McpModels::automationListing($arguments['listing'] ?? ''),
             default => throw new \LogicException("Unknown resolver [{$resolver}]."),
         };
     }

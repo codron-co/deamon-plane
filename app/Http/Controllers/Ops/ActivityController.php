@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Ops;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\AutomationMarketListing;
 use App\Models\CiBranchHead;
 use App\Models\FleetRollout;
 use App\Models\MailServer;
@@ -139,6 +140,7 @@ class ActivityController extends Controller
             Site::class => route('ops.sites.show', $audit->subject_id),
             Theme::class => route('ops.themes.show', $audit->subject_id),
             MailServer::class => route('ops.mail-servers.show', $audit->subject_id),
+            AutomationMarketListing::class => route('ops.automation-market.show', $audit->subject_id),
             FleetRollout::class => route('ops.rollouts.show', $audit->subject_id),
             CiBranchHead::class => route('ops.rollouts'),
             default => null,
@@ -148,7 +150,7 @@ class ActivityController extends Controller
     private function subjectLabel(AuditLog $audit): string
     {
         $subject = $audit->subject;
-        if ($subject instanceof Site || $subject instanceof Theme || $subject instanceof MailServer) {
+        if ($subject instanceof Site || $subject instanceof Theme || $subject instanceof MailServer || $subject instanceof AutomationMarketListing) {
             return (string) $subject->name;
         }
 

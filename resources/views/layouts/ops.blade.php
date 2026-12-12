@@ -89,6 +89,10 @@
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5 8 2.75l5.5 2.75L8 8.25 2.5 5.5Zm0 2.75L8 11l5.5-2.75M2.5 11 8 13.75 13.5 11" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/></svg>
                     {{ __('ops.nav.site_packages') }}
                 </a>
+                <a class="ops-nav-item {{ request()->routeIs('ops.automation-market.*') ? 'is-active' : '' }}" href="{{ route('ops.automation-market.index') }}">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8.75 2 4 9h3.25L6.75 14 12 6.75H8.5L8.75 2Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>
+                    {{ __('ops.nav.automation_market') }}
+                </a>
                 <a class="ops-nav-item {{ request()->routeIs('ops.domains*') ? 'is-active' : '' }}" href="{{ route('ops.domains') }}">
                     <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.25" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M2.75 8h10.5M8 2.75c1.6 1.7 2.4 3.4 2.4 5.25S9.6 11.55 8 13.25M8 2.75C6.4 4.45 5.6 6.15 5.6 8s.8 3.55 2.4 5.25" fill="none" stroke="currentColor" stroke-width="1.25"/></svg>
                     {{ __('ops.nav.domains') }}

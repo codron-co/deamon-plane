@@ -60,6 +60,7 @@ Route::middleware('auth')->group(function () {
         ->name('ops.jobs.coolify.force-start');
     require __DIR__.'/ops/sites.php';
     require __DIR__.'/ops/site-packages.php';
+    require __DIR__.'/ops/automation-market.php';
     require __DIR__.'/ops/domains.php';
     require __DIR__.'/ops/coolify.php';
     require __DIR__.'/ops/cloudflare.php';

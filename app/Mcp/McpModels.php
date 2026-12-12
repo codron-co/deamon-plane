@@ -2,6 +2,7 @@
 
 namespace App\Mcp;
 
+use App\Models\AutomationMarketListing;
 use App\Models\CloudflareSetting;
 use App\Models\Deployment;
 use App\Models\FleetRollout;
@@ -65,6 +66,18 @@ final class McpModels
         }
 
         return $installation;
+    }
+
+    public static function automationListing(mixed $ref): AutomationMarketListing
+    {
+        $ref = strtolower(trim((string) $ref));
+        $listing = Str::isUlid($ref) ? AutomationMarketListing::query()->find($ref) : null;
+
+        if (! $listing instanceof AutomationMarketListing) {
+            throw new McpException('No automation market listing has this id. Use list_automation_market to find it.', 'not_found');
+        }
+
+        return $listing;
     }
 
     public static function siteDomain(Site $site, mixed $host): SiteDomain
