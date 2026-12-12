@@ -40,7 +40,11 @@ Eski compose uygulaması kaldıysa volume CMS'in `docker-compose.coolify.yml` do
 | `missing` (ZIP ile yüklenmiş ya da verisi olmayan repo) | Doldurulamaz. `theme_data_fill_error`'a yazılır, `status` `!` ile listeler, denetim kaydı `site.theme_data_filled` → `no_source` |
 | `installed` | Dokunulmaz |
 
-CMS kilitliyse, cevap vermiyorsa ya da volume yazılamıyorsa site beklemede kalır, nedeni `theme_data_fill_error`'dadır; sağlık turu 30 dakikada bir yeniden dener, `fill --all --apply` hemen çalıştırır. Durdurulmuş siteye sağlık turu uğramaz: site açılınca dolar.
+İstekten sonra health yeniden okunur: volume takılı ve aktif temanın paketi `installed` (eski düzende `theme`) görünmeden site dolmuş sayılmaz. Deploy sırasında isteği eski container karşılarsa site böylece beklemede kalır.
+
+**Elle `fill`, deploy bitmeden çalıştırılmaz:** istek kapanmakta olan eski container'a gidebilir, paket volume'a yazılmaz. Önce deploy'un bittiğini ve `status` satırında `mounted=yes` olduğunu gör.
+
+CMS kilitliyse, cevap vermiyorsa, dolum doğrulanamadıysa ya da volume yazılamıyorsa site beklemede kalır, nedeni `theme_data_fill_error`'dadır; sağlık turu 30 dakikada bir yeniden dener, `fill --all --apply` hemen çalıştırır. Durdurulmuş siteye sağlık turu uğramaz: site açılınca dolar.
 
 **`missing` siteler:** Plane'den çözülmez, iki yol var: temanın veri ZIP'ini site panelinde yüklemek (Site Ayarları → Yedekleme → içe aktar) ya da temayı Plane'den git deposuyla kurmak (depoda `sync.json` + `data/` varsa). Aynı sayfadaki dışa aktarma burada işe yaramaz: paket yokken `sync.json` bulamaz ve hata verir. ZIP içe aktarma veri senkronunu da başlatır; müşteri sitesinde bu ayrıca onay ister. Acil değildir: site bugün de paketsiz çalışıyor, eksik olan senkron ve pakete bağlı metinlerdir.
 

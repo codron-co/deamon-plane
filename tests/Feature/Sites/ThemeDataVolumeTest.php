@@ -46,6 +46,9 @@ class ThemeDataVolumeTest extends TestCase
 
     private int $healthStatus = 200;
 
+    /** data-install reaches the container that is about to go: ok, but not on the volume. */
+    private bool $oldContainerAnswers = false;
+
     /** @var array<string, array{0: array<string, mixed>, 1: int}> theme id => data-install answer */
     private array $answers = [];
 
@@ -294,6 +297,40 @@ class ThemeDataVolumeTest extends TestCase
         $this->assertNull($site->fresh()->theme_data_fill_error);
     }
 
+    public function test_an_answer_from_the_old_container_does_not_count_as_filled(): void
+    {
+        $this->oldContainerAnswers = true;
+        $site = $this->site('alpha-one', pending: true);
+
+        // Sync queue: the poll runs the fill.
+        $this->poll($site);
+        $this->assertCount(1, $this->dataInstalls());
+        $site->refresh();
+        $this->assertNotNull($site->theme_data_fill_pending_at);
+        $this->assertNull($site->theme_data_filled_at);
+        $this->assertStringContainsString('package=git', (string) $site->theme_data_fill_error);
+        $this->assertFalse($site->auditLogs()->where('action', 'site.theme_data_filled')->exists());
+
+        // The old container is gone: a later poll fills for real.
+        $this->oldContainerAnswers = false;
+        $this->travel(ThemeDataVolume::RETRY_MINUTES + 1)->minutes();
+        $this->poll($site);
+        $this->assertCount(2, $this->dataInstalls());
+        $this->assertNull($site->fresh()->theme_data_fill_pending_at);
+        $this->assertNull($site->fresh()->theme_data_fill_error);
+    }
+
+    public function test_a_legacy_combined_theme_counts_as_filled(): void
+    {
+        $this->oldContainerAnswers = true; // nothing is copied
+        $this->themeData = ['mounted' => true, 'writable' => true, 'package' => 'theme'];
+        $site = $this->site('alpha-one', pending: true);
+
+        $this->poll($site);
+
+        $this->assertNull($site->fresh()->theme_data_fill_pending_at);
+    }
+
     public function test_a_root_owned_volume_is_reported(): void
     {
         $this->themeData = ['mounted' => true, 'writable' => false, 'package' => 'git'];
@@ -388,6 +425,9 @@ class ThemeDataVolumeTest extends TestCase
 
             if (str_ends_with($url, '/internal/control/v1/themes/data-install')) {
                 $themeId = (string) json_decode($request->body(), true)['theme_id'];
+                if ($themeId === $this->activeTheme && ! isset($this->answers[$themeId]) && ! $this->oldContainerAnswers && $this->themeData !== null) {
+                    $this->themeData['package'] = 'installed';
+                }
                 [$body, $status] = $this->answers[$themeId] ?? [['ok' => true, 'theme_id' => $themeId, 'changed' => true], 200];
 
                 return Http::response($body, $status);

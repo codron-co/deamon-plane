@@ -234,6 +234,11 @@ class ThemeDataVolume
             return $this->notFilled($site, self::FAILED, implode(', ', $failed), $filled, $noSource);
         }
 
+        $unconfirmed = $this->unconfirmed($site, $noSource);
+        if ($unconfirmed !== null) {
+            return $this->notFilled($site, self::FAILED, $unconfirmed, $filled, $noSource);
+        }
+
         $error = $noSource === [] ? null : 'No package on the site for: '.implode(', ', $noSource).'. Upload its data ZIP.';
         self::mark($site, [
             'theme_data_fill_pending_at' => null,
@@ -243,6 +248,33 @@ class ThemeDataVolume
         self::audit($site, 'site.theme_data_filled', ['themes' => $filled, 'no_source' => $noSource]);
 
         return ['result' => self::FILLED, 'filled' => $filled, 'no_source' => $noSource, 'error' => $error];
+    }
+
+    /**
+     * During a rolling update the old container may have answered the requests: it has no
+     * volume, so the packages went nowhere. The site is filled only when health, read again
+     * afterwards, reports the volume and the active theme's package on it.
+     *
+     * @param  list<string>  $noSource
+     */
+    private function unconfirmed(Site $site, array $noSource): ?string
+    {
+        $health = $this->agent->health($site);
+        $themeData = $health->summary['theme_data'] ?? null;
+
+        if (! $health->ok || ! is_array($themeData) || ! $themeData['mounted']) {
+            return 'Not confirmed: health after the fill does not report the mounted volume.';
+        }
+
+        $active = $health->activeThemeId;
+        $confirmed = match (true) {
+            $active === null, $active === ControlPlaneAgentContract::SYSTEM_THEME_ID => true, // no package
+            in_array($active, $noSource, true) => true, // reported as without a source
+            // `theme`: legacy combined layout, read from the themes volume.
+            default => in_array($themeData['package'], ['installed', 'theme'], true),
+        };
+
+        return $confirmed ? null : 'Not confirmed: health after the fill reports package='.($themeData['package'] ?? '-').' for '.$active.'.';
     }
 
     /**
