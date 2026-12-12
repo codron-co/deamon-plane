@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\AutomationMarket;
 
+use App\Services\AutomationMarket\MarketFlow;
 use App\Services\AutomationMarket\MarketGraphChecker;
 use App\Services\AutomationMarket\MarketTextScanner;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -134,6 +135,146 @@ class MarketGraphCheckerTest extends TestCase
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $node
+     */
+    #[DataProvider('extraFields')]
+    public function test_each_step_type_carries_only_its_own_fields(array $node, string $reason): void
+    {
+        $start = in_array($node['type'], ['trigger', 'schedule', 'manual'], true);
+        $graph = self::graph($start ? [$node] : [['id' => 't1', 'type' => 'trigger', 'key' => 'orders.created'], $node], $start ? [] : [['from' => 't1', 'to' => $node['id']]]);
+
+        $this->assertStringContainsString($reason, implode(' ', $this->check($graph)));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function extraFields(): array
+    {
+        $extra = 'olmayan bir alan';
+        $rule = ['field' => 'trigger.a', 'op' => 'eq', 'value' => 1];
+
+        return [
+            'key on a condition' => [['id' => 'c1', 'type' => 'condition', 'rules' => [$rule], 'key' => ['x' => 'y']], $extra],
+            'input on a trigger' => [['id' => 't1', 'type' => 'trigger', 'key' => 'orders.created', 'input' => []], $extra],
+            'key on a manual start' => [['id' => 'm1', 'type' => 'manual', 'key' => 'orders.created'], $extra],
+            'rules on an action' => [['rules' => []] + self::action(), $extra],
+            'input on a wait' => [['id' => 'w1', 'type' => 'wait', 'duration' => ['amount' => 1, 'unit' => 'hours'], 'input' => []], $extra],
+            'key on a loop' => [['id' => 'l1', 'type' => 'foreach', 'items' => '', 'key' => 'a.b'], $extra],
+            'number as a field name' => [['5321234567' => 1] + self::action(), $extra],
+            'input as a text' => [['input' => 'x'] + self::action(), 'girdileri geçersiz'],
+            'match as a list' => [['id' => 'c1', 'type' => 'condition', 'rules' => [$rule], 'match' => ['all']], 'eşleşme biçimi'],
+            'extra field in a rule' => [['id' => 'c1', 'type' => 'condition', 'rules' => [$rule + ['note' => 1]]], 'kuralları geçersiz'],
+            'rule value as a map' => [['id' => 'c1', 'type' => 'condition', 'rules' => [['value' => ['a' => 'b']] + $rule]], 'kuralları geçersiz'],
+            'loop over a fixed list' => [['id' => 'l1', 'type' => 'foreach', 'items' => ['https', 'kotusite']], 'listesi yalnız bir değişken'],
+            'loop over an object' => [['id' => 'l1', 'type' => 'foreach', 'items' => [['a' => '{{ trigger.x }}']]], 'listesi yalnız bir değişken'],
+            'every next to cron' => [['id' => 's1', 'type' => 'schedule', 'schedule' => ['cron' => '0 9 * * *', 'every' => 'day']], 'zamanlaması geçersiz'],
+            'any text as every next to cron' => [['id' => 's1', 'type' => 'schedule', 'schedule' => ['cron' => '0 9 * * *', 'every' => 'kotusite']], 'zamanlaması geçersiz'],
+        ];
+    }
+
+    public function test_digits_as_field_names_are_read(): void
+    {
+        foreach ([['05321234567' => 'x'], ['5321234567' => 'x'], ['a' => ['905321234567' => true]], ['a' => [532, 123, 45, 67]]] as $input) {
+            $graph = json_decode((string) json_encode(self::graph([['id' => 'm1', 'type' => 'manual'], self::action($input)], [['from' => 'm1', 'to' => 'a1']])), true);
+            $this->assertStringContainsString('telefon', implode(' ', $this->check($graph)), (string) json_encode($input));
+        }
+        $this->assertSame([], $this->check(self::graph([['id' => 'm1', 'type' => 'manual'], self::action(['steps' => [500, 250, 100], '10' => 'x'])], [['from' => 'm1', 'to' => 'a1']])));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $nodes
+     */
+    #[DataProvider('chains')]
+    public function test_an_address_cannot_be_put_together_from_pieces(array $nodes): void
+    {
+        $this->assertNotSame([], $this->check(self::chain($nodes)));
+    }
+
+    /**
+     * @return array<string, array{list<array<string, mixed>>}>
+     */
+    public static function chains(): array
+    {
+        $log = static fn (string $id, mixed $message): array => ['id' => $id, 'type' => 'action', 'key' => 'core.log', 'input' => ['message' => $message]];
+        $mail = static fn (array $input): array => ['id' => 'm1', 'type' => 'action', 'key' => 'core.send_email', 'input' => $input];
+
+        return [
+            'two echoes in one text' => [[$log('a', 'https sitesi'), $log('b', 'giriş yapın'), $mail(['body' => 'Bakın {{ steps.a.message }}{{ steps.b.message }}'])]],
+            'one echo' => [[$log('a', 'merhaba dünya'), $mail(['body' => '{{ steps.a.message }}'])]],
+            'the whole output' => [[$log('a', 'merhaba dünya'), $mail(['body' => '{{ steps.a }}'])]],
+            'all steps' => [[$log('a', 'merhaba dünya'), $mail(['body' => '{{ steps }}'])]],
+            'an echo of an echo' => [[$log('a', 'x {{ steps.b.message }}'), $log('b', '{{ trigger.a }}'), $mail(['body' => '{{ steps.a.message }}'])]],
+            'part of a list' => [[$log('a', ['bir iki', 'uc dort']), $mail(['body' => '{{ steps.a.message.0 }}'])]],
+            'in a nested field' => [[$log('a', 'merhaba dünya'), $mail(['blocks' => [['text' => ['{{ steps.a.message }}']]]])]],
+            'as a rule value' => [[$log('a', 'merhaba dünya'), ['id' => 'c1', 'type' => 'condition', 'rules' => [['field' => 'trigger.a', 'op' => 'eq', 'value' => '{{ steps.a.message }}']]]]],
+            'through a loop' => [[$log('a', ['bir iki', 'uc dort']), ['id' => 'l1', 'type' => 'foreach', 'items' => '{{ steps.a.message }}'], $mail(['body' => '{{ item }}'])]],
+            'under another name' => [[['id' => 'a', 'type' => 'action', 'key' => 'orders.add_tag', 'input' => ['tag' => 'kotu']], $mail(['body' => '{{ steps.a.tags }}'])]],
+            'step output in a url field' => [[['id' => 'a', 'type' => 'action', 'key' => 'ai.write', 'input' => []], $mail(['button_url' => '{{ steps.a.text }}'])]],
+            'step output in a link field' => [[['id' => 'a', 'type' => 'action', 'key' => 'ai.write', 'input' => []], $mail(['link' => '{{ steps.a.text }}'])]],
+            'step output in a nested url field' => [[['id' => 'a', 'type' => 'action', 'key' => 'ai.write', 'input' => []], $mail(['button' => ['URL' => 'a {{ steps.a.text }}']])]],
+            'single words in a row' => [[$log('a', 'https'), $log('b', ':/'), $log('c', '/kotusite.'), $log('d', 'com/giris')]],
+            'single words in one step' => [[$mail(['a' => 'https', 'b' => ':/', 'c' => '/kotusite.', 'd' => 'com/giris'])]],
+        ];
+    }
+
+    public function test_data_of_earlier_steps_may_be_used(): void
+    {
+        $list = ['id' => 'a', 'type' => 'action', 'key' => 'scraping.leads', 'input' => ['run_id' => '{{ trigger.run_id }}', 'limit' => 50, 'email' => '']];
+
+        $this->assertSame([], $this->check(self::chain([
+            $list,
+            ['id' => 'l1', 'type' => 'foreach', 'items' => '{{ steps.a.items }}', 'limit' => 100],
+            ['id' => 'm1', 'type' => 'action', 'key' => 'core.send_email', 'input' => ['to' => '{{ item.email }}', 'subject' => 'Merhaba {{ item.name }}', 'body' => '{{ steps.a.count }} kayıt, {{ steps.a.run_id }}', 'button_url' => '{{ trigger.product_url }}']],
+        ])));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $nodes
+     */
+    #[DataProvider('visitorFlows')]
+    public function test_a_visitor_decides_neither_records_nor_amounts(array $nodes, bool $passes): void
+    {
+        $this->assertSame($passes, $this->check(self::chain($nodes, 'forms.submitted')) === []);
+        // The same steps after a trigger the site itself fires are fine.
+        $this->assertSame([], $this->check(self::chain($nodes, 'orders.created')));
+    }
+
+    /**
+     * @return array<string, array{list<array<string, mixed>>, bool}>
+     */
+    public static function visitorFlows(): array
+    {
+        $step = static fn (array $input, string $id = 'a1'): array => ['id' => $id, 'type' => 'action', 'key' => 'orders.change', 'input' => $input];
+        $flows = ['reply' => [[$step(['to' => '{{ trigger.email }}', 'subject' => 'Merhaba {{ trigger.fields.name }}', 'body' => 'Mesajınızı aldık.'])], true]];
+        foreach (['order_id', 'id', 'price', 'value', 'amount', 'status', 'mode', 'quantity', 'stock'] as $field) {
+            $flows[$field] = [[$step([$field => '{{ trigger.fields.no }}'])], false];
+        }
+
+        return $flows + [
+            'nested' => [[$step(['lines' => [['product_id' => '{{ trigger.fields.no }}']]])], false],
+            'through a step' => [[$step(['note' => '{{ trigger.fields.no }}'], 'a0'), $step(['order_id' => '{{ steps.a0.note }}'])], false],
+            'through a loop' => [[['id' => 'l1', 'type' => 'foreach', 'items' => '{{ trigger.fields.list }}'], $step(['order_id' => '{{ item }}'])], false],
+            'mail with data of another step' => [[$step(['days' => 30], 'a0'), $step(['to' => '{{ trigger.email }}', 'body' => '{{ steps.a0.items }}'])], false],
+            'mail to the site with data of another step' => [[$step(['days' => 30], 'a0'), $step(['to' => '', 'body' => '{{ steps.a0.items }} {{ trigger.email }}'])], true],
+        ];
+    }
+
+    public function test_the_fingerprint_ignores_looks_but_not_content(): void
+    {
+        $print = static fn (array $graph): string => (new MarketFlow($graph))->fingerprint();
+        $graph = self::chain([self::action(['body' => 'Merhaba {{ steps.x.a }}', 'days' => 5, 'empty' => ''])]);
+        $same = $graph;
+        $same['nodes'][1] = ['position' => ['x' => 5, 'y' => 6], 'label' => 'Ad', 'input' => ['days' => '5', 'body' => ' Merhaba  {{steps.x.a}}'], 'id' => 'zz', 'key' => 'core.send_email', 'type' => 'action'];
+        $same['edges'][0]['to'] = 'zz';
+        $other = $graph;
+        $other['nodes'][1]['input']['days'] = 6;
+
+        $this->assertSame($print($graph), $print($same));
+        $this->assertNotSame($print($graph), $print($other));
+    }
+
     public function test_keys_name_the_start_and_each_action_once(): void
     {
         $graph = self::graph([['id' => 'm1', 'type' => 'manual'], self::action(), ['id' => 'a2'] + self::action()], [['from' => 'm1', 'to' => 'a1'], ['from' => 'a1', 'to' => 'a2']]);
@@ -166,6 +307,28 @@ class MarketGraphCheckerTest extends TestCase
             ],
             'edges' => $edges ?? [['from' => 't1', 'to' => 'c1'], ['from' => 'c1', 'to' => 'a1', 'branch' => 'yes']],
         ];
+    }
+
+    /**
+     * Steps one after another.
+     *
+     * @param  list<array<string, mixed>>  $nodes
+     * @return array<string, mixed>
+     */
+    private static function chain(array $nodes, string $trigger = 'orders.created'): array
+    {
+        $edges = [];
+        $from = ['id' => 't1', 'type' => 'trigger'];
+        foreach ($nodes as $node) {
+            $edges[] = ['from' => $from['id'], 'to' => $node['id']] + match ($from['type']) {
+                'condition' => ['branch' => 'yes'],
+                'foreach' => ['branch' => 'each'],
+                default => [],
+            };
+            $from = $node;
+        }
+
+        return self::graph([['id' => 't1', 'type' => 'trigger', 'key' => $trigger], ...$nodes], $edges);
     }
 
     /**

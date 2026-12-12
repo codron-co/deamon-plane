@@ -2643,6 +2643,7 @@ a.site-tag:hover {
 .market-steps > li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
 .market-steps > li:first-child { padding-top: 0; border-top: 0; }
 .market-steps p { margin: 4px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+.market-steps p.market-alert { color: var(--danger-text); }
 .market-steps .market-step-title { margin: 0; color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
 .market-step-title .muted { margin-left: 6px; }
 .market-step-number { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--border-strong); border-radius: 50%; color: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }

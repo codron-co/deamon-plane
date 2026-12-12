@@ -131,6 +131,9 @@ class AutomationMarketController extends Controller
         $this->authorize('review', AutomationMarketListing::class);
         $version = $this->seenVersion($request);
         $done = $this->review->verify($listing, $version, $request->user(), $request->ip());
+        if (! $done && $listing->refresh()->status() !== 'published') {
+            return redirect()->route('ops.automation-market.show', $listing)->with('error', __('automation_market.flash.not_published'));
+        }
 
         return $this->back($listing, $done, __('automation_market.flash.verified', ['name' => $listing->name, 'version' => $version]));
     }

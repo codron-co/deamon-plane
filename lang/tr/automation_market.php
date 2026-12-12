@@ -53,6 +53,7 @@ return [
         'old_version' => 'Eski sürüme bakıyorsunuz: v:version. Yayındaki sürüm v:current.',
         'open_current' => 'Yayındaki sürümü aç',
         'changed_since' => 'En son v:version doğrulandı, yayıncı o günden sonra değiştirdi.',
+        'damaged' => 'Akışın bir bölümü okunamadı. Okunamayan adımlar burada görünmez, doğrulamayın.',
     ],
 
     'actions' => [
@@ -75,6 +76,7 @@ return [
         'unhidden' => '":name" yeniden görünüyor.',
         'report_closed' => 'Şikâyet kapatıldı.',
         'newer_version' => 'Yayıncı bu sırada yeni bir sürüm gönderdi. Yeni sürümü okuyup tekrar deneyin.',
+        'not_published' => 'Gizli ya da yayından kaldırılmış otomasyon doğrulanamaz.',
         'official_on' => ':site artık resmî yayıncı.',
         'official_off' => ':site artık resmî yayıncı değil.',
         'blocked' => ':site pazarda yayın yapamaz.',
@@ -134,6 +136,7 @@ return [
         'scraping' => ['run_finished' => 'Tarama bitti', 'run_failed' => 'Tarama başarısız', 'run' => 'Tarama başlat', 'get_results' => 'Tarama sonuçlarını al'],
         'core' => ['send_email' => 'E-posta gönder', 'admin_notification' => 'Yöneticiye bildirim', 'log' => 'Kayda yaz'],
     ],
+    'warnings' => ['visitor_recipient' => 'Alıcıyı formu dolduran kişi belirler', 'visitor_value' => 'Değeri ziyaretçi belirler'],
     'detail' => [
         'cron' => 'Cron: :cron',
         'every' => ['hour' => 'Her saat', 'day' => 'Her gün', 'week' => 'Her hafta', 'month' => 'Her ay'],

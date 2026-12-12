@@ -210,7 +210,7 @@ class MarketSiteApiTest extends TestCase
         $other = $this->marketSite('beta');
         $hidden = $this->published($owner);
         $hidden->forceFill(['hidden_at' => now(), 'hidden_reason' => 'Yanıltıcı metin'])->save();
-        $withdrawn = $this->published($owner, ['name' => 'İkinci akış']);
+        $withdrawn = $this->published($owner, ['name' => 'İkinci akış', 'graph' => $this->graph('İkinci konu')]);
         $this->market('POST', '/listings/'.$withdrawn->id.'/withdraw', $owner)->assertOk()->assertJsonPath('data.status', 'withdrawn');
         $this->market('POST', '/listings/'.$withdrawn->id.'/withdraw', $owner)->assertOk();
 
@@ -229,6 +229,64 @@ class MarketSiteApiTest extends TestCase
         $this->assertNull($mine[$withdrawn->id]['hidden_reason']);
         $this->market('GET', '/mine', $other)->assertJsonPath('data.items', []);
         $this->assertSame(1, AuditLog::query()->where('action', 'automation_market.withdrawn')->count());
+    }
+
+    public function test_a_hidden_flow_does_not_come_back_under_another_name(): void
+    {
+        $site = $this->marketSite('acme');
+        $listing = $this->published($site);
+        $this->market('PUT', '/listings/'.$listing->id, $site, $this->payload(['graph' => $this->graph('Yeni konu')]))->assertOk()->assertJsonPath('data.version', 2);
+        $other = $this->published($site, ['name' => 'Başka akış', 'graph' => $this->graph('Başka konu')]);
+        $listing->refresh()->forceFill(['hidden_at' => now(), 'hidden_reason' => 'Yanıltıcı'])->save();
+
+        $moved = $this->graph();
+        $moved['nodes'][0]['position'] = ['x' => 900, 'y' => -40];
+        $moved['nodes'][2]['label'] = 'Bambaşka bir ad';
+        $moved['nodes'][0]['id'] = 'basla';
+        $moved['edges'][0]['from'] = 'basla';
+        $moved['nodes'] = array_reverse($moved['nodes']);
+        unset($moved['nodes'][0]['input']['headers']);
+
+        // The first version, the last one, and the first one rearranged.
+        foreach ([$this->graph(), $this->graph('Yeni konu'), $moved] as $graph) {
+            $payload = $this->payload(['name' => 'Bambaşka ad', 'summary' => 'Bambaşka bir kısa açıklama.', 'graph' => $graph]);
+            $this->market('POST', '/listings', $site, $payload)->assertStatus(403)->assertJsonPath('error', 'forbidden');
+            $this->market('PUT', '/listings/'.$other->id, $site, $payload)->assertStatus(403);
+        }
+        $this->assertSame(1, $other->refresh()->version);
+
+        // Withdrawing the hidden listing does not clear the way, another site is not affected.
+        $this->market('POST', '/listings/'.$listing->id.'/withdraw', $site)->assertOk();
+        $this->market('POST', '/listings', $site, $this->payload())->assertStatus(403);
+        $this->market('POST', '/listings', $this->marketSite('beta'), $this->payload())->assertStatus(201);
+    }
+
+    public function test_only_official_sites_may_claim_trust(): void
+    {
+        $site = $this->marketSite('acme');
+        foreach ([['name' => 'Doğrulanmış'], ['name' => '✔ Sipariş takibi'], ['summary' => 'Deamon onaylı fiyat takibi.'], ['description' => 'Deamon ekibi tarafından onaylandı.']] as $claim) {
+            $this->market('POST', '/listings', $site, $this->payload($claim))->assertStatus(422)->assertJsonPath('error', 'unsafe_content');
+        }
+        foreach (['Onaylı Mağaza', 'Dearnon', 'Acme ✅'] as $publisher) {
+            $this->market('POST', '/listings', $site, $this->payload(['publisher' => $publisher]))->assertStatus(422)->assertJsonPath('error', 'validation_failed');
+        }
+        $this->market('POST', '/listings', $site, $this->payload(['name' => 'Sipariş onaylanınca haber ver', 'publisher' => 'Damon']))->assertStatus(201);
+        $this->market('POST', '/listings', $this->marketSite('codron', official: true), $this->payload(['name' => 'Resmî fiyat otomasyonu', 'publisher' => 'Deamon']))->assertStatus(201);
+    }
+
+    public function test_the_own_list_stops_at_200_and_keeps_live_listings(): void
+    {
+        $site = $this->marketSite('acme');
+        $live = $this->published($site);
+        $live->forceFill(['version_published_at' => now()->subYear()])->save();
+        foreach (range(1, 205) as $index) {
+            $copy = $live->replicate();
+            $copy->forceFill(['withdrawn_at' => now(), 'version_published_at' => now(), 'name' => 'Eski '.$index])->save();
+        }
+
+        $items = $this->market('GET', '/mine', $site)->assertOk()->json('data.items');
+        $this->assertCount(200, $items);
+        $this->assertSame($live->id, $items[0]['id']);
     }
 
     public function test_updating_republishes_a_withdrawn_listing_but_never_shows_a_hidden_one(): void

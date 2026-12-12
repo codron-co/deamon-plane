@@ -13,9 +13,6 @@ final class MarketSubmission
 {
     public const MAX_BODY_BYTES = 65536;
 
-    /** Names that would look like ours; only official publishers may use them. */
-    private const RESERVED_PUBLISHERS = ['deamon', 'codron'];
-
     /**
      * @param  list<string>  $modules
      * @param  list<string>  $actions
@@ -31,6 +28,7 @@ final class MarketSubmission
         public readonly string $graph,
         public readonly string $trigger,
         public readonly array $actions,
+        public readonly string $graphHash,
     ) {}
 
     /**
@@ -66,7 +64,7 @@ final class MarketSubmission
             $errors[] = 'Modül listesi geçersiz.';
             $modules = [];
         }
-        if ($publisher !== '' && ! $official && self::isReservedPublisher($publisher)) {
+        if ($publisher !== '' && ! $official && MarketClaims::isForbiddenPublisher($publisher)) {
             $errors[] = 'Bu yayıncı adı kullanılamaz. Kendi işletme adınızı yazın.';
         }
         if (! ($raw->graph ?? null) instanceof stdClass) {
@@ -90,6 +88,17 @@ final class MarketSubmission
                 $unsafe[] = 'Modül listesinde izin verilmeyen bir metin var.';
             }
         }
+        // Official publishers are our own sites: what they say about themselves is true.
+        if (! $official) {
+            foreach (['Ad' => MarketClaims::problem($name), 'Kısa açıklama' => MarketClaims::problem($summary)] as $label => $problem) {
+                if ($problem !== null) {
+                    $unsafe[] = $label.': '.$problem.'.';
+                }
+            }
+            if (MarketClaims::claimsOurApproval($description)) {
+                $unsafe[] = 'Açıklama: Deamon ya da CodRon onayı varmış gibi yazılamaz.';
+            }
+        }
         if ($unsafe !== []) {
             throw MarketException::unsafe(array_values(array_unique($unsafe)));
         }
@@ -99,28 +108,8 @@ final class MarketSubmission
         return new self(
             $name, $summary, $description, $category, $publisher, $cmsVersion,
             array_values(array_unique($modules)), $graphJson, $keys['trigger'], $keys['actions'],
+            (new MarketFlow((array) $graph))->fingerprint(),
         );
-    }
-
-    /** "Deamon", "CodRon" and look-alikes: other alphabets, digits for letters, one letter off. */
-    public static function isReservedPublisher(string $publisher): bool
-    {
-        $words = array_map(MarketTextScanner::skeleton(...), preg_split('/[\s\-_.,&\/|]+/u', $publisher) ?: []);
-        $words[] = MarketTextScanner::skeleton($publisher);
-        foreach ($words as $word) {
-            foreach ([$word, strtr($word, ['0' => 'o', '1' => 'i', '3' => 'e', '4' => 'a', '5' => 's', '7' => 't', '8' => 'b'])] as $form) {
-                foreach (self::RESERVED_PUBLISHERS as $reserved) {
-                    if (str_contains($form, $reserved) || (strlen($form) >= 5 && strlen($form) <= 7 && levenshtein($form, $reserved) <= 1)) {
-                        return true;
-                    }
-                }
-                if (str_contains($form, 'daemon')) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     /** Same content, same hash: a repeated send is not a new version. */

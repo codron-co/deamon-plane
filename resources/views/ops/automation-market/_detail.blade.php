@@ -52,7 +52,7 @@
                     <button type="submit" class="btn btn-ghost btn-sm" data-pending-label="{{ __('ops.actions.working') }}">{{ __('automation_market.actions.unverify') }}</button>
                 </form>
             @endif
-            @if ($badge === 'community' && $current)
+            @if ($badge === 'community' && $current && $status === 'published')
                 <form method="POST" action="{{ route('ops.automation-market.verify', $listing) }}" data-ops-pending data-ops-list-refresh
                     data-confirm="{{ __('automation_market.actions.verify_confirm', ['name' => $listing->name, 'version' => $shown->version]) }}"
                     data-confirm-title="{{ __('automation_market.actions.verify') }}" data-confirm-label="{{ __('automation_market.actions.verify') }}" data-confirm-danger="false">
@@ -75,6 +75,10 @@
     <p class="market-note">{{ __('automation_market.notes.changed_since', ['version' => $listing->verified_version]) }}</p>
 @endif
 
+@if ($content['damaged'])
+    <p class="market-note is-danger">{{ __('automation_market.notes.damaged') }}</p>
+@endif
+
 <div class="site-overview-grid market-grid">
     <div class="market-main">
         <article class="site-card" aria-labelledby="market-steps">
@@ -87,6 +91,9 @@
                             <p class="market-step-title"><strong>{{ $step['title'] }}</strong> @if ($step['label'] !== '')<span class="muted">{{ $step['label'] }}</span>@endif</p>
                             @foreach ($step['detail'] as $line)
                                 <p class="market-text">{{ $line }}</p>
+                            @endforeach
+                            @foreach ($step['warnings'] as $warning)
+                                <p class="market-text market-alert">{{ $warning }}</p>
                             @endforeach
                             @foreach ($step['next'] as $next)
                                 @if ($next['branch'] !== '' || $next['number'] !== $step['number'] + 1)
@@ -164,7 +171,7 @@
                 </div>
                 <div><dt>{{ __('automation_market.fields.category') }}</dt><dd>{{ __('automation_market.categories.'.$shown->category) }}</dd></div>
                 <div><dt>{{ __('automation_market.fields.trigger') }}</dt><dd>{{ $triggerLabel }}</dd></div>
-                <div><dt>{{ __('automation_market.fields.modules') }}</dt><dd>{{ $shown->modules === [] ? __('ops.none') : implode(', ', $shown->modules) }}</dd></div>
+                <div><dt>{{ __('automation_market.fields.modules') }}</dt><dd>{{ implode(', ', array_filter((array) $shown->modules, is_string(...))) ?: __('ops.none') }}</dd></div>
                 <div><dt>{{ __('automation_market.fields.cms_version') }}</dt><dd>{{ $shown->cms_version }}</dd></div>
                 <div><dt>{{ __('automation_market.fields.installs') }}</dt><dd>{{ $listing->installs }}</dd></div>
                 <div><dt>{{ __('automation_market.fields.published') }}</dt><dd>{{ $listing->published_at->format('d.m.Y H:i') }}</dd></div>

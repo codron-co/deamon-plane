@@ -22,6 +22,7 @@ use stdClass;
  * @property list<string> $modules
  * @property string $graph
  * @property string $content_hash
+ * @property string $graph_hash
  * @property Carbon $created_at
  */
 class AutomationMarketVersion extends Model

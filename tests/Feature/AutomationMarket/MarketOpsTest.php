@@ -179,7 +179,60 @@ class MarketOpsTest extends TestCase
 
         $this->post(route('ops.automation-market.publishers.unblock', $site))->assertSessionHas('status');
         $this->assertSame('hidden', $listing->refresh()->status());
-        $this->market('POST', '/listings', $site, $this->payload(['name' => 'Yeni akış']))->assertStatus(201);
+        $this->market('POST', '/listings', $site, $this->payload(['name' => 'Yeni akış', 'graph' => $this->graph('Yeni konu')]))->assertStatus(201);
+    }
+
+    public function test_a_hidden_or_withdrawn_listing_is_not_verified(): void
+    {
+        $listing = $this->published($this->marketSite('acme'));
+        $this->actingAs($this->opsUser());
+        foreach (['hidden_at', 'withdrawn_at'] as $column) {
+            $listing->forceFill(['hidden_at' => null, 'withdrawn_at' => null, $column => now()])->save();
+
+            $this->get(route('ops.automation-market.show', $listing))->assertOk()->assertDontSee(route('ops.automation-market.verify', $listing));
+            $this->post(route('ops.automation-market.verify', $listing), ['version' => 1])
+                ->assertSessionHas('error', 'Gizli ya da yayından kaldırılmış otomasyon doğrulanamaz.');
+            $this->assertNotSame('verified', $listing->refresh()->badge());
+        }
+        $this->assertSame(0, AuditLog::query()->where('action', 'automation_market.verified')->count());
+    }
+
+    public function test_the_operator_sees_what_a_visitor_decides(): void
+    {
+        $graph = $this->graph('Merhaba {{ trigger.fields.name }}');
+        $graph['nodes'][0]['key'] = 'forms.submitted';
+        $graph['nodes'][2]['input']['to'] = '{{ trigger.email }}';
+        $listing = $this->published($this->marketSite('acme'), ['graph' => $graph]);
+        $plain = $this->published($this->marketSite('beta'));
+        $this->actingAs($this->opsUser());
+
+        $this->get(route('ops.automation-market.show', $listing))->assertOk()->assertSee('Alıcıyı formu dolduran kişi belirler')->assertDontSee('Değeri ziyaretçi belirler');
+        $this->get(route('ops.automation-market.show', $plain))->assertOk()->assertDontSee('formu dolduran kişi');
+
+        // Refused today, but a flow stored before the rule must still warn.
+        $graph['nodes'][2]['input'] = ['order_id' => '{{ trigger.fields.no }}'];
+        $listing->currentVersion()?->forceFill(['graph' => json_encode($graph)])->save();
+        $this->get(route('ops.automation-market.show', $listing))->assertOk()->assertSee('Değeri ziyaretçi belirler');
+    }
+
+    public function test_a_damaged_graph_does_not_break_the_page(): void
+    {
+        $listing = $this->published($this->marketSite('acme'));
+        $this->actingAs($this->opsUser());
+        $node = ['id' => 'c1', 'type' => 'condition'];
+        foreach ([
+            ['nodes' => [$node + ['key' => ['x' => 'y'], 'label' => ['a'], 'match' => ['b'], 'rules' => [['field' => ['x'], 'op' => ['y'], 'value' => ['a' => ['b' => null]]], 'x']]], 'edges' => [['from' => 'c1', 'to' => 'yok'], 'x']],
+            ['nodes' => [$node + ['rules' => 'x'], 'x', ['id' => ['a']]], 'edges' => 'x'],
+            ['nodes' => [['id' => 's1', 'type' => 'schedule', 'schedule' => ['cron' => ['x'], 'every' => ['y'], 'day' => [1]]], ['id' => 'w1', 'type' => 'wait', 'duration' => 'x'], ['id' => 'f1', 'type' => 'foreach', 'items' => [['a' => 1]], 'limit' => []], ['id' => 'a1', 'type' => 'action', 'key' => 5, 'input' => 'x'], ['id' => 'z1', 'type' => 'yok']], 'edges' => [['from' => 's1', 'to' => 'w1'], ['from' => 'w1', 'to' => 's1', 'branch' => ['x']]]],
+            ['nodes' => 'x'], [],
+        ] as $index => $graph) {
+            $listing->currentVersion()?->forceFill(['graph' => json_encode((object) $graph)])->save();
+            $this->get(route('ops.automation-market.show', $listing))->assertOk();
+            $this->getJson(route('ops.automation-market.show', $listing))->assertOk();
+            if ($index !== 2) {
+                $this->get(route('ops.automation-market.show', $listing))->assertSee('Akışın bir bölümü okunamadı');
+            }
+        }
     }
 
     public function test_a_report_is_closed_once_and_only_under_its_own_listing(): void

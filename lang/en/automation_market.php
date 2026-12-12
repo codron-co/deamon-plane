@@ -53,6 +53,7 @@ return [
         'old_version' => 'You are reading an old version: v:version. The published one is v:current.',
         'open_current' => 'Open the published version',
         'changed_since' => 'v:version was verified last; the publisher changed it since.',
+        'damaged' => 'Part of this flow could not be read. The broken steps are not listed here, so do not verify it.',
     ],
 
     'actions' => [
@@ -75,6 +76,7 @@ return [
         'unhidden' => '":name" is visible again.',
         'report_closed' => 'Report closed.',
         'newer_version' => 'The publisher sent a newer version in the meantime. Read it and try again.',
+        'not_published' => 'A hidden or withdrawn automation cannot be verified.',
         'official_on' => ':site is now an official publisher.',
         'official_off' => ':site is no longer an official publisher.',
         'blocked' => ':site cannot publish in the market.',
@@ -134,6 +136,7 @@ return [
         'scraping' => ['run_finished' => 'Scrape finished', 'run_failed' => 'Scrape failed', 'run' => 'Start a scrape', 'get_results' => 'Get scrape results'],
         'core' => ['send_email' => 'Send e-mail', 'admin_notification' => 'Notify the admin', 'log' => 'Write to the log'],
     ],
+    'warnings' => ['visitor_recipient' => 'The person who fills in the form decides the recipient', 'visitor_value' => 'The visitor decides the value'],
     'detail' => [
         'cron' => 'Cron: :cron',
         'every' => ['hour' => 'Every hour', 'day' => 'Every day', 'week' => 'Every week', 'month' => 'Every month'],

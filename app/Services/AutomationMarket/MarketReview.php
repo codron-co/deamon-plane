@@ -13,14 +13,15 @@ use Illuminate\Support\Facades\DB;
 /**
  * What an operator does with market listings and publishers; every change is audited.
  * Verify and unhide name the version the operator read: when the publisher sent a newer
- * one in the meantime they change nothing and return false.
+ * one in the meantime they change nothing and return false. So does verifying a listing
+ * that is hidden or withdrawn.
  */
 final class MarketReview
 {
     public function verify(AutomationMarketListing $listing, int $seenVersion, User $actor, ?string $ip): bool
     {
         return $this->change($listing, $actor, $ip, 'automation_market.verified', function (AutomationMarketListing $row) use ($seenVersion, $actor): bool {
-            if ($row->version !== $seenVersion) {
+            if ($row->version !== $seenVersion || $row->status() !== 'published') {
                 return false;
             }
             $row->forceFill(['verified_version' => $seenVersion, 'verified_at' => now(), 'verified_by' => $actor->id]);
@@ -73,10 +74,10 @@ final class MarketReview
     /**
      * Official publisher on or off. The badge follows the flag, so turning it off takes the
      * Deamon badge from every listing of the site at once. Their old checks are dropped with
-     * it (nobody read those versions as a customer's), and a listing that carries our name is
-     * hidden until the publisher renames it and an operator shows it again.
+     * it (nobody read those versions as a customer's), and a listing that carries our name or
+     * claims our approval is hidden until the publisher changes it and an operator shows it again.
      *
-     * @return int listings hidden because of their publisher name
+     * @return int listings hidden because of their publisher name or texts
      */
     public function setOfficial(Site $site, bool $official, User $actor, ?string $ip): int
     {
@@ -92,8 +93,14 @@ final class MarketReview
                 $listings = AutomationMarketListing::query()->where('site_id', $site->id)->lockForUpdate()->get();
                 foreach ($listings as $listing) {
                     $listing->forceFill(['verified_version' => null, 'verified_at' => null, 'verified_by' => null]);
-                    if ($listing->hidden_at === null && MarketSubmission::isReservedPublisher($listing->publisher)) {
-                        $listing->forceFill(['hidden_at' => now(), 'hidden_by' => $actor->id, 'hidden_reason' => 'Yayıncı adı artık kullanılamaz. Yeni bir yayıncı adıyla güncelleyin.']);
+                    $reason = match (true) {
+                        MarketClaims::isForbiddenPublisher($listing->publisher) => 'Yayıncı adı artık kullanılamaz. Yeni bir yayıncı adıyla güncelleyin.',
+                        MarketClaims::problem($listing->name) !== null, MarketClaims::problem($listing->summary) !== null,
+                        MarketClaims::claimsOurApproval($listing->description) => 'Ad ya da açıklama resmî yayıncıya özel ifadeler içeriyor. Metni değiştirip güncelleyin.',
+                        default => null,
+                    };
+                    if ($listing->hidden_at === null && $reason !== null) {
+                        $listing->forceFill(['hidden_at' => now(), 'hidden_by' => $actor->id, 'hidden_reason' => $reason]);
                         $hidden++;
                     }
                     $listing->save();

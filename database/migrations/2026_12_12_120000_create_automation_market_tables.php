@@ -70,6 +70,8 @@ return new class extends Migration
             // Text, not JSON: the graph is served as it came ({} stays {}).
             $table->longText('graph');
             $table->char('content_hash', 64);
+            // The steps alone, without texts around them, names and positions: finds a hidden flow again.
+            $table->char('graph_hash', 64);
             $table->timestamp('created_at');
             $table->unique(['listing_id', 'version']);
             $table->index(['site_id', 'created_at']);

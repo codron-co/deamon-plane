@@ -6,6 +6,7 @@ namespace App\Services\AutomationMarket;
  * Turns a flow graph into what an operator needs to judge it: the steps in the order they
  * run, every text in it, the data it reads and where it sends or writes something.
  * Labels come from lang files; everything from the graph stays plain text for Blade to escape.
+ * Reads any stored graph: what is broken is left out and `damaged` says so.
  */
 final class MarketGraphReader
 {
@@ -17,40 +18,37 @@ final class MarketGraphReader
     private const TARGET_FIELDS = '/^(?:to|cc|bcc|from|reply_?to|recipients?|e?_?mails?|.*_emails?|phone.*|channel|chat_id|url|.*_url|webhook.*|host|domain|.*_id|ids?|list|tag|status|price|value)$/i';
 
     /**
-     * @param  array<string, mixed>  $graph
+     * @param  array<mixed>  $graph
      * @return array{
-     *     steps: list<array{id: string, number: int, type: string, title: string, label: string, detail: list<string>, next: list<array{branch: string, number: int}>}>,
+     *     steps: list<array{id: string, number: int, type: string, title: string, label: string, detail: list<string>, warnings: list<string>, next: list<array{branch: string, number: int}>}>,
      *     reads: list<array{path: string, steps: list<int>}>,
      *     effects: list<array{number: int, title: string, key: string, kind: string, targets: list<array{field: string, value: string}>}>,
      *     texts: list<array{number: int, field: string, value: string}>,
+     *     damaged: bool,
      * }
      */
     public function read(array $graph): array
     {
-        $nodes = [];
-        foreach ($graph['nodes'] ?? [] as $node) {
-            $nodes[(string) $node['id']] = $node;
-        }
-        $edges = is_array($graph['edges'] ?? null) ? $graph['edges'] : [];
-        $numbers = array_flip($this->order($nodes, $edges));
-        $numbers = array_map(static fn (int $index): int => $index + 1, $numbers);
+        $flow = new MarketFlow($graph);
+        $numbers = array_map(static fn (int $index): int => $index + 1, array_flip($flow->order()));
 
         $steps = $effects = $texts = $reads = [];
         foreach ($numbers as $id => $number) {
-            $node = $nodes[$id];
-            $type = (string) $node['type'];
-            $key = (string) ($node['key'] ?? '');
+            $node = $flow->nodes[$id];
+            $type = self::text($node['type']);
+            $key = self::text($node['key'] ?? null);
             $title = $this->title($type, $key);
 
             $next = [];
-            foreach ($edges as $edge) {
+            foreach ($flow->edges as $edge) {
                 if ($edge['from'] === (string) $id) {
-                    $next[] = ['branch' => (string) ($edge['branch'] ?? ''), 'number' => $numbers[$edge['to']]];
+                    $next[] = ['branch' => $edge['branch'], 'number' => $numbers[$edge['to']]];
                 }
             }
             $steps[] = [
                 'id' => (string) $id, 'number' => $number, 'type' => $type, 'title' => $title,
-                'label' => (string) ($node['label'] ?? ''), 'detail' => $this->detail($type, $node), 'next' => $next,
+                'label' => self::text($node['label'] ?? null), 'detail' => $this->detail($type, $node),
+                'warnings' => $this->warnings($flow, (string) $id), 'next' => $next,
             ];
 
             // Fields with a fixed set of values are in the step itself, they are not somebody's text.
@@ -64,8 +62,8 @@ final class MarketGraphReader
                     $reads[$path][$number] = true;
                 }
             }
-            foreach ($type === 'condition' ? (array) ($node['rules'] ?? []) : [] as $rule) {
-                $path = trim((string) ($rule['field'] ?? ''), "{} \t");
+            foreach ($type === 'condition' ? self::rows($node['rules'] ?? null) : [] as $rule) {
+                $path = trim(self::text($rule['field'] ?? null), "{} \t");
                 if ($path !== '') {
                     $reads[$path][$number] = true;
                 }
@@ -88,13 +86,14 @@ final class MarketGraphReader
             ),
             'effects' => $effects,
             'texts' => $texts,
+            'damaged' => $flow->damaged,
         ];
     }
 
     public function title(string $type, string $key): string
     {
         if (! in_array($type, ['trigger', 'action'], true)) {
-            return (string) __('automation_market.types.'.$type);
+            return self::label('types.'.$type);
         }
         $name = 'automation_market.keys.'.$key;
         $label = __($name);
@@ -106,7 +105,7 @@ final class MarketGraphReader
     {
         return match (true) {
             in_array($key, self::MAIL_ACTIONS, true) => 'mail',
-            __('automation_market.keys.'.$key) === 'automation_market.keys.'.$key => 'unknown',
+            ! is_string(__('automation_market.keys.'.$key)), __('automation_market.keys.'.$key) === 'automation_market.keys.'.$key => 'unknown',
             $key === 'scraping.run' => 'fetch',
             $key === 'core.admin_notification' => 'notify',
             default => 'write',
@@ -114,86 +113,73 @@ final class MarketGraphReader
     }
 
     /**
-     * Steps in running order; on a tie the order of the file.
+     * What the person who fills in the form decides in this step.
      *
-     * @param  array<string, array<string, mixed>>  $nodes
-     * @param  array<mixed>  $edges
      * @return list<string>
      */
-    private function order(array $nodes, array $edges): array
+    private function warnings(MarketFlow $flow, string $id): array
     {
-        $incoming = array_fill_keys(array_keys($nodes), 0);
-        foreach ($edges as $edge) {
-            $incoming[$edge['to']]++;
-        }
-        $order = [];
-        $ready = array_keys(array_filter($incoming, static fn (int $count): bool => $count === 0));
-        while ($ready !== []) {
-            $id = (string) array_shift($ready);
-            $order[] = $id;
-            $next = [];
-            foreach ($edges as $edge) {
-                if ($edge['from'] === $id && --$incoming[$edge['to']] === 0) {
-                    $next[] = $edge['to'];
-                }
-            }
-            // Follow a branch to its end before the next one starts.
-            $ready = [...$next, ...$ready];
-        }
+        $decides = $flow->visitorDecides($id);
 
-        return $order;
+        return [
+            ...($decides['recipient'] ? [self::label('warnings.visitor_recipient')] : []),
+            ...($decides['decision'] || $decides['url'] ? [self::label('warnings.visitor_value')] : []),
+        ];
     }
 
     /**
-     * @param  array<string, mixed>  $node
+     * @param  array<mixed>  $node
      * @return list<string>
      */
     private function detail(string $type, array $node): array
     {
         if ($type === 'schedule') {
-            $schedule = (array) ($node['schedule'] ?? []);
-            if (filled($schedule['cron'] ?? null)) {
-                return [(string) __('automation_market.detail.cron', ['cron' => $schedule['cron']])];
+            $schedule = is_array($node['schedule'] ?? null) ? $node['schedule'] : [];
+            $cron = self::text($schedule['cron'] ?? null);
+            if ($cron !== '') {
+                return [self::label('detail.cron', ['cron' => $cron])];
             }
-            $every = (string) ($schedule['every'] ?? 'day');
-            $parts = [(string) __('automation_market.detail.every.'.$every)];
-            if ($every === 'week' && filled($schedule['weekday'] ?? null)) {
-                $parts[] = (string) __('automation_market.detail.weekdays.'.((((int) $schedule['weekday'] + 6) % 7) + 1));
+            $every = self::text($schedule['every'] ?? 'day');
+            $weekday = self::text($schedule['weekday'] ?? null);
+            $day = self::text($schedule['day'] ?? null);
+            $parts = [self::label('detail.every.'.$every)];
+            if ($every === 'week' && $weekday !== '') {
+                $parts[] = self::label('detail.weekdays.'.((((int) $weekday + 6) % 7) + 1));
             }
-            if ($every === 'month' && filled($schedule['day'] ?? null)) {
-                $parts[] = (string) __('automation_market.detail.day_of_month', ['day' => $schedule['day']]);
+            if ($every === 'month' && $day !== '') {
+                $parts[] = self::label('detail.day_of_month', ['day' => $day]);
             }
-            if (filled($schedule['time'] ?? null)) {
-                $parts[] = (string) $schedule['time'];
-            }
+            $parts[] = self::text($schedule['time'] ?? null);
 
-            return [implode(', ', $parts)];
+            return [implode(', ', array_filter($parts, static fn (string $part): bool => $part !== ''))];
         }
         if ($type === 'wait') {
-            return [((string) ($node['duration']['amount'] ?? '')).' '.__('automation_market.detail.units.'.((string) ($node['duration']['unit'] ?? 'minutes')))];
+            $duration = is_array($node['duration'] ?? null) ? $node['duration'] : [];
+
+            return [self::text($duration['amount'] ?? null).' '.self::label('detail.units.'.self::text($duration['unit'] ?? 'minutes'))];
         }
         if ($type === 'foreach') {
-            $items = $node['items'] ?? '';
+            $limit = self::text($node['limit'] ?? null);
 
             return [
-                (string) __('automation_market.detail.items', ['items' => is_string($items) ? $items : $this->show($items)]),
-                ...(isset($node['limit']) ? [(string) __('automation_market.detail.limit', ['limit' => $node['limit']])] : []),
+                self::label('detail.items', ['items' => $this->show($node['items'] ?? '')]),
+                ...($limit !== '' ? [self::label('detail.limit', ['limit' => $limit])] : []),
             ];
         }
         if ($type === 'condition') {
-            $rules = (array) ($node['rules'] ?? []);
-            $lines = count($rules) > 1 ? [(string) __('automation_market.detail.match.'.((string) ($node['match'] ?? 'all')))] : [];
+            $rules = self::rows($node['rules'] ?? null);
+            $lines = count($rules) > 1 ? [self::label('detail.match.'.self::text($node['match'] ?? 'all'))] : [];
             foreach ($rules as $rule) {
-                $op = (string) ($rule['op'] ?? 'eq');
+                $op = self::text($rule['op'] ?? 'eq');
                 $value = in_array($op, ['empty', 'not_empty'], true) ? '' : ' '.$this->show($rule['value'] ?? '');
-                $lines[] = ((string) ($rule['field'] ?? '') ?: '?').' '.__('automation_market.detail.operators.'.$op).$value;
+                $lines[] = (self::text($rule['field'] ?? null) ?: '?').' '.self::label('detail.operators.'.$op).$value;
             }
 
             return $lines;
         }
         if ($type === 'action') {
             $lines = [];
-            foreach ((array) ($node['input'] ?? []) as $field => $value) {
+            foreach (is_array($node['input'] ?? null) ? $node['input'] : [] as $field => $value) {
                 $lines[] = $field.': '.$this->show($value);
             }
 
@@ -201,6 +187,29 @@ final class MarketGraphReader
         }
 
         return [];
+    }
+
+    /**
+     * @return list<array<mixed>>
+     */
+    private static function rows(mixed $rows): array
+    {
+        return is_array($rows) ? array_values(array_filter($rows, is_array(...))) : [];
+    }
+
+    private static function text(mixed $value): string
+    {
+        return is_string($value) || is_int($value) || is_float($value) ? (string) $value : '';
+    }
+
+    /**
+     * @param  array<string, string>  $replace
+     */
+    private static function label(string $name, array $replace = []): string
+    {
+        $label = __('automation_market.'.$name, $replace);
+
+        return is_string($label) ? $label : $name;
     }
 
     /**
@@ -223,8 +232,8 @@ final class MarketGraphReader
     private function show(mixed $value): string
     {
         return match (true) {
-            $value === null, $value === '', $value === [] => (string) __('automation_market.detail.empty_value'),
-            is_bool($value) => (string) __($value ? 'automation_market.detail.yes' : 'automation_market.detail.no'),
+            $value === null, $value === '', $value === [] => self::label('detail.empty_value'),
+            is_bool($value) => self::label($value ? 'detail.yes' : 'detail.no'),
             is_scalar($value) => (string) $value,
             default => (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         };

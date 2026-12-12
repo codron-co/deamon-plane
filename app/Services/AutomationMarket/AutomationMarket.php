@@ -29,6 +29,9 @@ final class AutomationMarket
 
     public const MAX_PER_PAGE = 48;
 
+    /** What the CMS reads of a site's own listings. */
+    public const MAX_OWN = 200;
+
     public function __construct(private readonly MarketGraphChecker $checker) {}
 
     /**
@@ -61,9 +64,11 @@ final class AutomationMarket
         return AutomationMarketListing::query()
             ->with('marketSite')
             ->where('site_id', $site->id)
+            // Old withdrawn rows must not push out what is on show.
+            ->orderByRaw('withdrawn_at is not null')
             ->orderByDesc('version_published_at')
             ->orderByDesc('id')
-            ->limit(500)
+            ->limit(self::MAX_OWN)
             ->get();
     }
 
@@ -89,19 +94,16 @@ final class AutomationMarket
             $publisher = $this->publisher($site);
             $submission = MarketSubmission::fromJson($body, $publisher->is_official, $this->checker);
 
-            // The same content again: a retried request gets the record it already made, and a
-            // hidden flow does not come back under a new number.
+            $this->assertNotHidden($site, $submission);
+
+            // The same content again: a retried request gets the record it already made.
             $hash = $submission->hash();
             $twin = AutomationMarketListing::query()
                 ->where('site_id', $site->id)
+                ->whereNull('withdrawn_at')
                 ->whereHas('versions', static fn ($versions) => $versions->where('content_hash', $hash)
                     ->whereColumn('automation_market_versions.version', 'automation_market_listings.version'))
-                ->where(static fn ($query) => $query->whereNotNull('hidden_at')->orWhereNull('withdrawn_at'))
-                ->orderByRaw('hidden_at is null')
                 ->first();
-            if ($twin?->hidden_at !== null) {
-                throw MarketException::forbidden('Bu otomasyon pazardan gizlendi, yeniden yayınlanamaz.');
-            }
             if ($twin !== null) {
                 return ['listing' => $twin, 'created' => false];
             }
@@ -141,6 +143,10 @@ final class AutomationMarket
             $listing = AutomationMarketListing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
             $submission = MarketSubmission::fromJson($body, $publisher->is_official, $this->checker);
             $hash = $submission->hash();
+            // The hidden listing itself may be corrected, it stays hidden. Another one may not take its flow over.
+            if ($listing->hidden_at === null) {
+                $this->assertNotHidden($site, $submission);
+            }
 
             if ($listing->withdrawn_at !== null) {
                 $this->assertRoom($site);
@@ -280,6 +286,19 @@ final class AutomationMarket
         return $publisher;
     }
 
+    /** A flow an operator hid does not come back under another name, whichever of its versions is sent. */
+    private function assertNotHidden(Site $site, MarketSubmission $submission): void
+    {
+        $hidden = AutomationMarketListing::query()
+            ->where('site_id', $site->id)
+            ->whereNotNull('hidden_at')
+            ->whereHas('versions', static fn ($versions) => $versions->where('graph_hash', $submission->graphHash))
+            ->exists();
+        if ($hidden) {
+            throw MarketException::forbidden('Bu otomasyon pazardan gizlendi, yeniden yayınlanamaz.');
+        }
+    }
+
     private function assertRoom(Site $site): void
     {
         $live = AutomationMarketListing::query()->where('site_id', $site->id)->whereNull('withdrawn_at')->count();
@@ -306,6 +325,7 @@ final class AutomationMarket
             'version' => $listing->version,
             'graph' => $submission->graph,
             'content_hash' => $hash,
+            'graph_hash' => $submission->graphHash,
         ])->save();
     }
 }

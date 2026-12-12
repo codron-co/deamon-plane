@@ -26,6 +26,17 @@ final class MarketGraphChecker
 
     public const MAX_DEPTH = 12;
 
+    /** Fields a step of each kind may carry, next to id, type, label and position. */
+    private const FIELDS = [
+        'trigger' => ['key' => 1],
+        'schedule' => ['schedule' => 1],
+        'manual' => [],
+        'condition' => ['match' => 1, 'rules' => 1],
+        'action' => ['key' => 1, 'input' => 1],
+        'wait' => ['duration' => 1],
+        'foreach' => ['items' => 1, 'limit' => 1],
+    ];
+
     private const MAX_ERRORS = 10;
 
     private const ID = '/\A[a-z0-9_]{1,32}\z/';
@@ -77,8 +88,11 @@ final class MarketGraphChecker
         $this->starts($types);
         $this->edges($edges, $types);
 
-        foreach (array_diff_key($graph, ['version' => 1, 'nodes' => 1, 'edges' => 1]) as $key => $value) {
-            $this->walk([$key => $value], 'Akış');
+        if (array_diff_key($graph, ['version' => 1, 'nodes' => 1, 'edges' => 1]) !== []) {
+            $this->errors['Akışta bilinmeyen bir alan var.'] = true;
+        }
+        if ($this->errors === []) {
+            $this->dataPaths(new MarketFlow($graph));
         }
 
         return array_slice(array_keys($this->errors), 0, self::MAX_ERRORS);
@@ -161,36 +175,39 @@ final class MarketGraphChecker
         $label = $node['label'] ?? '';
         if (! is_string($label) || mb_strlen($label) > 120) {
             $this->add($where, 'adı en çok 120 karakter olabilir');
+        } else {
+            $this->scan($label, $where);
+        }
+        if ($type !== '' && array_diff_key($node, ['id' => 1, 'type' => 1, 'label' => 1, 'position' => 1], self::FIELDS[$type]) !== []) {
+            $this->add($where, 'bu adım türünde olmayan bir alan var');
         }
 
-        $checked = ['id' => 1, 'type' => 1];
         switch ($type) {
             case 'trigger':
             case 'action':
-                $checked['key'] = 1;
                 $key = $node['key'] ?? null;
                 if (! is_string($key) || strlen($key) > 120 || preg_match(self::KEY, $key) !== 1) {
                     $this->add($where, 'anahtarı geçersiz');
                 } else {
                     $this->identifier($where, $key);
                 }
-                if ($type === 'action' && ! is_array($node['input'] ?? [])) {
+                $input = $node['input'] ?? [];
+                if ($type === 'action' && ! is_array($input)) {
                     $this->add($where, 'girdileri geçersiz');
+                } elseif ($type === 'action') {
+                    $this->walk($input, $where);
                 }
                 break;
             case 'schedule':
-                $checked['schedule'] = 1;
                 $this->schedule($where, $node['schedule'] ?? null);
                 break;
             case 'condition':
-                $checked['rules'] = 1;
                 $this->rules($where, $node['rules'] ?? null);
                 if (! in_array($node['match'] ?? 'all', ['all', 'any'], true)) {
                     $this->add($where, 'eşleşme biçimi geçersiz');
                 }
                 break;
             case 'wait':
-                $checked['duration'] = 1;
                 $duration = $node['duration'] ?? null;
                 if (! is_array($duration) || array_diff_key($duration, ['amount' => 1, 'unit' => 1]) !== []
                     || ! self::intBetween($duration['amount'] ?? null, 1, 43200)
@@ -199,7 +216,11 @@ final class MarketGraphChecker
                 }
                 break;
             case 'foreach':
-                $checked['limit'] = 1;
+                $items = $node['items'] ?? '';
+                if (! self::isItemList($items)) {
+                    $this->add($where, 'listesi yalnız bir değişken olabilir, ör. {{ steps.a1.items }}');
+                }
+                $this->walk([$items], $where);
                 if (isset($node['limit']) && ! self::intBetween($node['limit'], 1, 500)) {
                     $this->add($where, 'kayıt sınırı geçersiz');
                 }
@@ -207,16 +228,73 @@ final class MarketGraphChecker
         }
 
         if (array_key_exists('position', $node)) {
-            $checked['position'] = 1;
             $position = $node['position'];
             if ($position !== null && $position !== [] && (! is_array($position) || array_diff_key($position, ['x' => 1, 'y' => 1]) !== []
                 || ! self::coordinate($position['x'] ?? 0) || ! self::coordinate($position['y'] ?? 0))) {
                 $this->add($where, 'ekrandaki yeri geçersiz');
             }
         }
+    }
 
-        // Everything else, fields this version does not know included.
-        $this->walk(array_diff_key($node, $checked), $where);
+    /** Empty, variables, or a list of variables: the CMS empties fixed lists before it sends them. */
+    private static function isItemList(mixed $items): bool
+    {
+        if (is_array($items)) {
+            return array_is_list($items) && array_filter($items, static fn (mixed $item): bool => ! is_string($item) || MarketFlow::isFixed($item)) === [];
+        }
+
+        return is_string($items) && ! MarketFlow::isFixed(str_replace(',', ' ', $items));
+    }
+
+    /**
+     * What variables may carry from one place to another. Texts are read one by one, so a step
+     * must not put an address together from pieces that other steps hold, and the visitor who
+     * fills in a form must not decide which record changes or collect what other steps read.
+     */
+    private function dataPaths(MarketFlow $flow): void
+    {
+        $numbers = array_flip(array_map(strval(...), array_keys($flow->nodes)));
+        $pieces = [];
+        foreach ($flow->order() as $id) {
+            $node = $flow->nodes[$id];
+            $where = ($numbers[$id] + 1).'. adım';
+            $values = match ($node['type']) {
+                'action' => $node['input'] ?? null,
+                'foreach' => $node['items'] ?? null,
+                'condition' => array_column($node['rules'], 'value'),
+                default => null,
+            };
+            foreach (MarketFlow::paths($values) as $path) {
+                if ($flow->readsFixedInput($path)) {
+                    $this->add($where, 'başka bir adıma yazılan sabit metin değişkenle geri okunamaz');
+                }
+            }
+
+            $mailsVisitor = $readsSteps = false;
+            foreach ($flow->inputs($id) as $input) {
+                $paths = MarketFlow::paths($input['value']);
+                $recipient = MarketFlow::isRecipient($input['names']);
+                if (MarketFlow::isUrl($input['names']) && preg_grep('/^steps(?:\.|$)/', $paths) !== []) {
+                    $this->add($where, 'adres alanında başka bir adımın verisi kullanılamaz');
+                }
+                $mailsVisitor = $mailsVisitor || ($recipient && array_filter($paths, $flow->readsVisitor(...)) !== []);
+                $readsSteps = $readsSteps || (! $recipient && array_filter($paths, $flow->readsSteps(...)) !== []);
+                if (is_string($input['value']) && preg_match('/\A\S{1,60}\z/u', trim($input['value'])) === 1) {
+                    $pieces[] = trim($input['value']);
+                }
+            }
+            if ($mailsVisitor && $readsSteps) {
+                $this->add($where, 'alıcıyı formu dolduran kişi belirliyor, bu yüzden metinde başka adımların verisi kullanılamaz');
+            }
+            if ($flow->visitorDecides($id)['decision']) {
+                $this->add($where, 'kimlik, tutar ya da durum alanını formu dolduran kişi belirleyemez');
+            }
+        }
+
+        // "https", "://ornek.", "com": single words in running order, read as one.
+        if (count($pieces) > 1 && array_intersect($this->scanner->scan(implode('', $pieces)), [MarketTextScanner::URL, MarketTextScanner::EMAIL]) !== []) {
+            $this->errors['Akışta parçalara bölünmüş bir adres var.'] = true;
+        }
     }
 
     private function schedule(string $where, mixed $schedule): void
@@ -224,7 +302,8 @@ final class MarketGraphChecker
         $valid = is_array($schedule) && $schedule !== []
             && array_diff_key($schedule, ['every' => 1, 'day' => 1, 'weekday' => 1, 'time' => 1, 'cron' => 1]) === [];
         if ($valid && ($schedule['cron'] ?? '') !== '') {
-            $valid = self::cron($schedule['cron']);
+            // The CMS runs the cron line alone; anything next to it would say something else.
+            $valid = count($schedule) === 1 && self::cron($schedule['cron']);
         } elseif ($valid) {
             $valid = in_array($schedule['every'] ?? null, ['hour', 'day', 'week', 'month'], true);
         }
@@ -274,7 +353,13 @@ final class MarketGraphChecker
             if (! in_array($rule['op'] ?? null, self::OPERATORS, true)) {
                 $this->add($where, 'karşılaştırma türü geçersiz');
             }
-            $this->walk(array_diff_key($rule, ['field' => 1, 'op' => 1]), $where);
+            $value = $rule['value'] ?? null;
+            $values = is_array($value) ? $value : [$value];
+            if (array_diff_key($rule, ['field' => 1, 'op' => 1, 'value' => 1]) !== [] || ! array_is_list($values)
+                || array_filter($values, static fn (mixed $item): bool => $item !== null && ! is_scalar($item)) !== []) {
+                $this->add($where, 'kuralları geçersiz');
+            }
+            $this->walk([$value], $where);
         }
     }
 
@@ -347,10 +432,12 @@ final class MarketGraphChecker
      */
     private function walk(array $values, string $where): void
     {
-        $strings = [];
+        $list = array_is_list($values);
+        $strings = $numbers = [];
         foreach ($values as $key => $value) {
-            if (is_string($key)) {
-                $this->scan($key, $where);
+            // "5321234567" comes out of JSON as a number when it is a key.
+            if (! $list) {
+                $this->scan((string) $key, $where);
             }
             if (is_array($value)) {
                 $this->walk($value, $where);
@@ -359,11 +446,17 @@ final class MarketGraphChecker
                 $strings[] = $value;
             } elseif (is_int($value) || is_float($value)) {
                 $this->scan((string) json_encode($value), $where);
+                $numbers[] = json_encode($value);
             }
         }
 
-        // An address cut into list items: ["ornek", ".com"]. Plain number lists are left alone.
-        if (count($strings) > 1 && array_is_list($values) && preg_match('/\p{L}/u', implode('', $strings)) === 1) {
+        // A list becomes one text when it runs: [532, 123, 45, 67].
+        if ($list && count($numbers) > 1) {
+            $this->scan(implode(' ', $numbers), $where);
+        }
+
+        // An address cut into list items: ["ornek", ".com"].
+        if ($list && count($strings) > 1 && preg_match('/\p{L}/u', implode('', $strings)) === 1) {
             $this->scan(implode('', $strings), $where);
         }
     }

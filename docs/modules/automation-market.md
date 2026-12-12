@@ -19,8 +19,11 @@ hidden by an operator beats withdrawn by the publisher beats published.
 
 - An update makes a new version; `verified_version` stays behind, so the badge drops by itself.
 - Same content sent again makes no new version. The same `POST` again answers with the listing it already made (200, not 201).
-- `PUT` on a withdrawn listing publishes it again. `PUT` on a hidden one stores the version and it stays hidden; sending the
-  hidden flow as a new listing is refused (`forbidden`).
+- `PUT` on a withdrawn listing publishes it again. `PUT` on a hidden one stores the version and it stays hidden.
+- The flow of a hidden listing does not come back (`forbidden`), neither as a new listing nor as an update of another one. Every
+  version of every hidden listing of the site counts. Flows are compared by `graph_hash` (`MarketFlow::fingerprint()`): the steps
+  without names, ids, positions, order in the file and spacing. A flow that was really changed is a new flow.
+- Only a published listing can be verified.
 
 ## Data
 
@@ -28,7 +31,7 @@ hidden by an operator beats withdrawn by the publisher beats published.
 |---|---|
 | `automation_market_sites` | Per site: official flag, publish block, what the CMS accepted as the market address |
 | `automation_market_listings` | The live texts, version number, install count, verify / hide / withdraw marks |
-| `automation_market_versions` | Every version with its graph, never deleted or changed |
+| `automation_market_versions` | Every version with its graph, never deleted or changed; `content_hash` covers everything, `graph_hash` the steps alone |
 | `automation_market_installs` | One row per listing and site (the publisher's own copy is not counted) |
 | `automation_market_reports` | Reports; a unique `open_key` allows one open report per site and listing |
 
@@ -38,18 +41,47 @@ left to fix it. Copies on other sites belong to those sites and keep working in 
 
 ## Automatic check
 
-`MarketSubmission` reads the fields, `MarketGraphChecker` the graph, `MarketTextScanner` every single text. All three are pure
-and reject, they never repair. Official publishers go through the same check.
+All of it is pure and rejects, it never repairs. Official publishers go through the same check, except for claims of trust.
 
-- Texts: e-mail addresses and any `@`, web addresses (with or without `http`), phone numbers, IBANs, key-like long strings,
-  HTML tags, invisible and direction-changing characters, anything in `{{ }}` that is not a plain path. A text is also read
-  after Unicode folding, percent and HTML entity decoding and joining of split letters. A text that cannot be read is refused.
-- Graph: known node types, operators and branches, one start, no cycle, at most 50 steps, 100 edges, 64 KB, 12 levels. Every
-  value **and every array key** is scanned, unknown fields included; list items are also scanned joined together.
-- The publisher name may not look like Deamon or CodRon unless the site is an official publisher.
+| Class | Looks at |
+|---|---|
+| `MarketSubmission` | The fields of the request |
+| `MarketTextScanner` | One text. The CMS carries the same class as `AutomationMarketTextScanner` |
+| `MarketTlds` | Every top-level domain (IANA, date in the file), same copy in the CMS |
+| `MarketGraphChecker` | The shape of the graph, its texts and where its data goes |
+| `MarketFlow` | Where a variable comes from; also used by the operator page |
+| `MarketClaims` | Claims of trust in names and texts |
+
+- **Texts:** e-mail addresses and any `@`, web addresses (with or without `http`, any real top-level domain), phone numbers, IBANs,
+  key-like long strings, HTML tags, invisible and direction-changing characters, anything in `{{ }}` that is not a plain path. A
+  text is also read after Unicode folding, percent and HTML entity decoding and joining of split letters. A text that cannot be
+  read is refused.
+- **Graph:** known step types, operators and branches, one start, no cycle, at most 50 steps, 100 edges, 64 KB, 12 levels. Each
+  step type has a fixed list of fields (`MarketGraphChecker::FIELDS`); any other field, or one of the wrong type, is refused, and so
+  is anything next to `cron` in a schedule. Every value and every array key is scanned; list items are also scanned joined together.
+  A loop runs over variables only, never over a fixed list.
+- **Pieces of an address:** a variable may not read back a fixed text that was typed into another step (`{{ steps.a1.message }}`
+  when `a1` has a typed `message`), fields whose name ends in `url`, `link` or `href` take no `steps.*`, and single words typed into inputs are
+  also read joined in running order. Outputs that echo an input under another name are listed in `MarketFlow::ECHOES`: **add new
+  ones there** when a CMS action starts to do that.
+- **Visitor data:** after a `forms.*` trigger, `trigger.*` (also through a step or a loop) may not fill ids, amounts, prices, status
+  and the like. It may fill the recipient as long as the same step uses no data of other steps elsewhere.
+- **Claims of trust:** the publisher name may not look like Deamon or CodRon and may not say official, verified or approved. Name
+  and summary may not either, and may not carry ticks and shields. "Sipariş onaylanınca haber ver" is fine. Official publishers
+  are exempt.
 
 Field problems answer `validation_failed`, content problems `unsafe_content`. Reasons are Turkish and name the step, never the
-text that was found. Known cost: a four-part number such as `1.2.3.4` reads as an IP address and is refused.
+text that was found.
+
+Known costs and gaps, chosen on purpose:
+
+- "Fiyat.Net tutar" passes, so "Ornek.Net" and "Ornek.Info" written with one capital letter pass too. With a path after them,
+  in lower case or in capitals they are caught.
+- A ten-digit number that starts like a mobile number ("Sipariş 5321234567") is refused as a phone number.
+- Numbers written as words, and an account name without `@` ("instagramda ornek"), are not found.
+
+`tests/Fixtures/automation-market-text-cases.json` lists texts that must pass and must be refused. The CMS has the same file and
+the same scanner: change both repositories together.
 
 ## Site API
 
@@ -59,7 +91,7 @@ site. No answer carries the publishing site's id, name or domain.
 
 Limits per site: 50 listings that are not withdrawn, 10 publishes and updates in 24 hours, 20 reports in 24 hours. Writes of one
 site run one after the other (row lock on `automation_market_sites`), so parallel requests cannot pass a limit together.
-`GET /mine` answers `{"items": [...]}`. `trigger` is `schedule` or `manual` for flows that start that way.
+`GET /mine` answers `{"items": [...]}` with at most 200 listings, withdrawn ones last. `trigger` is `schedule` or `manual` for flows that start that way.
 
 ## Telling the CMS where the market is
 
@@ -85,12 +117,14 @@ marked; add it to `lang/*/automation_market.php` (`keys`) and, when it sends mai
 | Verify, hide, show again, close a report, block a site | `ops.write` |
 | Official publisher flag | Super Admin |
 
+- After a `forms.*` trigger a red line marks each step whose recipient or value the visitor decides.
+- A stored graph that cannot be read in full shows what can be read and a red note.
 - Verify and show again carry the version the operator is looking at. When the publisher sent a newer one meanwhile, they are refused.
 - Hide and block need a reason; the publisher reads the hide reason in its own panel.
 - A blocked site cannot publish or update. It can browse, install and withdraw. Its listings stay unless the operator ticks
   "hide its current automations too". Unblocking does not bring hidden ones back.
 - Turning the official flag off takes the badge from all listings at once, drops their verification, and hides those whose
-  publisher name is ours.
+  publisher name is ours or whose texts claim our approval.
 
 Every change is in the audit log (`automation_market.*`). MCP tools: [mcp.md](mcp.md#automation-market).
 
