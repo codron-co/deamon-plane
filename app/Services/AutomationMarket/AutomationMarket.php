@@ -83,6 +83,8 @@ final class AutomationMarket
      */
     public function publish(Site $site, string $body): array
     {
+        AutomationMarketSite::ensure((string) $site->id);
+
         return DB::transaction(function () use ($site, $body): array {
             $publisher = $this->publisher($site);
             $submission = MarketSubmission::fromJson($body, $publisher->is_official, $this->checker);
@@ -129,8 +131,11 @@ final class AutomationMarket
      */
     public function update(Site $site, string $id, string $body): array
     {
-        return DB::transaction(function () use ($site, $id, $body): array {
-            $listing = $this->owned($site, $id);
+        $listing = $this->owned($site, $id);
+        AutomationMarketSite::ensure((string) $site->id);
+
+        return DB::transaction(function () use ($site, $listing, $body): array {
+            // The lock comes first: a plain read before it would fix an older snapshot for the quota counts.
             $publisher = $this->publisher($site);
             // Read again under the lock: the version number must be the latest one.
             $listing = AutomationMarketListing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
@@ -182,6 +187,8 @@ final class AutomationMarket
         }
 
         DB::transaction(static function () use ($listing, $site, $version): void {
+            // Before the insert: its foreign key would take a shared lock that parallel installs cannot upgrade.
+            AutomationMarketListing::query()->whereKey($listing->id)->lockForUpdate()->value('id');
             $new = AutomationMarketInstall::query()->insertOrIgnore([
                 'listing_id' => $listing->id,
                 'site_id' => $site->id,
@@ -203,6 +210,8 @@ final class AutomationMarket
         if ($listing->site_id === $site->id) {
             throw MarketException::validation(['Kendi yayınınızı bildiremezsiniz.']);
         }
+
+        AutomationMarketSite::ensure((string) $site->id);
 
         return DB::transaction(static function () use ($site, $listing, $reason, $note): bool {
             AutomationMarketSite::lockFor((string) $site->id);

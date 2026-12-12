@@ -54,9 +54,24 @@ class AutomationMarketSite extends Model
         return $this->belongsTo(Site::class)->withTrashed();
     }
 
+    /**
+     * Makes sure the row exists. Call it before the transaction that locks the row: inserting a
+     * duplicate inside takes a shared lock, and two requests upgrading it deadlock on MySQL.
+     */
+    public static function ensure(string $siteId): void
+    {
+        if (! static::query()->whereKey($siteId)->exists()) {
+            static::query()->insertOrIgnore(['site_id' => $siteId, 'created_at' => now(), 'updated_at' => now()]);
+        }
+    }
+
     /** The site's row, created when missing and locked: call inside a transaction. */
     public static function lockFor(string $siteId): self
     {
+        $row = static::query()->whereKey($siteId)->lockForUpdate()->first();
+        if ($row !== null) {
+            return $row;
+        }
         static::query()->insertOrIgnore(['site_id' => $siteId, 'created_at' => now(), 'updated_at' => now()]);
 
         return static::query()->whereKey($siteId)->lockForUpdate()->firstOrFail();
