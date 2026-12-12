@@ -1,10 +1,10 @@
 <?php
 
 return [
-    'title' => 'Bot koruması',
-    'lede' => 'Cloudflare Turnstile ile sitenin formlarını ve girişlerini bot ve spam gönderimlerine karşı korur. Ücretsizdir. Plane widget\'ları Cloudflare hesabında açar ve anahtarları siteye gönderir; site admini görünümü Ayarlar → Bot Koruması\'ndan da değiştirebilir.',
+    'title' => 'Form koruması',
+    'lede' => 'Cloudflare Turnstile ile sitenin formlarını ve girişlerini bot ve spam gönderimlerine karşı korur. Ücretsizdir. Plane widget\'ları Cloudflare hesabında açar ve anahtarları siteye gönderir; site admini görünümü Ayarlar → Form Koruması\'ndan da değiştirebilir.',
     'fields' => [
-        'enabled' => 'Bot koruması açık',
+        'enabled' => 'Form koruması açık',
         'mode' => 'Görünüm',
         'forms' => 'Korunan formlar',
     ],
@@ -53,14 +53,14 @@ return [
     'actions' => [
         'save' => 'Kaydet ve gönder',
         'sync' => 'Yeniden eşitle',
-        'enroll' => 'Bot korumasını kur',
+        'enroll' => 'Form korumasını kur',
     ],
-    'empty' => 'Bu site için bot koruması kurulmadı. Kurunca Plane Cloudflare\'de widget ayırır ve anahtarları siteye gönderir.',
+    'empty' => 'Bu site için form koruması kurulmadı. Kurunca Plane Cloudflare\'de widget ayırır ve anahtarları siteye gönderir.',
     'no_agent' => 'Agent anahtarı yok: ayar kaydedilir, site agent\'ı açılınca gönderilir.',
     'readonly' => 'Değiştirmek için operatör yetkisi gerekir.',
     'flash' => [
-        'saved' => 'Bot koruması kaydedildi; widget\'lar eşitlenip siteye gönderiliyor.',
-        'saved_no_agent' => 'Bot koruması kaydedildi; site agent\'ı açılınca gönderilecek.',
+        'saved' => 'Form koruması kaydedildi; widget\'lar eşitlenip siteye gönderiliyor.',
+        'saved_no_agent' => 'Form koruması kaydedildi; site agent\'ı açılınca gönderilecek.',
         'unchanged' => 'Değişiklik yok.',
         'sync_queued' => 'Widget eşitleme ve gönderim sıraya alındı.',
     ],
@@ -77,7 +77,7 @@ return [
         'timeout' => 'Site cevap vermedi (zaman aşımı).',
         'http_error' => 'Siteye bağlanılamadı.',
         'invalid_response' => 'Site beklenmeyen bir cevap verdi.',
-        'cms_too_old' => 'Sitenin CMS sürümü bot korumasını desteklemiyor ; güncel Deamon sürümü deploy edilmeli.',
+        'cms_too_old' => 'Sitenin CMS sürümü form korumasını desteklemiyor ; güncel Deamon sürümü deploy edilmeli.',
         'signature' => 'İmza reddedildi (agent anahtarı uyuşmuyor).',
         'secret_echoed' => 'Site gizli anahtarı cevapta geri döndürdü; gönderim güvenlik için başarısız sayıldı.',
         'http_status' => 'Site HTTP :status döndü.',

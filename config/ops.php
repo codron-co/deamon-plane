@@ -309,6 +309,13 @@ return [
         'push_spacing_seconds' => (int) env('OPS_TRUSTED_IPS_PUSH_SPACING', 2),
     ],
 
+    // Bot shield fleet switch: sites per group and the pause between groups
+    // (queue and `bot-shield:mode --all` alike).
+    'bot_shield' => [
+        'batch_size' => (int) env('OPS_BOT_SHIELD_BATCH_SIZE', 5),
+        'batch_pause_seconds' => (int) env('OPS_BOT_SHIELD_BATCH_PAUSE', 5),
+    ],
+
     // Site package pushes after a package / add-on edit (docs/modules/site-packages.md). Not an env setting.
     'entitlements' => [
         'push_spacing_seconds' => 2,

@@ -1292,6 +1292,11 @@ html.ops-hints-ready .site-hint.is-open [role="tooltip"] {
 .ops-operation-line .field { flex: 1; min-width: 180px; margin: 0; }
 .site-operation-line .btn,
 .ops-operation-line .btn { flex: 0 0 auto; }
+.site-bot-shield-line { align-items: flex-start; }
+.site-bot-shield-line .field { min-width: min(180px, 100%); }
+.site-bot-shield-line strong { display: block; margin-top: 6px; line-height: 24px; }
+.site-bot-shield-line ~ .ops-alert,
+.site-bot-shield-line ~ .field-hint { margin-top: 12px; }
 .site-mail-bindings { margin-top: 12px; }
 .site-mail-binding-list { display: grid; gap: 8px; }
 .site-mail-binding-row {

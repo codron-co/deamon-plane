@@ -22,6 +22,7 @@
 - [Security](security.md)
 - [Related infra (Mailcow vb.)](related-infra.md) — CoMail (shared mailcow) and Hostinger mail **in scope**
 - [Ops Sites CRUD](modules/ops-sites.md) — draft desired state + provision POST + channel switch
+- [Bot Koruması](modules/bot-shield.md) — fleet switch of the CMS bot shield: one site or all, off / observe / on
 - [Async list regions](modules/ops-list-async.md) — search / filter / sort / paging / column prefs without a page reload
 - [Activity](modules/ops-activity.md) — jobs + deploys + audit rows; fleet history the widget is not
 - [Mail servers](modules/mail-servers.md) — Hostinger token in Plane; CMS HMAC proxy

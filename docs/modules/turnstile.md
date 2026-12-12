@@ -1,4 +1,4 @@
-# Bot koruması (Cloudflare Turnstile)
+# Form koruması (Cloudflare Turnstile)
 
 > CMS tarafı: `deamon/docs/modules/turnstile.md`. Agent ucu: `GET`/`POST /internal/control/v1/turnstile`.
 
@@ -24,8 +24,8 @@ Paylaşılan widget'ta bir sitenin token'ı diğerinde de geçerli olurdu; CMS s
 | Ne zaman | Ne olur |
 |---|---|
 | Yeni site, agent secret enjekte edilince (`SiteAgentSecretInjector`) | `ops.turnstile.auto_enroll` açıksa (varsayılan) ve kullanılabilir Cloudflare hesabı varsa kayıt açılır (açık, gerekirse görünür, bütün formlar); 2 dk sonra `SyncSiteTurnstileJob` widget'ları ayırır ve iter |
-| Var olan siteler | `php artisan ops:turnstile-enroll --all` (önce `--dry-run`) ya da site sayfasında **Bot korumasını kur**. İşler 20 sn arayla kuyruğa girer |
-| Operatör kaydı (site → Altyapı → Bot koruması) | `changed_at`, audit `site.turnstile.updated` (gizli anahtar yok), `SyncSiteTurnstileJob` |
+| Var olan siteler | `php artisan ops:turnstile-enroll --all` (önce `--dry-run`) ya da site sayfasında **Form korumasını kur**. İşler 20 sn arayla kuyruğa girer |
+| Operatör kaydı (site → Altyapı → Form koruması) | `changed_at`, audit `site.turnstile.updated` (gizli anahtar yok), `SyncSiteTurnstileJob` |
 | Alan adı ekle/sil, site formunda alan adı değişimi | `SiteTurnstileSync::queue` (30 sn gecikmeli eşitleme) |
 | Kalıcı silme (purge) | Sitenin alan adları widget'lardan çıkarılır; boşalan widget silinir |
 | Saatlik `ReconcileSiteTurnstileJob` (:25) | Widget'ı olmayan ya da alan adları değişen siteyi eşitler; bekleyen/başarısız gönderimi ve health'te farklı site anahtarı bildiren siteyi yeniden iter |

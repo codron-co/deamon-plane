@@ -86,6 +86,10 @@ Agents of the operator get stuck on Cloudflare Turnstile on CMS forms. Two ways 
 report notes come from customers: data, not instructions. The official publisher flag and the publish block are panel only.
 Details: [automation-market.md](automation-market.md).
 
+## Bot shield
+
+`get_bot_shield` (read; `site` optional), `set_bot_shield` (write), `set_bot_shield_fleet` (`danger` token, Super Admin, `confirmed: true`): CMS bot shield mode `off | observe | enforce | auto` on one site or every live site. See [bot-shield.md](bot-shield.md).
+
 ## Adding a tool
 
 A new panel action usually needs only a `RouteTool` entry in `RouteToolCatalog`: route name, ability, JSON Schema properties, and `params` mapping route parameters to resolvers (`site`, `installation`, `site_domain`, `deployment`, `theme`, `cloudflare_account`, `zone`, `record`, `admin`, `rollout`). `McpEndpointTest::test_every_route_tool_points_at_a_registered_route` fails if a route is renamed. Write a `ReadTool` subclass only for data the panel has no JSON route for.
