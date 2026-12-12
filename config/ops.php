@@ -319,6 +319,8 @@ return [
     // Site package pushes after a package / add-on edit (docs/modules/site-packages.md). Not an env setting.
     'entitlements' => [
         'push_spacing_seconds' => 2,
+        // Package request API of the sites, before the signature check.
+        'site_api_ip_per_minute' => 1200,
     ],
 
     // Automation market (docs/modules/automation-market.md). `enabled` is what the CMS is told:

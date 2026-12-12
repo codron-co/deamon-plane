@@ -7,6 +7,7 @@ use App\Models\Site;
 use App\Models\SiteAddon;
 use App\Models\SiteAgreement;
 use App\Models\SitePackage;
+use App\Models\SitePackageRequest;
 use App\Rules\SelectableSitePackage;
 use App\Services\SitePackages\Money;
 use App\Services\SitePackages\SiteAgreementManager;
@@ -194,6 +195,7 @@ class SiteAgreementController extends Controller
             'usageRows' => SiteUsage::rows($site, $entitlements),
             'hasUsage' => $site->reportedUsage() !== null,
             'missingRequirements' => $entitlements?->missingRequirements() ?? [],
+            'openRequest' => SitePackageRequest::query()->where('site_id', $site->id)->waiting()->first(),
             'pushErrorLabel' => $agreement?->push_error === null ? null : self::pushErrorLabel($agreement->push_error),
             'canManageAgreement' => $canManage,
             'canPushEntitlements' => $user?->can('update', $site) ?? false,
@@ -290,16 +292,23 @@ class SiteAgreementController extends Controller
     /** Saved; the message names the special prices that went back to the list price. */
     private function saved(Request $request, Site $site, SiteAgreement $agreement): JsonResponse|RedirectResponse
     {
-        $message = (string) __('site_packages.flash.agreement_saved');
-        if ($agreement->resetPrices !== []) {
-            $message .= ' '.__('site_packages.flash.prices_reset', ['list' => implode(', ', array_map(
-                static fn (array $reset): string => trim(($reset['addon'] ?? '').' '.__('site_packages.reset_fields.'.$reset['field']))
-                    .' ('.number_format((float) $reset['value'], 2, ',', '.').')',
-                $agreement->resetPrices,
-            ))]);
-        }
+        $message = trim(__('site_packages.flash.agreement_saved').' '.self::resetSentence($agreement->resetPrices));
 
         return $this->done($request, $site, $message, ['reset_to_list_price' => $agreement->resetPrices]);
+    }
+
+    /**
+     * Names the special prices that go back to the list price; '' when none does.
+     *
+     * @param  list<array{field: string, addon?: string, value: string}>  $resets
+     */
+    public static function resetSentence(array $resets): string
+    {
+        return $resets === [] ? '' : (string) __('site_packages.flash.prices_reset', ['list' => implode(', ', array_map(
+            static fn (array $reset): string => trim(($reset['addon'] ?? '').' '.__('site_packages.reset_fields.'.$reset['field']))
+                .' ('.number_format((float) $reset['value'], 2, ',', '.').')',
+            $resets,
+        ))]);
     }
 
     /**

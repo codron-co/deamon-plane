@@ -2,6 +2,7 @@
 
 namespace App\Services\SitePackages;
 
+use App\Models\SiteAddon;
 use App\Models\SiteAgreement;
 use App\Models\SitePackage;
 
@@ -59,6 +60,29 @@ final class SiteAgreementPricing
             'subtotal' => Money::toDecimal($subtotal),
             'discount' => Money::toDecimal($discount),
             'total' => $subtotal === null ? null : Money::toDecimal($subtotal - (int) $discount),
+        ];
+    }
+
+    /**
+     * List price of what a site asks for, with or without a package: same lines and the
+     * same rule, a missing price or mixed currencies give a null total.
+     *
+     * @param  list<array{addon: SiteAddon, quantity: int}>  $addons
+     * @return array{currency: string|null, total: string|null, package_price: string|null}
+     */
+    public static function quote(?SitePackage $package, array $addons, string $period): array
+    {
+        $lines = $package === null ? [] : [self::line('package', $package->slug, $package->name, 1, $package->currency, $package->priceFor($period), null)];
+        foreach ($addons as ['addon' => $addon, 'quantity' => $quantity]) {
+            $lines[] = self::line('addon', $addon->slug, $addon->name, $quantity, $addon->currency, $addon->priceFor($period), null);
+        }
+
+        $currencies = array_values(array_unique(array_column($lines, 'currency')));
+
+        return [
+            'currency' => count($currencies) === 1 ? $currencies[0] : null,
+            'total' => count($currencies) === 1 ? Money::toDecimal(self::sum($lines, 'list_price')) : null,
+            'package_price' => $package?->priceFor($period),
         ];
     }
 

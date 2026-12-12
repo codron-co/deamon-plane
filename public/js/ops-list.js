@@ -424,7 +424,7 @@
      * Saving or resetting the column layout only shows up once the table is
      * re-rendered, so the picker asks for a fresh region after the POST lands.
      */
-    document.addEventListener("ops:ajax-success", function (event) {
+    const refreshAfter = function (event) {
         const detail = event.detail || {};
         const form = detail.form;
         const payload = detail.payload || {};
@@ -469,6 +469,14 @@
         update(root, next, {
             history: contracts.listHistoryMode("refresh", { redirect: Boolean(payload.redirect) }),
         });
+    };
+    document.addEventListener("ops:ajax-success", refreshAfter);
+    /* "always": the refusal means the page is out of date, so it is drawn again too. */
+    document.addEventListener("ops:ajax-refused", function (event) {
+        const form = event.detail && event.detail.form;
+        if (form instanceof HTMLFormElement && form.getAttribute("data-ops-list-refresh") === "always") {
+            refreshAfter(event);
+        }
     });
 
     window.addEventListener("popstate", function () {

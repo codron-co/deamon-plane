@@ -29,6 +29,12 @@ final class PlatformNotificationCatalog
 
     public const DEPLOY_FAILED = 'deploy_failed';
 
+    /** A site asked for a package or add-on. */
+    public const PACKAGE_REQUEST_NEW = 'package_request_new';
+
+    /** A site sent the bank receipt of its request. */
+    public const PACKAGE_REQUEST_RECEIPT = 'package_request_receipt';
+
     /** Global only (Plane sends it); not a per-site override, ignored by the CMS. */
     public const COMAIL_WELCOME = 'comail_welcome';
 
@@ -101,6 +107,18 @@ final class PlatformNotificationCatalog
             self::DEPLOY_FAILED => [
                 'label' => 'Deploy failed',
                 'description' => 'Coolify deployment failed.',
+                'default' => true,
+                'scope' => 'plane',
+            ],
+            self::PACKAGE_REQUEST_NEW => [
+                'label' => 'New package request',
+                'description' => 'A site asked for a package or add-on.',
+                'default' => true,
+                'scope' => 'plane',
+            ],
+            self::PACKAGE_REQUEST_RECEIPT => [
+                'label' => 'Package receipt received',
+                'description' => 'A site sent the bank receipt of its package request.',
                 'default' => true,
                 'scope' => 'plane',
             ],

@@ -380,6 +380,14 @@ return [
                     'addons_changed' => 'Eklentiler değişti',
                     'removed' => 'Site paketi kaldırıldı',
                 ],
+                'package_request' => [
+                    'created' => 'Paket talebi geldi',
+                    'receipt' => 'Paket talebinin dekontu geldi',
+                    'cancelled' => 'Paket talebini site iptal etti',
+                    'approved' => 'Paket talebi onaylandı ve uygulandı',
+                    'declined' => 'Paket talebi reddedildi',
+                    'receipt_downloaded' => 'Paket talebinin dekontu indirildi',
+                ],
                 'entitlements' => [
                     'pushed' => 'Paket siteye gönderildi',
                     'push_failed' => 'Paket siteye gönderilemedi',

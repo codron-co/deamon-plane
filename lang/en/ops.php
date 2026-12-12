@@ -376,6 +376,14 @@ return [
                     'addons_changed' => 'Add-ons changed',
                     'removed' => 'Site package removed',
                 ],
+                'package_request' => [
+                    'created' => 'Package request received',
+                    'receipt' => 'Receipt of a package request received',
+                    'cancelled' => 'Package request cancelled by the site',
+                    'approved' => 'Package request approved and applied',
+                    'declined' => 'Package request declined',
+                    'receipt_downloaded' => 'Receipt of a package request downloaded',
+                ],
                 'entitlements' => [
                     'pushed' => 'Package sent to the site',
                     'push_failed' => 'Package push failed',

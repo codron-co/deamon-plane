@@ -4,14 +4,17 @@ namespace App\Providers;
 
 use App\Enums\OpsRole;
 use App\Http\Controllers\Internal\SiteAutomationMarketController;
+use App\Http\Controllers\Internal\SitePackageRequestController;
 use App\Models\AutomationMarketListing;
 use App\Models\CoolifyConnection;
 use App\Models\Site;
+use App\Models\SitePackageRequest;
 use App\Models\Theme;
 use App\Models\ThemeGitConnection;
 use App\Models\User;
 use App\Policies\AutomationMarketListingPolicy;
 use App\Policies\CoolifyConnectionPolicy;
+use App\Policies\SitePackageRequestPolicy;
 use App\Policies\SitePolicy;
 use App\Policies\ThemeGitConnectionPolicy;
 use App\Policies\ThemePolicy;
@@ -53,6 +56,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ThemeGitConnection::class, ThemeGitConnectionPolicy::class);
         Gate::policy(CoolifyConnection::class, CoolifyConnectionPolicy::class);
         Gate::policy(AutomationMarketListing::class, AutomationMarketListingPolicy::class);
+        Gate::policy(SitePackageRequest::class, SitePackageRequestPolicy::class);
 
         // Keyed by the bearer token (hashed), so one runaway agent cannot starve another.
         RateLimiter::for('mcp', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.mcp.rate_limit_per_minute', 240))
@@ -81,6 +85,22 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('site-automation-market-ip', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.automation_market.site_api_ip_per_minute', 1200))
             ->by('site-automation-market-ip:'.$request->ip())
             ->response($tooMany));
+
+        // Package requests of a site (docs/modules/site-packages.md): the same two ceilings, and a
+        // lower one for receipts, which carry a file.
+        $tooManyPackage = static fn (): JsonResponse => SitePackageRequestController::error('rate_limited', 'Çok fazla istek gönderildi. Biraz sonra yeniden deneyin.', 429);
+        RateLimiter::for('site-package', static function (Request $request) use ($tooManyPackage): array {
+            $site = $request->attributes->get('mailSite');
+            $key = $site instanceof Site ? (string) $site->id : 'ip:'.$request->ip();
+
+            return [
+                Limit::perMinute(60)->by('site-package:'.$key)->response($tooManyPackage),
+                ...($request->is('*/receipt') ? [Limit::perMinute(10)->by('site-package-receipt:'.$key)->response($tooManyPackage)] : []),
+            ];
+        });
+        RateLimiter::for('site-package-ip', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.entitlements.site_api_ip_per_minute', 1200))
+            ->by('site-package-ip:'.$request->ip())
+            ->response($tooManyPackage));
 
         // Scraping credit ledger (deamon-scraper worker): per-IP ceiling before the token check.
         RateLimiter::for('scraper-api', static fn (Request $request): Limit => Limit::perMinute((int) config('scraper.api_per_minute', 600))

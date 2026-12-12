@@ -85,9 +85,10 @@
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5V5.2L8 2.5l5.5 2.7v8.3H2.5Zm3-0.5v-4h5v4" fill="none" stroke="currentColor" stroke-width="1.25"/></svg>
                     {{ __('ops.nav.sites') }}
                 </a>
-                <a class="ops-nav-item {{ request()->routeIs('ops.site-packages*', 'ops.site-addons*') ? 'is-active' : '' }}" href="{{ route('ops.site-packages.index') }}">
+                <a class="ops-nav-item {{ request()->routeIs('ops.site-packages*', 'ops.site-addons*', 'ops.site-package-requests*') ? 'is-active' : '' }}" href="{{ route('ops.site-packages.index') }}">
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5 8 2.75l5.5 2.75L8 8.25 2.5 5.5Zm0 2.75L8 11l5.5-2.75M2.5 11 8 13.75 13.5 11" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/></svg>
                     {{ __('ops.nav.site_packages') }}
+                    @include('ops.site-packages._waiting-count')
                 </a>
                 <a class="ops-nav-item {{ request()->routeIs('ops.automation-market.*') ? 'is-active' : '' }}" href="{{ route('ops.automation-market.index') }}">
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8.75 2 4 9h3.25L6.75 14 12 6.75H8.5L8.75 2Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>

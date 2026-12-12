@@ -6,9 +6,12 @@ use App\Jobs\PushSiteEntitlementsJob;
 use App\Models\Site;
 use App\Models\SiteAddon;
 use App\Models\SiteAgreement;
+use App\Models\SiteAgreementAddon;
 use App\Models\SitePackage;
+use App\Models\SitePackageRequest;
 use App\Models\User;
 use App\Services\TrustedIps\TrustedAgentIpState;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  * The revision only grows when the body the CMS gets can change. A price, a
  * note or a discount is Plane's own record and wakes up no site.
  *
- * Lock order everywhere: site row, then package / add-on row, then agreement row(s).
+ * Lock order everywhere: site row, then package / add-on row, then agreement row(s), then
+ * the package request (applyRequest).
  * The site row is there from the start, so two first assignments of one site wait for
  * each other instead of both inserting an agreement. A catalog edit has no site to lock
  * and starts at the package / add-on row; it never asks for a site row afterwards.
@@ -49,58 +53,10 @@ class SiteAgreementManager
      */
     public function save(Site $site, ?SitePackage $package, array $attributes, ?User $actor, ?string $ip): SiteAgreement
     {
-        [$agreement, $bumped] = DB::transaction(function () use ($site, $package, $attributes, $actor, $ip): array {
-            self::lockSite($site);
-            if ($package instanceof SitePackage) {
-                // Serializes with an edit of the package: its bump sees this row or this read sees its change.
-                SitePackage::query()->whereKey($package->getKey())->lockForUpdate()->firstOrFail();
-                $attributes['site_package_id'] = $package->getKey();
-            }
-
-            $agreement = SiteAgreement::query()->where('site_id', $site->id)->lockForUpdate()->first();
-            $before = $agreement instanceof SiteAgreement && $agreement->isAssigned() ? self::snapshot($agreement) : null;
-            $isNew = ! $agreement instanceof SiteAgreement;
-
-            if ($isNew) {
-                $agreement = new SiteAgreement(['site_id' => $site->id, 'mode' => SiteAgreement::MODE_OBSERVE, 'period' => SiteAgreement::PERIOD_MONTHLY, 'discount_type' => SiteAgreement::DISCOUNT_NONE]);
-                $agreement->forceFill(['revision' => 1]);
-            } elseif ($before === null) {
-                // A removed agreement starts over with clean terms; the revision goes on.
-                $agreement->fill(self::blankTerms());
-            }
-
-            $priceWas = $agreement->package_price;
-            $fixedWas = $agreement->discount_type === SiteAgreement::DISCOUNT_FIXED ? $agreement->discount_value : null;
-
-            $agreement->fill($attributes + ($before === null ? ['starts_at' => now()->toDateString()] : []));
-            if ($agreement->discount_type === SiteAgreement::DISCOUNT_NONE) {
-                $agreement->discount_value = null;
-            }
-
-            $reset = $before === null ? [] : self::resetPrices($agreement, $priceWas, $fixedWas);
-
-            $bumped = $isNew || $agreement->isDirty(self::ENTITLEMENT_FIELDS);
-            if ($bumped && ! $isNew) {
-                $agreement->forceFill(['revision' => $agreement->revision + 1]);
-            }
-            $agreement->save();
-            $agreement->unsetRelations();
-
-            $after = self::snapshot($agreement);
-            if ($before !== $after) {
-                $this->audit(
-                    $site,
-                    $before === null ? 'site.agreement.assigned' : 'site.agreement.updated',
-                    $before,
-                    $after + ($reset === [] ? [] : ['reset_to_list_price' => $reset]),
-                    $actor,
-                    $ip,
-                );
-            }
-            $agreement->resetPrices = $reset;
-
-            return [$agreement, $bumped];
-        }, self::ATTEMPTS);
+        [$agreement, $bumped] = DB::transaction(
+            fn (): array => $this->write($site, $package, $attributes, [], $actor, $ip),
+            self::ATTEMPTS,
+        );
 
         $site->setRelation('agreement', $agreement);
         if ($bumped) {
@@ -108,6 +64,177 @@ class SiteAgreementManager
         }
 
         return $agreement;
+    }
+
+    /**
+     * Apply a customer's package request and mark it approved, in one transaction: the
+     * request row is locked and has to be waiting still, so a second click or another tab
+     * finds it decided. The asked quantity is added to what the site has; mode, dates,
+     * note and percentage stay, special prices follow the rule of save().
+     *
+     * @param  string  $seen  SitePackageRequestPlan::token() of what the user decided on
+     *
+     * @throws SitePackageRequestRefused nothing was written
+     */
+    public function applyRequest(SitePackageRequest $request, string $seen, User $actor, ?string $ip): SiteAgreement
+    {
+        $site = $request->site ?? throw SitePackageRequestRefused::because('closed');
+
+        [$agreement, $bumped, $approved] = DB::transaction(function () use ($request, $site, $seen, $actor, $ip): array {
+            self::lockSite($site);
+            if ($request->site_package_id !== null) {
+                SitePackage::query()->whereKey($request->site_package_id)->lockForUpdate()->first(['id']);
+            }
+            SiteAddon::query()->whereKey(array_column($request->addons, 'id'))->orderBy('id')->lockForUpdate()->get(['id']);
+            SiteAgreement::query()->where('site_id', $site->id)->lockForUpdate()->first(['id']);
+            $locked = SitePackageRequest::query()->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! $locked->isWaiting()) {
+                throw SitePackageRequestRefused::because('closed');
+            }
+            $plan = SitePackageRequestPlan::for($locked);
+            if ($plan->blockers !== []) {
+                throw SitePackageRequestRefused::blocked($plan->blockers);
+            }
+            if (! hash_equals($plan->token(), $seen)) {
+                throw SitePackageRequestRefused::because('changed');
+            }
+
+            [$agreement, $bumped] = $this->write($site, $plan->package, ['period' => $locked->period], $plan->steps, $actor, $ip);
+
+            $locked->forceFill([
+                'status' => SitePackageRequest::STATUS_APPROVED,
+                'open_site_id' => null,
+                'decided_by' => $actor->id,
+                'decided_at' => now(),
+            ])->save();
+            $this->audit($site, 'site.package_request.approved', null, [
+                'request' => $locked->reference,
+                'package' => $locked->package_slug,
+                'period' => $locked->period,
+                'addons' => array_map(static fn (array $row): array => ['slug' => $row['slug'], 'quantity' => $row['quantity']], $locked->addons),
+                'revision' => $agreement->revision,
+            ], $actor, $ip);
+
+            return [$agreement, $bumped, $locked];
+        }, self::ATTEMPTS);
+
+        $request->setRawAttributes($approved->getAttributes(), true);
+        $site->setRelation('agreement', $agreement);
+        if ($bumped) {
+            $this->dispatchPush([(string) $site->id]);
+        }
+
+        return $agreement;
+    }
+
+    /**
+     * What an agreement becomes with these terms and added quantities; nothing is stored.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @param  array<string, int>  $steps  add-on id => units to add
+     * @return array{0: SiteAgreement, 1: list<array{field: string, addon?: string, value: string}>} agreement with relations, cleared prices
+     */
+    public static function preview(Site $site, ?SiteAgreement $agreement, array $attributes, array $steps): array
+    {
+        $assigned = $agreement instanceof SiteAgreement && $agreement->isAssigned();
+        $agreement = $assigned ? clone $agreement : self::blankAgreement($site);
+        $rows = $assigned ? $agreement->addons()->with('addon')->orderBy('id')->get() : new Collection;
+        $reset = self::change($agreement, $rows, $attributes, $steps, $assigned);
+
+        $agreement->unsetRelations();
+        $agreement->load('package');
+        $rows->loadMissing('addon');
+
+        return [$agreement->setRelation('addons', $rows), $reset];
+    }
+
+    /**
+     * Body of save() and applyRequest(); runs inside their transaction.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @param  array<string, int>  $steps  add-on id => units to add to what the site has
+     * @return array{0: SiteAgreement, 1: bool} agreement, whether the CMS body changed
+     */
+    private function write(Site $site, ?SitePackage $package, array $attributes, array $steps, ?User $actor, ?string $ip): array
+    {
+        self::lockSite($site);
+        if ($package instanceof SitePackage) {
+            // Serializes with an edit of the package: its bump sees this row or this read sees its change.
+            SitePackage::query()->whereKey($package->getKey())->lockForUpdate()->firstOrFail();
+            $attributes['site_package_id'] = $package->getKey();
+        }
+
+        $agreement = SiteAgreement::query()->where('site_id', $site->id)->lockForUpdate()->first();
+        $before = $agreement instanceof SiteAgreement && $agreement->isAssigned() ? self::snapshot($agreement) : null;
+        $isNew = ! $agreement instanceof SiteAgreement;
+
+        if ($isNew) {
+            $agreement = self::blankAgreement($site);
+            $agreement->forceFill(['revision' => 1]);
+        } elseif ($before === null) {
+            // A removed agreement starts over with clean terms; the revision goes on.
+            $agreement->fill(self::blankTerms());
+        }
+
+        $rows = $isNew ? new Collection : $agreement->addons()->with('addon')->orderBy('id')->get();
+        $reset = self::change($agreement, $rows, $attributes, $steps, $before !== null);
+
+        $bumped = $isNew || $steps !== [] || $agreement->isDirty(self::ENTITLEMENT_FIELDS);
+        if ($bumped && ! $isNew) {
+            $agreement->forceFill(['revision' => $agreement->revision + 1]);
+        }
+        $agreement->save();
+        $agreement->addons()->saveMany($rows);
+        $agreement->unsetRelations();
+
+        $after = self::snapshot($agreement);
+        if ($before !== $after) {
+            $this->audit(
+                $site,
+                $before === null ? 'site.agreement.assigned' : 'site.agreement.updated',
+                $before,
+                $after + ($reset === [] ? [] : ['reset_to_list_price' => $reset]),
+                $actor,
+                $ip,
+            );
+        }
+        $agreement->resetPrices = $reset;
+
+        return [$agreement, $bumped];
+    }
+
+    /**
+     * Fill the terms, put special prices back where the rule of save() says so and add the
+     * units. Changes the passed models only; the caller saves them (or shows them).
+     *
+     * @param  Collection<int, SiteAgreementAddon>  $rows
+     * @param  array<string, mixed>  $attributes
+     * @param  array<string, int>  $steps
+     * @return list<array{field: string, addon?: string, value: string}>
+     */
+    private static function change(SiteAgreement $agreement, Collection $rows, array $attributes, array $steps, bool $assigned): array
+    {
+        $priceWas = $agreement->package_price;
+        $fixedWas = $agreement->discount_type === SiteAgreement::DISCOUNT_FIXED ? $agreement->discount_value : null;
+
+        $agreement->fill($attributes + ($assigned ? [] : ['starts_at' => now()->toDateString()]));
+        if ($agreement->discount_type === SiteAgreement::DISCOUNT_NONE) {
+            $agreement->discount_value = null;
+        }
+
+        $reset = $assigned ? self::resetPrices($agreement, $rows, $priceWas, $fixedWas) : [];
+
+        foreach ($steps as $addonId => $units) {
+            $row = $rows->firstWhere('site_addon_id', $addonId);
+            if ($row === null) {
+                $rows->push(new SiteAgreementAddon(['site_addon_id' => $addonId, 'quantity' => $units]));
+            } else {
+                $row->quantity += $units;
+            }
+        }
+
+        return $reset;
     }
 
     /**
@@ -296,11 +423,12 @@ class SiteAgreementManager
 
     /**
      * Put special prices back to the list price after the package or the period changed
-     * (see save()). Expects the agreement filled but not saved yet.
+     * (see save()). Expects the agreement filled but not saved yet; the caller saves the rows.
      *
+     * @param  Collection<int, SiteAgreementAddon>  $rows
      * @return list<array{field: string, addon?: string, value: string}>
      */
-    private static function resetPrices(SiteAgreement $agreement, ?string $priceWas, ?string $fixedWas): array
+    private static function resetPrices(SiteAgreement $agreement, Collection $rows, ?string $priceWas, ?string $fixedWas): array
     {
         $newPeriod = $agreement->isDirty('period');
         if (! $newPeriod && ! $agreement->isDirty('site_package_id')) {
@@ -317,9 +445,9 @@ class SiteAgreementManager
             $reset[] = ['field' => 'discount_value', 'value' => $fixedWas];
         }
         if ($newPeriod) {
-            foreach ($agreement->addons()->whereNotNull('unit_price')->with('addon')->orderBy('id')->get() as $row) {
+            foreach ($rows->whereNotNull('unit_price') as $row) {
                 $reset[] = ['field' => 'unit_price', 'addon' => (string) $row->addon?->name, 'value' => (string) $row->unit_price];
-                $row->update(['unit_price' => null]);
+                $row->unit_price = null;
             }
         }
 
@@ -413,6 +541,11 @@ class SiteAgreementManager
         }
 
         return $bumped !== null;
+    }
+
+    private static function blankAgreement(Site $site): SiteAgreement
+    {
+        return new SiteAgreement(['site_id' => $site->id, 'mode' => SiteAgreement::MODE_OBSERVE, 'period' => SiteAgreement::PERIOD_MONTHLY, 'discount_type' => SiteAgreement::DISCOUNT_NONE]);
     }
 
     /**

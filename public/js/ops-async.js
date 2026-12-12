@@ -142,6 +142,12 @@
                 }));
             }
 
+            if (payload.ok === false) {
+                document.dispatchEvent(new CustomEvent("ops:ajax-refused", {
+                    detail: { form: form, payload: payload, response: response },
+                }));
+            }
+
             if (reloads) {
                 window.location.reload();
                 return;
