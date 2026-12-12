@@ -55,6 +55,7 @@ return [
         'request' => 'Request',
         'reference' => 'Reference',
         'contact' => 'Contact',
+        'receipt_expired' => 'Retention period over',
         'decided' => 'Decided',
         'declined' => 'Declined: :reason',
     ],

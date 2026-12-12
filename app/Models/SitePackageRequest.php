@@ -133,6 +133,12 @@ class SitePackageRequest extends Model
         return $this->receipt_sha256 !== null;
     }
 
+    /** A receipt arrived, but its file was deleted at the end of its retention. */
+    public function receiptExpired(): bool
+    {
+        return $this->hasReceipt() && ! $this->receipt()->exists();
+    }
+
     /**
      * @param  Builder<self>  $query
      */

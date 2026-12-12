@@ -55,6 +55,7 @@ return [
         'request' => 'Talep',
         'reference' => 'Referans',
         'contact' => 'İletişim',
+        'receipt_expired' => 'Saklama süresi doldu',
         'decided' => 'Sonuçlandı',
         'declined' => 'Reddedildi: :reason',
     ],

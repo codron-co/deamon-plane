@@ -13,6 +13,7 @@ use App\Jobs\ReconcileSiteTurnstileJob;
 use App\Jobs\ReconcileTrustedIpsPushJob;
 use App\Jobs\StartWaitingDeploysJob;
 use App\Models\OpsNotification;
+use App\Models\SitePackageRequestReceipt;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -134,6 +135,14 @@ Schedule::command('model:prune', ['--model' => [OpsNotification::class]])
     ->dailyAt('03:10')
     ->timezone(config('app.timezone'))
     ->name('ops-prune-notifications')
+    ->withoutOverlapping();
+
+// Bank receipts of decided package requests: approved 1 year, declined 30 days
+// (ops.package_requests). Before the nightly dump, so it does not hold them again.
+Schedule::command('model:prune', ['--model' => [SitePackageRequestReceipt::class]])
+    ->dailyAt('03:20')
+    ->timezone(config('app.timezone'))
+    ->name('ops-prune-package-receipts')
     ->withoutOverlapping();
 
 // Plane's own database holds every connection credential and site agent secret.

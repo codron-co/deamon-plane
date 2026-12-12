@@ -323,6 +323,13 @@ return [
         'site_api_ip_per_minute' => 1200,
     ],
 
+    // Days a bank receipt is kept after the decision on its package request; the request itself
+    // stays. The owner's decision, not an env setting. 0 = never deleted.
+    'package_requests' => [
+        'receipt_days_approved' => 365,
+        'receipt_days_declined' => 30,
+    ],
+
     // Automation market (docs/modules/automation-market.md). `enabled` is what the CMS is told:
     // false closes the market on every site with the next configure push.
     'automation_market' => [

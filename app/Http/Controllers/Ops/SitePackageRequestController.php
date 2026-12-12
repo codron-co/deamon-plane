@@ -105,6 +105,8 @@ class SitePackageRequestController extends Controller
                         'type' => $packageRequest->receipt_mime,
                         'size' => $packageRequest->receipt_size,
                         'sent_at' => $packageRequest->receipt_at?->toIso8601String(),
+                        // false = the file was deleted at the end of its retention
+                        'stored' => ! $packageRequest->receiptExpired(),
                     ] : null,
                     'decided_by' => $packageRequest->decider?->name,
                     'decided_at' => $packageRequest->decided_at?->toIso8601String(),

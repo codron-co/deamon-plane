@@ -2615,6 +2615,7 @@ a.site-tag:hover {
 .package-request-limits > summary:hover { color: var(--text); }
 .package-request-limits .site-fact-list { margin-top: 8px; }
 .package-request-note { margin: 0; color: var(--text); font-size: 13px; line-height: 1.55; }
+.package-request-expired { display: block; margin-top: 4px; }
 .package-request-file { display: block; }
 .package-request-download { margin-top: 8px; }
 
