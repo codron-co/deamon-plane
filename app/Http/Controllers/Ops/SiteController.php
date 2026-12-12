@@ -22,7 +22,9 @@ use App\Models\CoolifyServer;
 use App\Models\Deployment;
 use App\Models\MailServer;
 use App\Models\Site;
+use App\Models\SiteAgreement;
 use App\Models\SiteMailboxRequest;
+use App\Models\SitePackage;
 use App\Models\SiteTag;
 use App\Models\Theme;
 use App\Services\Agent\AgentHealthStatus;
@@ -34,6 +36,7 @@ use App\Services\Mail\PlatformNotificationCatalog;
 use App\Services\Mail\SiteMailConfigurer;
 use App\Services\Mail\SiteMailOrderBinder;
 use App\Services\Mail\SiteMailOrderBindResult;
+use App\Services\SitePackages\SiteAgreementManager;
 use App\Services\Sites\ChannelSwitcher;
 use App\Services\Sites\ChannelSwitchException;
 use App\Services\Sites\SiteAgentSecretInjector;
@@ -523,17 +526,18 @@ class SiteController extends Controller
             'siteTags' => SiteTag::query()->orderBy('name')->get(),
             'mailServers' => $this->mailServerOptions(),
             'cloudflareAccounts' => CloudflareAccounts::enabled(),
+            'sitePackages' => SitePackage::selectableBy($request->user()),
             ...$this->coolifyFormData($connection, $request, $site),
         ]);
     }
 
-    public function store(StoreSiteRequest $request, SiteAttacher $attacher, SiteMailOrderBinder $binder, SiteMailConfigurer $configurer, SiteDomainSync $domains): RedirectResponse
+    public function store(StoreSiteRequest $request, SiteAttacher $attacher, SiteMailOrderBinder $binder, SiteMailConfigurer $configurer, SiteDomainSync $domains, SiteAgreementManager $agreements): RedirectResponse
     {
         $data = $request->validated();
         $targets = $this->coolifyTargetsFrom($data);
 
         try {
-            $site = DB::transaction(function () use ($request, $data, $targets, $attacher, $domains): Site {
+            $site = DB::transaction(function () use ($request, $data, $targets, $attacher, $domains, $agreements): Site {
                 $site = Site::query()->create([
                     'slug' => $data['slug'],
                     'name' => $data['name'],
@@ -570,6 +574,15 @@ class SiteController extends Controller
                     'after' => $this->auditSnapshot($site->fresh() ?? $site),
                     'ip' => $request->ip(),
                 ]);
+
+                // A new site starts inside its package: refusals are on from day one.
+                $agreements->save(
+                    $site,
+                    SitePackage::findByRef($data['site_package_id']),
+                    ['mode' => SiteAgreement::MODE_ENFORCE],
+                    $request->user(),
+                    $request->ip(),
+                );
 
                 return $site;
             });

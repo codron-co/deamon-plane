@@ -59,7 +59,7 @@ Bu dosya subagent’lara **göömülecek** küresel kısıtları çıkarır.
 | Plane UI’da tema ZIP upload | Acil ZIP = CMS Super Admin `themes.import` (plane replace etmez) |
 | Müşteri self-service v1 | v2+ |
 | Control plane’i Deamon Modül Mağazası yapmak | Ayrı ürün |
-| Plugin marketplace / faturalama / DNS registrar API | Sonraki |
+| Plugin marketplace / otomatik tahsilat / DNS registrar API | Sonraki. Site paketi, eklenti ve anlaşma kaydı kapsamda (12.12.2026): `docs/modules/site-packages.md` |
 | Creative-render / mobile-apk-builder otomasyonu | İsteğe bağlı v1.x — bu build değil |
 | **Mailcow / mailbox provision** | ADR-9 — related-infra; **bu orkestrasyon build’ine dahil etme** |
 | CMS agent kodunu plane reposuna yazmak | Task 8/11 → `codron-co/deamon` |

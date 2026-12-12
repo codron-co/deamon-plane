@@ -103,6 +103,7 @@ class CoolifySiteFormTest extends TestCase
 
         $this->actingAs($this->user(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'izyem',
                 'name' => 'Izyem',
                 'domain' => 'shop.izyem.example.test',
@@ -121,6 +122,7 @@ class CoolifySiteFormTest extends TestCase
 
         $this->actingAs($this->user(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'izyem',
                 'name' => 'Izyem',
                 'domain' => 'shop.izyem.example.test',
@@ -161,6 +163,7 @@ class CoolifySiteFormTest extends TestCase
 
         $this->actingAs($this->user(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'susa',
                 'name' => 'Susa',
                 'domain' => 'placeholder.example.test',
@@ -208,6 +211,7 @@ class CoolifySiteFormTest extends TestCase
 
         $this->actingAs($this->user(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'susa-twin',
                 'name' => 'Susa Twin',
                 'domain' => 'twin.example.test',
@@ -310,6 +314,7 @@ class CoolifySiteFormTest extends TestCase
 
         $this->actingAs($this->user(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'nightly',
                 'name' => 'Nightly',
                 'domain' => 'nightly.example.test',

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\OpsRole;
 use App\Models\CoolifyConnection;
 use App\Models\Site;
 use App\Models\Theme;
@@ -41,6 +42,8 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::define('ops.write', static fn (User $user): bool => $user->canWriteOps());
         Gate::define('ops.danger', static fn (User $user): bool => $user->canRunDangerousOps());
+        // Site packages and add-ons (docs/modules/site-packages.md); also who may pick an internal package.
+        Gate::define('ops.packages', static fn (User $user): bool => $user->hasRole(OpsRole::SuperAdmin->value));
         Gate::policy(Site::class, SitePolicy::class);
         Gate::policy(Theme::class, ThemePolicy::class);
         Gate::policy(ThemeGitConnection::class, ThemeGitConnectionPolicy::class);

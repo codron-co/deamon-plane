@@ -537,6 +537,7 @@ class SiteCrudTest extends TestCase
     private function validPayload(array $overrides = []): array
     {
         return array_merge([
+            'site_package_id' => 'kurumsal',
             'slug' => 'izyem',
             'name' => 'Izyem',
             'domain' => 'shop.izyem.example.test',

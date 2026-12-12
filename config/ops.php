@@ -301,6 +301,11 @@ return [
         'push_spacing_seconds' => (int) env('OPS_TRUSTED_IPS_PUSH_SPACING', 2),
     ],
 
+    // Site package pushes after a package / add-on edit (docs/modules/site-packages.md). Not an env setting.
+    'entitlements' => [
+        'push_spacing_seconds' => 2,
+    ],
+
     'coolify' => [
         'base_url' => env('COOLIFY_BASE_URL'),
         'api_token' => env('COOLIFY_API_TOKEN'),

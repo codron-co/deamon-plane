@@ -1273,6 +1273,11 @@ article.plane-metric:hover {
 }
 
 @media (max-width: 768px) {
+    /* The two-column rule above would otherwise keep the sidebar beside the content on phones. */
+    .ops-shell {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .ops-topbar {
         padding: 0 16px;
     }

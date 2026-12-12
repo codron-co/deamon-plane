@@ -2,6 +2,9 @@
 
 namespace App\Services\Agent;
 
+use App\Models\SiteAgreement;
+use App\Services\SitePackages\SiteLimits;
+
 final class AgentHealthResult
 {
     /**
@@ -88,6 +91,9 @@ final class AgentHealthResult
                 'trusted_ips' => self::trustedIps($payload['trusted_ips'] ?? null),
                 // CMS with agent passes: capability marker only (Site::supportsAgentPass()).
                 'agent_pass' => is_array($payload['agent_pass'] ?? null) ? ['supported' => true] : null,
+                // CMS with site packages: presence is the capability flag (Site::supportsEntitlements()).
+                'entitlements' => self::entitlements($payload['entitlements'] ?? null),
+                'usage' => self::usage($payload['usage'] ?? null),
                 'http_status' => $httpStatus,
             ]),
         );
@@ -198,6 +204,46 @@ final class AgentHealthResult
             'count' => is_int($count) && $count >= 0 ? $count : 0,
             'updated_at' => self::nullableString($value['updated_at'] ?? null),
         ];
+    }
+
+    /**
+     * @return array{assigned: bool, revision: int, mode: string|null, package: string|null}|null
+     */
+    private static function entitlements(mixed $value): ?array
+    {
+        if (! is_array($value)) {
+            return null;
+        }
+
+        $revision = $value['revision'] ?? null;
+        $mode = $value['mode'] ?? null;
+
+        return [
+            'assigned' => ($value['assigned'] ?? false) === true,
+            'revision' => is_int($revision) && $revision >= 0 ? $revision : 0,
+            'mode' => in_array($mode, SiteAgreement::MODES, true) ? $mode : null,
+            'package' => self::nullableString($value['package'] ?? null),
+        ];
+    }
+
+    /**
+     * Counts per limit; a number the CMS could not work out stays null, never 0.
+     *
+     * @return array<string, int|null>|null
+     */
+    private static function usage(mixed $value): ?array
+    {
+        if (! is_array($value)) {
+            return null;
+        }
+
+        $usage = [];
+        foreach ([...SiteLimits::keys(), 'custom_pages'] as $key) {
+            $count = $value[$key] ?? null;
+            $usage[$key] = is_int($count) && $count >= 0 ? $count : null;
+        }
+
+        return $usage;
     }
 
     private static function summary(array $summary): array

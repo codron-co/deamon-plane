@@ -204,6 +204,8 @@
                 @endif
             </aside>
         @endif
+
+        @include('ops.sites._package')
     </section>
 
     <section id="deployments" class="site-section site-section-surface" role="tabpanel" data-site-panel aria-labelledby="site-tab-deployments">@include('ops.deployments.index')</section>
@@ -293,5 +295,6 @@
     <script src="{{ asset('js/sites-landing.js') }}?v={{ filemtime(public_path('js/sites-landing.js')) }}" defer></script>
     <script src="{{ asset('js/sites-admins.js') }}?v={{ filemtime(public_path('js/sites-admins.js')) }}" defer></script>
     <script src="{{ asset('js/sites-modules.js') }}?v={{ filemtime(public_path('js/sites-modules.js')) }}" defer></script>
+    <script src="{{ asset('js/sites-package.js') }}?v={{ filemtime(public_path('js/sites-package.js')) }}" defer></script>
     <script src="{{ asset('js/ops-lazy-panels.js') }}?v={{ filemtime(public_path('js/ops-lazy-panels.js')) }}" defer></script>
 @endsection

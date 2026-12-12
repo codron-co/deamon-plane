@@ -46,6 +46,7 @@ class SiteLandingFlowTest extends TestCase
 
         $this->actingAs($this->user(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'izyem',
                 'name' => 'Izyem',
                 'domain' => 'izyem.test',
@@ -67,6 +68,7 @@ class SiteLandingFlowTest extends TestCase
     {
         $this->actingAs($this->user(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'izyem',
                 'name' => 'Izyem',
                 'domain' => 'izyem.test',

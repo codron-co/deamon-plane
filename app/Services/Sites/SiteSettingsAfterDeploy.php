@@ -4,9 +4,11 @@ namespace App\Services\Sites;
 
 use App\Jobs\ConfigureSiteMailJob;
 use App\Jobs\PushPlatformMailJob;
+use App\Jobs\PushSiteEntitlementsJob;
 use App\Jobs\PushTrustedIpsJob;
 use App\Models\PlatformMailSetting;
 use App\Models\Site;
+use App\Services\SitePackages\SiteEntitlementsDrift;
 use App\Services\TrustedIps\TrustedAgentIpState;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -24,8 +26,9 @@ use Throwable;
  * DeskRon, Turnstile and CoMail have their own delayed push and hourly reconcile;
  * Search Console / analytics and Instagram are pushed when an operator sets them.
  * Here: the platform SMTP, when the site has a mail server its own SMTP, and the
- * platform trusted agent IP list (also after every finished deploy, see
- * dispatchTrustedIps: an upgraded CMS learns the list without waiting an hour).
+ * platform trusted agent IP list and the site package (both also after every finished
+ * deploy, see dispatchTrustedIps / dispatchEntitlements: an upgraded CMS learns them
+ * without waiting an hour).
  * Each only when the site has not accepted it yet, so a later deploy pushes nothing.
  * ReconcileMailPushJob catches anything this first attempt misses.
  */
@@ -47,6 +50,8 @@ class SiteSettingsAfterDeploy
             if (self::needsTrustedIps($site)) {
                 PushTrustedIpsJob::dispatch((string) $site->id, ignoreCapability: true)->delay($delay);
             }
+
+            $this->dispatchEntitlements($site);
         } catch (Throwable $exception) {
             // A settings push never fails the deploy that triggered it.
             Log::warning('site.settings_push_dispatch_failed', [
@@ -71,6 +76,26 @@ class SiteSettingsAfterDeploy
             }
         } catch (Throwable $exception) {
             Log::warning('site.trusted_ips_push_dispatch_failed', [
+                'site_id' => $site->id,
+                'site_slug' => $site->slug,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Any finished deploy: push the site package when the CMS does not have the current
+     * revision. A site without an agreement gets nothing.
+     */
+    public function dispatchEntitlements(Site $site): void
+    {
+        try {
+            if (SiteEntitlementsDrift::needsPush($site, afterDeploy: true)) {
+                $delay = now()->addSeconds(max(0, (int) config('ops.provision.settings_push_delay_seconds', 60)));
+                PushSiteEntitlementsJob::dispatch((string) $site->id, ignoreCapability: true)->delay($delay);
+            }
+        } catch (Throwable $exception) {
+            Log::warning('site.entitlements_push_dispatch_failed', [
                 'site_id' => $site->id,
                 'site_slug' => $site->slug,
                 'error' => $exception->getMessage(),

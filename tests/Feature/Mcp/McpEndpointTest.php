@@ -147,6 +147,7 @@ class McpEndpointTest extends TestCase
 
         $created = $this->tool('create_site', [
             'slug' => 'acme-shop',
+            'site_package_id' => 'kurumsal',
             'name' => 'Acme Shop',
             'domain' => 'acme.example.test',
             'aliases' => ['acme-store.example.test'],
@@ -161,7 +162,7 @@ class McpEndpointTest extends TestCase
         $this->assertSame('draft', $created['structuredContent']['site']['status']);
         $this->assertTrue(AuditLog::query()->where('action', 'site.created')->where('actor_user_id', $user->id)->exists());
 
-        $duplicate = $this->tool('create_site', ['slug' => 'acme-shop', 'name' => 'Again', 'domain' => 'other.example.test'], $plain);
+        $duplicate = $this->tool('create_site', ['slug' => 'acme-shop', 'site_package_id' => 'kurumsal', 'name' => 'Again', 'domain' => 'other.example.test'], $plain);
         $this->assertTrue($duplicate['isError']);
         $this->assertSame('validation_error', $duplicate['structuredContent']['code']);
         $this->assertArrayHasKey('slug', $duplicate['structuredContent']['errors']);
@@ -172,6 +173,7 @@ class McpEndpointTest extends TestCase
         [, $plain] = McpToken::issue($this->user(OpsRole::Operator), 'agent', ['read', 'write']);
         $this->tool('create_site', [
             'slug' => 'keep-me',
+            'site_package_id' => 'kurumsal',
             'name' => 'Old name',
             'domain' => 'keep.example.test',
             'aliases' => ['keep-alias.example.test'],

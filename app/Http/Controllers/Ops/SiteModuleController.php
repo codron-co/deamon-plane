@@ -7,6 +7,8 @@ use App\Jobs\PushScraperSettingsJob;
 use App\Models\Site;
 use App\Services\Agent\ModuleAgentResult;
 use App\Services\Agent\SiteAgentClient;
+use App\Services\SitePackages\SiteEntitlements;
+use App\Services\SitePackages\SiteModuleGate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -17,6 +19,8 @@ use Illuminate\Support\Facades\Validator;
  * (GET/POST /internal/control/v1/modules). Turning a module on installs it with
  * its dependencies when needed; turning it off only disables it (data kept).
  * Plane stores nothing about modules; every toggle lands in the audit log.
+ * A site whose agreement is enforced cannot turn on a module outside its package
+ * (docs/modules/site-packages.md); turning off is never refused.
  */
 class SiteModuleController extends Controller
 {
@@ -27,6 +31,7 @@ class SiteModuleController extends Controller
 
     public function __construct(
         private readonly SiteAgentClient $agent = new SiteAgentClient,
+        private readonly SiteModuleGate $gate = new SiteModuleGate,
     ) {}
 
     /**
@@ -44,6 +49,7 @@ class SiteModuleController extends Controller
             'modulesResult' => $result,
             'moduleGroups' => self::group($result->modules),
             'canToggleModules' => $request->user()?->can('update', $site) ?? false,
+            'entitlements' => SiteEntitlements::forSite($site),
         ]);
     }
 
@@ -86,6 +92,10 @@ class SiteModuleController extends Controller
         $slug = (string) $request->input('module');
         $enabled = $request->boolean('enabled');
 
+        if ($enabled && ($refusal = $this->gate->refusal($site, [$slug])) !== null) {
+            return $this->upgradeRequired($request, $site, $slug, null, $refusal);
+        }
+
         // Read the catalog first: an unknown or core module never reaches the toggle,
         // and the audit row records the state before the change.
         $catalog = $this->agent->listModules($site);
@@ -118,6 +128,12 @@ class SiteModuleController extends Controller
         }
 
         $before = ['module' => $slug, 'installed' => $current['installed'], 'enabled' => $current['enabled']];
+
+        // Turning it on would also turn these on: they have to be in the package too.
+        if ($enabled && ($refusal = $this->gate->refusal($site, self::disabledRequirements($catalog->modules, $slug))) !== null) {
+            return $this->upgradeRequired($request, $site, $slug, $before, $refusal);
+        }
+
         $result = $this->agent->setModule($site, $slug, $enabled);
 
         if (! $result->ok) {
@@ -192,9 +208,57 @@ class SiteModuleController extends Controller
         return $ordered;
     }
 
+    /**
+     * Dependencies of a module (and theirs) that are off now, from the live catalog.
+     *
+     * @param  list<array<string, mixed>>  $modules
+     * @return list<string>
+     */
+    private static function disabledRequirements(array $modules, string $slug): array
+    {
+        $bySlug = array_column($modules, null, 'slug');
+        $found = [];
+        $queue = $bySlug[$slug]['requires'] ?? [];
+        while ($queue !== []) {
+            $next = (string) array_shift($queue);
+            if (isset($found[$next])) {
+                continue;
+            }
+            $found[$next] = ! (bool) ($bySlug[$next]['enabled'] ?? false);
+            array_push($queue, ...($bySlug[$next]['requires'] ?? []));
+        }
+
+        return array_map('strval', array_keys(array_filter($found)));
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $before
+     * @param  array{message: string, modules: list<string>, package: string, packages: list<string>, addons: list<string>}  $refusal
+     */
+    private function upgradeRequired(Request $request, Site $site, string $slug, ?array $before, array $refusal): JsonResponse
+    {
+        $this->audit($request, $site, 'site.module.toggle_failed', $before, [
+            'module' => $slug,
+            'enabled' => true,
+            'error' => 'upgrade_required',
+            'message' => $refusal['message'],
+        ]);
+
+        return response()->json([
+            'ok' => false,
+            'type' => 'upgrade_required',
+            'error' => 'upgrade_required',
+            'message' => $refusal['message'],
+            'modules' => $refusal['modules'],
+            'package' => $refusal['package'],
+            'upgrade' => ['packages' => $refusal['packages'], 'addons' => $refusal['addons']],
+        ], 422);
+    }
+
     private function failure(ModuleAgentResult $result): JsonResponse
     {
         $type = match (true) {
+            $result->upgradeRequired() => 'upgrade_required',
             $result->needsSecret => 'needs_agent_secret',
             $result->unsupported => 'unsupported',
             default => 'agent_error',
@@ -205,6 +269,7 @@ class SiteModuleController extends Controller
             'type' => $type,
             'message' => $result->safeMessage,
             'error' => $result->errorCode,
+            ...($result->blocked !== [] ? ['modules' => $result->blocked] : []),
         ], $result->httpStatus === 422 ? 422 : 502);
     }
 

@@ -6,6 +6,7 @@ use App\Enums\CmsPublishStatus;
 use App\Enums\CoolifyGitSourceKind;
 use App\Enums\DeployGate;
 use App\Enums\SiteImportance;
+use App\Http\Controllers\Ops\SitePackageController;
 use App\Mcp\McpContext;
 use App\Models\CloudflareSetting;
 use App\Models\CoolifyConnection;
@@ -15,6 +16,8 @@ use App\Models\CoolifyProjectRecord;
 use App\Models\CoolifyServer;
 use App\Models\DatabaseServer;
 use App\Models\MailServer;
+use App\Models\SiteAddon;
+use App\Models\SitePackage;
 use App\Models\SiteTag;
 use App\Models\SiteTurnstile;
 
@@ -27,7 +30,7 @@ class GetSetupOptionsTool extends ReadTool
 
     public function description(): string
     {
-        return 'Choices for create_site / update_site and other settings: channels, Coolify connections with their servers, projects, environments and git sources (defaults marked), Cloudflare accounts, mail servers, database servers, tags, importance, publish states, deploy gates, Turnstile modes.';
+        return 'Choices for create_site / update_site and other settings: site packages you may choose (create_site needs one) and active add-ons, channels, Coolify connections with their servers, projects, environments and git sources (defaults marked), Cloudflare accounts, mail servers, database servers, tags, importance, publish states, deploy gates, Turnstile modes.';
     }
 
     public function inputSchema(): array
@@ -44,6 +47,13 @@ class GetSetupOptionsTool extends ReadTool
             ->get();
 
         return [
+            'site_packages' => SitePackage::selectableBy($context->user)
+                ->map(fn (SitePackage $package): array => array_intersect_key(
+                    SitePackageController::present($package),
+                    array_flip(['id', 'slug', 'name', 'description', 'all_modules', 'modules', 'limits', 'is_internal']),
+                ))->values()->all(),
+            'site_addons' => SiteAddon::query()->where('is_active', true)->orderBy('sort')->orderBy('name')->get()
+                ->map(fn (SiteAddon $addon): array => ['id' => $addon->id, 'slug' => $addon->slug, 'name' => $addon->name])->values()->all(),
             'channels' => config('ops.channels', []),
             'coolify_connections' => $connections->map(fn (CoolifyConnection $connection): array => [
                 'id' => $connection->id,

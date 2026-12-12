@@ -11,12 +11,16 @@ use App\Models\CoolifyConnection;
 use App\Models\MailOrder;
 use App\Models\McpToken;
 use App\Models\Site;
+use App\Models\SiteAddon;
+use App\Models\SiteAgreement;
+use App\Models\SitePackage;
 use App\Models\SiteTurnstile;
 use App\Models\Theme;
 use App\Services\Agent\ControlPlaneAgentContract;
 use App\Services\Agent\SiteAgentPassAgent;
 use App\Services\Cloudflare\CloudflareAccounts;
 use App\Services\Cloudflare\CloudflareDnsRecord;
+use App\Services\SitePackages\SiteLimits;
 use App\Services\Sites\SiteAppHealthFixer;
 
 /**
@@ -40,6 +44,7 @@ final class RouteToolCatalog
             ...self::domainsAndCloudflare(),
             ...self::themes(),
             ...self::siteSettings(),
+            ...self::sitePackages(),
             ...self::admins(),
             ...self::comail(),
             ...self::trustedAgentIps(),
@@ -165,6 +170,8 @@ final class RouteToolCatalog
                     'slug' => ['type' => 'string', 'description' => 'lowercase-with-hyphens; also the Coolify app name.'],
                     'name' => ['type' => 'string', 'description' => 'Display name (pushed to the CMS).'],
                     'domain' => ['type' => 'string', 'description' => 'Primary hostname, e.g. shop.example.com (www is added).'],
+                    // Not in `required`: the route's own error lists the packages to choose from.
+                    'site_package_id' => ['type' => 'string', 'description' => 'REQUIRED. Site package slug or id from get_setup_options.site_packages, e.g. kurumsal. The site starts with this package enforced. Ask the user which one.'],
                     'aliases' => $hosts,
                     'channel' => ['type' => 'string', 'enum' => config('ops.channels', []), 'default' => 'beta', 'description' => 'CMS release channel (git branch). Customer sites run on beta; alpha is only the test site.'],
                     ...$organisation,
@@ -788,7 +795,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'set_site_module',
-                description: 'Turn one CMS module on or off on a site. On installs it with its dependencies when it is not installed yet (`changed` lists every module that changed); off only disables it, the module\'s data stays. Locked (core) modules cannot be turned off. Try it on the test site first.',
+                description: 'Turn one CMS module on or off on a site. On installs it with its dependencies when it is not installed yet (`changed` lists every module that changed); off only disables it, the module\'s data stays. Locked (core) modules cannot be turned off. When the site\'s package is enforced and does not include the module, this answers upgrade_required with the packages and add-ons that do; turning off is never refused. Try it on the test site first.',
                 route: 'ops.sites.modules.update',
                 ability: McpToken::ABILITY_WRITE,
                 properties: $site + [
@@ -1107,6 +1114,187 @@ final class RouteToolCatalog
                 properties: $package,
                 required: ['package'],
                 params: ['mailPackage' => 'mail_package'],
+            ),
+        ];
+    }
+
+    /**
+     * Site packages, paid add-ons and the agreement of one site (docs/modules/site-packages.md).
+     *
+     * @return list<RouteTool>
+     */
+    private static function sitePackages(): array
+    {
+        $site = ['site' => self::SITE];
+        $price = ['type' => ['number', 'null'], 'minimum' => 0];
+        $package = ['package' => ['type' => 'string', 'description' => 'Site package slug or id, from list_site_packages.']];
+        $addon = ['addon' => ['type' => 'string', 'description' => 'Add-on slug or id, from list_site_addons.']];
+        $item = [
+            'name' => ['type' => 'string'],
+            'slug' => ['type' => 'string', 'description' => 'lowercase-with-hyphens'],
+            'description' => ['type' => ['string', 'null']],
+            'modules' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'CMS module slugs (list_site_modules). Replaces the whole list.'],
+            'price_monthly' => $price + ['description' => 'List price; null = no price set. Only a price the user gave.'],
+            'price_yearly' => $price,
+            'currency' => ['type' => 'string', 'description' => 'Three letters, default TRY.'],
+            'is_active' => ['type' => 'boolean', 'description' => 'false = not offered to new sites; sites using it keep it.'],
+            'sort' => ['type' => 'integer', 'minimum' => 0],
+        ];
+        $limits = array_fill_keys(array_values(SiteLimits::COLUMNS), ['type' => ['integer', 'null'], 'minimum' => 0, 'description' => 'null = unlimited, 0 = none.']);
+        $packageFields = $item + ['all_modules' => ['type' => 'boolean', 'description' => 'true = every module, the list is ignored.']] + $limits + [
+            'is_internal' => ['type' => 'boolean', 'description' => 'Not for customers; only a Super Admin can give it to a site.'],
+        ];
+        $addonFields = $item + [
+            'limits' => [
+                'type' => 'object',
+                'description' => 'Added to the package limit per unit, e.g. {"products": 500}. Replaces the whole map.',
+                'properties' => array_fill_keys(SiteLimits::keys(), ['type' => 'integer', 'minimum' => 0]),
+                'additionalProperties' => false,
+            ],
+        ];
+        $terms = [
+            'mode' => ['type' => 'string', 'enum' => SiteAgreement::MODES, 'description' => 'observe = nothing is refused; enforce = modules outside the package and records above a limit are refused in the CMS.'],
+            'period' => ['type' => 'string', 'enum' => SiteAgreement::PERIODS],
+            'package_price' => $price + ['description' => 'Special package price for this site; null = list price.'],
+            'discount_type' => ['type' => 'string', 'enum' => SiteAgreement::DISCOUNTS],
+            'discount_value' => ['type' => ['number', 'null'], 'description' => 'Percent (0-100) or amount; required with discount_type percent/fixed.'],
+            'starts_at' => ['type' => ['string', 'null'], 'description' => 'YYYY-MM-DD'],
+            'ends_at' => ['type' => ['string', 'null'], 'description' => 'YYYY-MM-DD. Shown only; nothing is switched off on this date.'],
+            'note' => ['type' => ['string', 'null'], 'description' => 'Plane only, never sent to the site.'],
+        ];
+
+        return [
+            new RouteTool(
+                name: 'list_site_packages',
+                description: 'Site packages: modules, limits (null = unlimited), list prices (null = not set), how many sites use each one.',
+                route: 'ops.site-packages.index',
+                ability: McpToken::ABILITY_READ,
+            ),
+            new RouteTool(
+                name: 'list_site_addons',
+                description: 'Paid add-ons on top of a site package: modules they open, what each unit adds to a limit, list prices (null = not set). needs_modules lists modules the package itself has to bring.',
+                route: 'ops.site-addons.index',
+                ability: McpToken::ABILITY_READ,
+            ),
+            new RouteTool(
+                name: 'get_site_agreement',
+                description: 'Package, add-ons, terms and calculated total of one site, the resulting modules and limits, the last push to the CMS and usage against the limits. agreement null = no package, nothing is limited. pricing.complete false = a price is missing (pricing.missing), not zero.',
+                route: 'ops.sites.agreement.show',
+                ability: McpToken::ABILITY_READ,
+                properties: $site,
+                required: ['site'],
+                params: ['site' => 'site'],
+            ),
+            new RouteTool(
+                name: 'get_site_usage',
+                description: 'What the site uses against its limits (pages, languages, products, products on sale, blog posts, forms, panel users, storage), from the last health check. usage null = this CMS version does not report it.',
+                route: 'ops.sites.usage',
+                ability: McpToken::ABILITY_READ,
+                properties: $site,
+                required: ['site'],
+                params: ['site' => 'site'],
+            ),
+            new RouteTool(
+                name: 'set_site_package',
+                description: 'Give a site a package or move it to another one; add-ons and terms stay. A site without a package starts in observe unless mode says otherwise. Modules and limits are sent to the CMS in the background. Super Admin only; ask the user first.',
+                route: 'ops.sites.agreement.store',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $site + $package + $terms,
+                required: ['site', 'package'],
+                params: ['site' => 'site'],
+                prepare: static function (array $body): array {
+                    $body['site_package_id'] = $body['package'];
+                    unset($body['package']);
+
+                    return $body;
+                },
+            ),
+            new RouteTool(
+                name: 'update_site_agreement',
+                description: 'Change the terms of a site\'s agreement: mode, period, special price, discount, dates, note. Only the fields you pass change. Super Admin only.',
+                route: 'ops.sites.agreement.update',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $site + $terms,
+                required: ['site'],
+                params: ['site' => 'site'],
+            ),
+            new RouteTool(
+                name: 'add_site_addon',
+                description: 'Add a paid add-on to a site, or change its quantity / unit price when it is already there (quantity replaces, it does not add up). The site needs a package first. Super Admin only; ask the user first.',
+                route: 'ops.sites.agreement.addons.store',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $site + $addon + [
+                    'quantity' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 10000, 'description' => 'Default 1 for a new add-on.'],
+                    'unit_price' => $price + ['description' => 'Special unit price for this site; null = list price.'],
+                ],
+                required: ['site', 'addon'],
+                params: ['site' => 'site', 'siteAddon' => 'site_addon'],
+            ),
+            new RouteTool(
+                name: 'remove_site_addon',
+                description: 'Remove an add-on from a site; its modules leave the package and the limits shrink. Data in the CMS stays. Super Admin only; ask the user first.',
+                route: 'ops.sites.agreement.addons.destroy',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $site + $addon,
+                required: ['site', 'addon'],
+                params: ['site' => 'site', 'siteAddon' => 'site_addon'],
+            ),
+            new RouteTool(
+                name: 'push_site_entitlements',
+                description: 'Send the saved package (modules and limits, never prices) to the CMS now. Changes are pushed on their own; use this after a failed push. `unsupported` = the CMS version is too old, update the site first.',
+                route: 'ops.sites.agreement.push',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $site,
+                required: ['site'],
+                params: ['site' => 'site'],
+            ),
+            new RouteTool(
+                name: 'create_site_package',
+                description: 'Create a site package. Every limit has to be passed (null = unlimited). Super Admin only.',
+                route: 'ops.site-packages.store',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $packageFields,
+                required: ['name', 'slug'],
+                prepare: static fn (array $body): array => $body + ['currency' => 'TRY'],
+            ),
+            new RouteTool(
+                name: 'update_site_package',
+                description: 'Change a site package. Only the fields you pass change. Module and limit changes are pushed to every site using it. Super Admin only; ask the user first.',
+                route: 'ops.site-packages.update',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $package + $packageFields,
+                required: ['package'],
+                params: ['sitePackage' => 'site_package'],
+                prepare: static function (array $body, array $resolved): array {
+                    /** @var SitePackage $current */
+                    $current = $resolved['sitePackage'];
+
+                    return $body + $current->only($current->getFillable());
+                },
+            ),
+            new RouteTool(
+                name: 'create_site_addon',
+                description: 'Create a paid add-on: it opens modules, raises limits, or both. Super Admin only.',
+                route: 'ops.site-addons.store',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $addonFields,
+                required: ['name', 'slug'],
+                prepare: static fn (array $body): array => $body + ['currency' => 'TRY'],
+            ),
+            new RouteTool(
+                name: 'update_site_addon',
+                description: 'Change an add-on. Only the fields you pass change. Module and limit changes are pushed to every site using it. Super Admin only; ask the user first.',
+                route: 'ops.site-addons.update',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $addon + $addonFields,
+                required: ['addon'],
+                params: ['siteAddon' => 'site_addon'],
+                prepare: static function (array $body, array $resolved): array {
+                    /** @var SiteAddon $current */
+                    $current = $resolved['siteAddon'];
+
+                    return $body + $current->only($current->getFillable());
+                },
             ),
         ];
     }

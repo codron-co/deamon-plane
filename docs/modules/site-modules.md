@@ -25,6 +25,10 @@ Turning a module on installs it with its dependencies when it is not installed (
 
 Audit (`site.module.enabled`, `site.module.disabled`, `site.module.toggle_failed`): `before` = `{module, installed, enabled}`, `after` = `{module, enabled, changed}` or `{module, enabled, error, message}`. `list_site_activity` shows them.
 
+## Package gate
+
+When the site has an enforced package, turning on a module outside it is refused with 422 `upgrade_required` before the CMS is called; the message names the packages and add-ons that open it. A CMS refusal with the same code is shown the same way. Turning off is never refused. See [site-packages.md](site-packages.md#turning-modules-on).
+
 ## MCP
 
 - `list_site_modules` (read): `site`.

@@ -85,6 +85,10 @@
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5V5.2L8 2.5l5.5 2.7v8.3H2.5Zm3-0.5v-4h5v4" fill="none" stroke="currentColor" stroke-width="1.25"/></svg>
                     {{ __('ops.nav.sites') }}
                 </a>
+                <a class="ops-nav-item {{ request()->routeIs('ops.site-packages*', 'ops.site-addons*') ? 'is-active' : '' }}" href="{{ route('ops.site-packages.index') }}">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5 8 2.75l5.5 2.75L8 8.25 2.5 5.5Zm0 2.75L8 11l5.5-2.75M2.5 11 8 13.75 13.5 11" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                    {{ __('ops.nav.site_packages') }}
+                </a>
                 <a class="ops-nav-item {{ request()->routeIs('ops.domains*') ? 'is-active' : '' }}" href="{{ route('ops.domains') }}">
                     <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.25" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M2.75 8h10.5M8 2.75c1.6 1.7 2.4 3.4 2.4 5.25S9.6 11.55 8 13.25M8 2.75C6.4 4.45 5.6 6.15 5.6 8s.8 3.55 2.4 5.25" fill="none" stroke="currentColor" stroke-width="1.25"/></svg>
                     {{ __('ops.nav.domains') }}

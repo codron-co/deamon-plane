@@ -54,6 +54,9 @@
                                     @elseif (! $isInstalled)
                                         <span class="status-chip" data-module-not-installed>{{ __('site_modules.not_installed') }}</span>
                                     @endif
+                                    @if (($entitlements ?? null) !== null && ! $isLocked && ! $entitlements->allowsModule($slug))
+                                        <span class="status-chip" data-module-out-of-package title="{{ __('site_packages.out_of_package_hint', ['package' => $entitlements->package->name]) }}">{{ __('site_packages.out_of_package') }}</span>
+                                    @endif
                                 </span>
                                 @if (filled($module['tagline'] ?? null))
                                     <span class="site-modules-tagline">{{ $module['tagline'] }}</span>

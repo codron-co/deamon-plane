@@ -8,8 +8,10 @@ use App\Models\FleetRollout;
 use App\Models\MailOrder;
 use App\Models\MailPackage;
 use App\Models\Site;
+use App\Models\SiteAddon;
 use App\Models\SiteComailDomain;
 use App\Models\SiteDomain;
+use App\Models\SitePackage;
 use App\Models\SiteThemeInstallation;
 use App\Models\Theme;
 use App\Services\Cloudflare\CloudflareAccounts;
@@ -156,6 +158,36 @@ final class McpModels
         }
 
         return $package;
+    }
+
+    /**
+     * A site package id or slug.
+     */
+    public static function sitePackage(mixed $ref): SitePackage
+    {
+        $ref = trim((string) $ref);
+        $package = SitePackage::findByRef($ref);
+
+        if (! $package instanceof SitePackage) {
+            throw new McpException("No site package `{$ref}`. Packages: ".SitePackage::query()->orderBy('sort')->pluck('slug')->implode(', ').'.', 'not_found');
+        }
+
+        return $package;
+    }
+
+    /**
+     * A site add-on id or slug.
+     */
+    public static function siteAddon(mixed $ref): SiteAddon
+    {
+        $ref = trim((string) $ref);
+        $addon = SiteAddon::findByRef($ref);
+
+        if (! $addon instanceof SiteAddon) {
+            throw new McpException("No site add-on `{$ref}`. Add-ons: ".SiteAddon::query()->orderBy('sort')->pluck('slug')->implode(', ').'.', 'not_found');
+        }
+
+        return $addon;
     }
 
     /**

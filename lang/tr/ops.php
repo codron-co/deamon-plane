@@ -9,6 +9,7 @@ return [
         'activity' => 'Geçmiş',
         'rollouts' => 'CI yayınları',
         'sites' => 'Siteler',
+        'site_packages' => 'Site paketleri',
         'domains' => 'Domainler',
         'coolify' => 'Coolify',
         'databases' => 'Veritabanları',
@@ -372,6 +373,26 @@ return [
                     'disabled' => 'Modül kapatıldı',
                     'toggle_failed' => 'Modül değiştirilemedi',
                 ],
+                'agreement' => [
+                    'assigned' => 'Site paketi verildi',
+                    'updated' => 'Anlaşma değişti',
+                    'addons_changed' => 'Eklentiler değişti',
+                    'removed' => 'Site paketi kaldırıldı',
+                ],
+                'entitlements' => [
+                    'pushed' => 'Paket siteye gönderildi',
+                    'push_failed' => 'Paket siteye gönderilemedi',
+                ],
+            ],
+            'site_package' => [
+                'created' => 'Site paketi oluşturuldu',
+                'updated' => 'Site paketi güncellendi',
+                'deleted' => 'Site paketi silindi',
+            ],
+            'site_addon' => [
+                'created' => 'Eklenti oluşturuldu',
+                'updated' => 'Eklenti güncellendi',
+                'deleted' => 'Eklenti silindi',
             ],
             'mail_server' => [
                 'created' => 'Posta sunucusu oluşturuldu',

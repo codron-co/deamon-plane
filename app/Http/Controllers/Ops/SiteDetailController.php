@@ -62,6 +62,7 @@ class SiteDetailController extends Controller
 
         return view('ops.sites.show', [
             'site' => $site,
+            'packageCard' => SiteAgreementController::cardData($request, $site),
             'canEdit' => $user?->can('update', $site) ?? false,
             'canDelete' => $user?->can('delete', $site) ?? false,
             'canProvision' => ($user?->can('provision', $site) ?? false)

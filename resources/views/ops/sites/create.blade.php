@@ -18,6 +18,7 @@
     {{-- Native submit: a long form needs validation errors next to each field and old() input, which a fetch toast cannot give. --}}
     <form method="POST" action="{{ route('ops.sites.store') }}" class="ops-form ops-form-stack" data-ops-native data-ops-pending data-site-form>
         @csrf
+        @include('ops.sites._package-field')
         @include('ops.sites._form', ['site' => $site, 'channels' => $channels, 'readonly' => false, 'channelLocked' => false])
         <div class="form-actions">
             <button type="submit" class="btn btn-primary" data-pending-label="{{ __('ops.actions.saving') }}">{{ __('sites.create.save') }}</button>

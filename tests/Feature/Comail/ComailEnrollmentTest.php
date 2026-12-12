@@ -40,6 +40,7 @@ class ComailEnrollmentTest extends TestCase
 
         $this->actingAs($this->opsUser(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'izyem',
                 'name' => 'Izyem',
                 'domain' => 'izyem.test',
@@ -58,6 +59,7 @@ class ComailEnrollmentTest extends TestCase
 
         $this->actingAs($this->opsUser(OpsRole::Operator))
             ->post(route('ops.sites.store'), [
+                'site_package_id' => 'kurumsal',
                 'slug' => 'izyem',
                 'name' => 'Izyem',
                 'domain' => 'izyem.test',

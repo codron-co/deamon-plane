@@ -190,6 +190,7 @@ class CoolifyDeploymentSync
         if ($becameFinished) {
             $this->dispatchDeferredThemeSync($site);
             app(SiteSettingsAfterDeploy::class)->dispatchTrustedIps($site);
+            app(SiteSettingsAfterDeploy::class)->dispatchEntitlements($site);
         }
 
         if ($becameFinished || $effective === DeploymentStatus::Finished) {

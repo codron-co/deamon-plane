@@ -24,7 +24,8 @@ final class McpGuide
             - Most writes start background work. Read the result: `job.id` -> list_jobs job_id; deploys -> get_deployment; then get_site.
             - Never write secrets you receive (generated admin passwords) anywhere except the reply to the user.
 
-            New site: get_setup_options -> create_site -> provision_site -> wait for get_site status active (get_deployment for the build) -> give the user the Cloudflare nameservers -> assign_theme (activate, sync) -> create_site_admin (invite) -> set_publish_status published when the user says so -> confirm_site_dns once the customer switched nameservers. The prompt `launch_site` has the full checklist.
+            Site packages: a site's agreement (package + add-ons) decides its CMS modules and limits; every extra is a paid add-on. Mode `observe` only shows use outside the package, `enforce` refuses it: set_site_module then answers upgrade_required and names the packages and add-ons that open the module. Report that to the user instead of working around it; package, add-on, price and discount changes are the Super Admin's decision (set_site_package, add_site_addon, update_site_agreement). get_site_usage shows use against the limits. Never invent a price: null means no price is set.
+            New site: get_setup_options -> create_site (with a site package; ask the user which one) -> provision_site -> wait for get_site status active (get_deployment for the build) -> give the user the Cloudflare nameservers -> assign_theme (activate, sync) -> create_site_admin (invite) -> set_publish_status published when the user says so -> confirm_site_dns once the customer switched nameservers. The prompt `launch_site` has the full checklist.
             Turnstile and agents: the operator's office/server IPs are on the platform list (get_trusted_agent_ips; set_trusted_agent_ips replaces it: Super Admin with a `danger` token, pushes to every site). Stuck on Turnstile from another network: issue_agent_pass for that site and open its url once in the browser doing the work (single use, 10 min; the session ends ttl_minutes after issuance); never paste the url anywhere else. revoke_agent_pass when done.
             CoMail at launch (paid mail package only): create_site_mailbox (info@) -> set_catch_all to it. No password is ever returned; the site admin sets it in the CMS. Outgoing copies are the customer's choice in the CMS, never set them.
             TEXT;
@@ -66,7 +67,7 @@ final class McpGuide
 
             1. whoami, get_setup_options. Check list_sites that {$domain} is not used yet.
             2. list_themes (sync_theme_catalog first if the theme was pushed recently). Confirm {$theme} exists and its minimum CMS version.
-            3. create_site: slug from the name, name "{$siteName}", domain {$domain}, channel beta (every customer site runs on beta) unless I say otherwise. Defaults for Coolify and Cloudflare.
+            3. create_site: slug from the name, name "{$siteName}", domain {$domain}, channel beta (every customer site runs on beta) unless I say otherwise, site_package_id = the package I choose from get_setup_options.site_packages (ask me, never pick one yourself). Defaults for Coolify and Cloudflare.
             4. provision_site. Poll get_site until status is active (or error: list_site_activity, fix, provision again). get_deployment shows the build.
             5. Tell me the Cloudflare nameservers from get_site.cloudflare.nameservers; the customer sets them at the registrar. Until then the site answers on its temporary host.
             6. check_site_health, then assign_theme {$theme} with activate and sync true. Poll get_site.themes until installed and active.

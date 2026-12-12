@@ -44,7 +44,7 @@ I'm using the writing-plans skill to create the implementation plan.
 | Paylaşımlı MySQL/Redis | Operasyon kararı: site başına izole |
 | Deamon içinde Modül Mağazası olarak control plane | Ayrı ürün |
 | Tema ZIP yükleme (control plane) | Git-only |
-| Plugin marketplace / faturalama / DNS registrar API | Sonraki ürünler |
+| Plugin marketplace / otomatik tahsilat / DNS registrar API | Sonraki ürünler. Site paketi, eklenti ve anlaşma kaydı kapsama alındı (12.12.2026): [site-packages.md](../modules/site-packages.md) |
 | Creative-render / mobile-apk-builder otomasyonu | İsteğe bağlı v1.x |
 | Nixpacks / Dockerfile-only Coolify pack | Plane ve müşteri siteleri Compose |
 
