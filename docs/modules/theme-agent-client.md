@@ -22,7 +22,7 @@ Base: `/internal/control/v1`
 | POST | `/themes/update` | same as install |
 | POST | `/themes/activate` | `{theme_id}` |
 | POST | `/themes/remove` | `{theme_id}` — CMS **1.2.38+**; deletes package, git copy and DB row. 409 `theme_active` / `theme_protected` |
-| POST | `/themes/data-install` | `{theme_id}` — CMS **1.2.14+** |
+| POST | `/themes/data-install` | `{theme_id, only_if_missing?}` — CMS **1.2.14+**; `only_if_missing` (the CMS that reports `theme_data` in health) keeps a package that is already there |
 | POST | `/themes/sync` | `{action:sync_all\|capability, mode:merge\|overwrite\|reset, theme_id?, capability_id?, preserve?}` — Plane sends `merge` (Sync now) or `overwrite` (confirmed Overwrite), never `reset` |
 | POST | `/themes/sync-rollback` | `{task_id}` — restores the rows that sync task changed |
 

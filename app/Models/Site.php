@@ -153,6 +153,8 @@ class Site extends Model
             'last_health_payload' => 'array',
             'trusted_ips_pushed_at' => 'datetime',
             'trusted_ips_push_failed_at' => 'datetime',
+            'theme_data_fill_pending_at' => 'datetime',
+            'theme_data_filled_at' => 'datetime',
             'health_unhealthy' => 'boolean',
             'health_verdict_at' => 'datetime',
             'last_live_http_status' => 'integer',
@@ -438,6 +440,27 @@ class Site extends Model
     public function supportsTrustedIps(): bool
     {
         return $this->reportedTrustedIps() !== null;
+    }
+
+    /**
+     * State of the theme-data volume in the last health; null when the CMS image is older
+     * than the volume and would leave it root-owned (see ThemeDataVolume).
+     *
+     * @return array{mounted: bool, writable: bool, package: string|null}|null
+     */
+    public function reportedThemeData(): ?array
+    {
+        $payload = is_array($this->last_health_payload) ? $this->last_health_payload : [];
+        $themeData = $payload['theme_data'] ?? null;
+        if (! is_array($themeData)) {
+            return null;
+        }
+
+        return [
+            'mounted' => ($themeData['mounted'] ?? false) === true,
+            'writable' => ($themeData['writable'] ?? false) === true,
+            'package' => is_string($themeData['package'] ?? null) ? $themeData['package'] : null,
+        ];
     }
 
     /**

@@ -27,6 +27,17 @@ final class CoolifyStorages
         );
     }
 
+    public function hasMountPath(string $mountPath): bool
+    {
+        foreach ($this->persistentStorages as $storage) {
+            if (rtrim((string) ($storage['mount_path'] ?? ''), '/') === rtrim($mountPath, '/')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * @return list<string>
      */

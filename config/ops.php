@@ -80,10 +80,12 @@ return [
                 'retries' => 36,
                 'start_period' => 5,
             ],
-            // Persistent volumes: name => mount path in the container.
+            // Persistent volumes: name => mount path in the container. An existing app gets
+            // deamon-theme-data from `ops:theme-data-volume`, only once its image owns it.
             'storages' => [
                 'deamon-storage' => '/var/www/html/storage/app/public',
                 'deamon-private' => '/var/www/html/storage/app/private',
+                'deamon-theme-data' => '/var/www/html/storage/app/theme-data',
                 'deamon-themes' => '/var/www/html/themes',
             ],
             // What the CMS compose file sets as constants. A Docker Image app has no

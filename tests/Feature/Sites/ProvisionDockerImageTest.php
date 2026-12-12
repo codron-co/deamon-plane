@@ -28,7 +28,7 @@ use Tests\TestCase;
 /**
  * A new site is a Coolify "Docker Image" app (ops.deamon.provision_pack), set up like
  * tools/ops/deamon-image/to-dockerimage.sh: image on the channel's newest built commit,
- * compose constants as env, three volumes, domains + Deamon labels, then the usual flow.
+ * compose constants as env, the persistent volumes, domains + Deamon labels, then the usual flow.
  */
 class ProvisionDockerImageTest extends TestCase
 {
@@ -151,10 +151,11 @@ class ProvisionDockerImageTest extends TestCase
         $this->assertArrayHasKey('REDIS_HOST', $this->env);
         $this->assertArrayHasKey('CONTROL_PLANE_AGENT_SECRET', $this->env);
 
-        // Three named persistent volumes.
+        // Named persistent volumes.
         $this->assertSame([
             ['name' => 'deamon-storage', 'mount_path' => '/var/www/html/storage/app/public'],
             ['name' => 'deamon-private', 'mount_path' => '/var/www/html/storage/app/private'],
+            ['name' => 'deamon-theme-data', 'mount_path' => '/var/www/html/storage/app/theme-data'],
             ['name' => 'deamon-themes', 'mount_path' => '/var/www/html/themes'],
         ], $this->storages);
         Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/storages') && ($r->data()['type'] ?? null) === 'persistent');
@@ -185,6 +186,7 @@ class ProvisionDockerImageTest extends TestCase
         $this->storages = [
             ['name' => 'deamon-storage', 'mount_path' => '/var/www/html/storage/app/public'],
             ['name' => 'deamon-private', 'mount_path' => '/var/www/html/storage/app/private'],
+            ['name' => 'deamon-theme-data', 'mount_path' => '/var/www/html/storage/app/theme-data'],
             ['name' => 'deamon-themes', 'mount_path' => '/var/www/html/themes'],
         ];
         $this->fakeCoolify();

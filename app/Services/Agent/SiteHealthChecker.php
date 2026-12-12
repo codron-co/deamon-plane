@@ -22,6 +22,7 @@ class SiteHealthChecker
         'php',
         'site_name',
         'commerce',
+        'theme_data',
     ];
 
     public function __construct(
@@ -114,6 +115,7 @@ class SiteHealthChecker
             'commerce',
             'trusted_ips',
             'agent_pass',
+            'theme_data',
             'http_status',
         ];
 

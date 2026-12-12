@@ -187,7 +187,8 @@ domains and labels itself (`DockerImageLabels`), and APP_ENV is `production` on 
 `/usr/local/bin/deamon-hetzner-yedek.sh`, cron 04:10 UTC (after the MySQL dump 03:15 and the
 Redis dump 03:40): `rclone copy` to the Hetzner Storage Box (u701755, Helsinki, key
 `/root/.ssh/hetzner-sbox`, port 23) under `hz:deamon/`: `mysql`, `redis` (dumps older than 30 days
-pruned there), `volumes/<volume>` for every `*_deamon-*` / `*-deamon-*` site volume, and
+pruned there), `volumes/<volume>` for every `deamon-storage`, `deamon-private`,
+`deamon-theme-data` and `deamon-themes` site volume (the script names them one by one), and
 `coolify` (Coolify's own backups). copy, never sync; the box's snapshots keep history. Log
 `/var/log/deamon-hetzner-yedek.log`, WhatsApp on failure. First run 2026-10-26: 32 GB.
 

@@ -88,6 +88,9 @@ final class AgentHealthResult
                 'trusted_ips' => self::trustedIps($payload['trusted_ips'] ?? null),
                 // CMS with agent passes: capability marker only (Site::supportsAgentPass()).
                 'agent_pass' => is_array($payload['agent_pass'] ?? null) ? ['supported' => true] : null,
+                // CMS whose image owns the theme-data volume: mounted / writable, and where the
+                // active theme's data package is. Its presence lets Plane add the volume.
+                'theme_data' => self::themeData($payload['theme_data'] ?? null),
                 'http_status' => $httpStatus,
             ]),
         );
@@ -236,6 +239,24 @@ final class AgentHealthResult
         }
 
         return $load;
+    }
+
+    /**
+     * @return array{mounted: bool, writable: bool, package: string|null}|null
+     */
+    private static function themeData(mixed $value): ?array
+    {
+        if (! is_array($value)) {
+            return null;
+        }
+
+        $package = $value['package'] ?? null;
+
+        return [
+            'mounted' => ($value['mounted'] ?? false) === true,
+            'writable' => ($value['writable'] ?? false) === true,
+            'package' => in_array($package, ['installed', 'git', 'theme', 'missing'], true) ? $package : null,
+        ];
     }
 
     private static function positiveInt(mixed $value): ?int
