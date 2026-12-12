@@ -5,6 +5,7 @@ namespace Tests\Feature\SitePackages;
 use App\Enums\OpsRole;
 use App\Jobs\PushSiteEntitlementsJob;
 use App\Models\AuditLog;
+use App\Models\McpToken;
 use App\Models\Site;
 use App\Models\SiteAgreement;
 use App\Models\SitePackageRequest;
@@ -66,7 +67,7 @@ class SitePackageRequestOpsTest extends SitePackageRequestTestCase
         $site = $this->site();
         $this->agree($site, 'kurumsal', ['package_price' => '800.00', 'discount_type' => 'fixed', 'discount_value' => '50.00']);
         app(SiteAgreementManager::class)->saveAddon($site, $this->addon('ek-dil'), ['quantity' => 1, 'unit_price' => '100.00'], null, null);
-        $request = $this->ask($site, null, ['ek-dil' => 1], 'yearly');
+        $request = $this->ask($site, 'kurumsal', ['ek-dil' => 1], 'yearly');
         $admin = $this->user(OpsRole::SuperAdmin);
 
         $this->actingAs($admin)->get(route('ops.site-package-requests.show', $request))->assertOk()
@@ -82,6 +83,106 @@ class SitePackageRequestOpsTest extends SitePackageRequestTestCase
         $agreement = $this->agreement($site);
         $this->assertSame(['kurumsal', 'yearly', null, 'none', null], [$agreement->package->slug, $agreement->period, $agreement->package_price, $agreement->discount_type, $agreement->discount_value]);
         $this->assertSame([2, null], [$agreement->addons->first()->quantity, $agreement->addons->first()->unit_price]);
+    }
+
+    public function test_add_ons_alone_leave_the_period_and_every_price(): void
+    {
+        $this->prices();
+        $site = $this->site();
+        $this->agree($site, 'kurumsal', ['period' => 'yearly', 'package_price' => '8000.00', 'discount_type' => 'fixed', 'discount_value' => '50.00']);
+        app(SiteAgreementManager::class)->saveAddon($site, $this->addon('ek-dil'), ['quantity' => 1, 'unit_price' => '100.00'], null, null);
+        // The CMS sent another period than the one agreed.
+        $request = $this->ask($site, null, ['ek-dil' => 2], 'monthly');
+        $this->assertSame(['yearly', '3000.00'], [$request->period, $request->total]);
+
+        // The period may also change while the request waits.
+        $this->agree($site, 'kurumsal', ['period' => 'monthly', 'package_price' => '700.00', 'discount_type' => 'fixed', 'discount_value' => '20.00']);
+        app(SiteAgreementManager::class)->saveAddon($site, $this->addon('ek-dil'), ['quantity' => 1, 'unit_price' => '90.00'], null, null);
+        $plan = SitePackageRequestPlan::for($request->fresh());
+        $this->assertSame([[], 'monthly'], [$plan->resets, $plan->after->period]);
+
+        $this->actingAs($this->user(OpsRole::SuperAdmin))->post(route('ops.site-package-requests.approve', $request), ['seen' => $plan->token()])->assertSessionHas('status');
+
+        $agreement = $this->agreement($site);
+        $this->assertSame(['kurumsal', 'monthly', '700.00', 'fixed', '20.00'], [$agreement->package->slug, $agreement->period, $agreement->package_price, $agreement->discount_type, $agreement->discount_value]);
+        $this->assertSame([3, '90.00'], [$agreement->addons->sole()->quantity, $agreement->addons->sole()->unit_price]);
+        $this->assertSame('monthly', AuditLog::query()->where('action', 'site.package_request.approved')->sole()->after['period']);
+    }
+
+    public function test_a_list_price_that_changed_since_the_request_is_spelled_out(): void
+    {
+        $this->prices();
+        $site = $this->site();
+        $this->agree($site);
+        $request = $this->ask($site, 'kurumsal-plus', ['ek-dil' => 2]);
+        $admin = $this->user(OpsRole::SuperAdmin);
+        $show = route('ops.site-package-requests.show', $request);
+
+        $this->actingAs($admin)->get($show)->assertOk()->assertDontSee('data-package-request-repriced', false);
+        $this->assertSame([], $this->mcp($admin, 'get_site_package_request', ['request' => $request->reference])['structuredContent']['change']['list_price_changes']);
+
+        $seen = $this->seen($request);
+        $this->package('kurumsal-plus')->update(['price_monthly' => '3000.00']);
+        app()->setLocale('tr');
+        $admin->forceFill(['locale' => 'tr'])->save();
+        $sentence = 'Liste fiyatı talepten sonra değişti. Kurumsal+: talep anında 2.000,00 TRY / ay, şimdi 3.000,00 TRY / ay. Toplam: talep anında 2.301,00 TRY / ay, şimdi 3.301,00 TRY / ay.';
+        $html = $this->actingAs($admin)->get($show)->assertOk()->getContent();
+        // On the page and in the confirm window.
+        $this->assertSame(2, substr_count($html, $sentence));
+
+        $change = $this->mcp($admin, 'get_site_package_request', ['request' => $request->reference])['structuredContent']['change'];
+        $this->assertSame(['name' => 'Kurumsal+', 'then' => ['price' => '2000.00', 'currency' => 'TRY', 'period' => 'monthly'], 'now' => ['price' => '3000.00', 'currency' => 'TRY', 'period' => 'monthly']], $change['list_price_changes'][0]);
+        $this->assertSame(['total', '2301.00', '3301.00'], [$change['list_price_changes'][1]['name'], $change['list_price_changes'][1]['then']['price'], $change['list_price_changes'][1]['now']['price']]);
+        $this->assertStringContainsString('2.000,00', $change['list_price_note']);
+
+        $this->actingAs($admin)->post(route('ops.site-package-requests.approve', $request), ['seen' => $seen])->assertSessionHas('error');
+
+        // A price taken away is "not set", not zero; another currency is a change too.
+        $this->package('kurumsal-plus')->update(['price_monthly' => null]);
+        $this->assertStringContainsString('şimdi fiyat girilmedi.', SitePackageRequestPlan::for($request->fresh())->priceSentence());
+        $this->package('kurumsal-plus')->update(['price_monthly' => '2000.00', 'currency' => 'USD']);
+        $this->assertStringContainsString('şimdi 2.000,00 USD / ay.', SitePackageRequestPlan::for($request->fresh())->priceSentence());
+    }
+
+    public function test_a_catalog_edit_while_the_page_is_open_is_shown_before_it_applies(): void
+    {
+        $site = $this->site();
+        $this->agree($site);
+        $request = $this->ask($site, 'kurumsal-plus', ['ek-dil' => 1]);
+        $admin = $this->user(OpsRole::SuperAdmin);
+        $plus = $this->package('kurumsal-plus');
+
+        $edits = [
+            'modules' => fn () => $plus->update(['modules' => array_values(array_diff($plus->modules, ['blog']))]),
+            'every module' => fn () => $plus->update(['all_modules' => true]),
+            'limit' => fn () => $plus->update(['page_limit' => 49]),
+            'module limit' => fn () => $plus->update(['module_limits' => ['bot-shield' => ['crawler_keys' => 2]]]),
+            'add-on limit' => fn () => $this->addon('ek-dil')->update(['limits' => ['languages' => 2]]),
+            'package in use' => fn () => $this->package('kurumsal')->update(['page_limit' => 14]),
+        ];
+        foreach ($edits as $what => $edit) {
+            $panel = $this->seen($request);
+            $mcp = $this->mcp($admin, 'get_site_package_request', ['request' => $request->reference])['structuredContent']['change']['seen'];
+            $edit();
+            $this->actingAs($admin)->post(route('ops.site-package-requests.approve', $request), ['seen' => $panel])
+                ->assertSessionHas('error', __('site_package_requests.errors.changed'));
+            $this->assertTrue($this->mcp($admin, 'approve_site_package_request', ['request' => $request->reference, 'seen' => $mcp])['isError'] ?? false, $what);
+            $this->assertTrue($request->refresh()->isWaiting(), $what);
+        }
+
+        $this->actingAs($admin)->post(route('ops.site-package-requests.approve', $request), ['seen' => $this->seen($request)])->assertSessionHas('status');
+    }
+
+    public function test_the_lost_module_warning_says_what_happens_to_open_modules(): void
+    {
+        foreach (['enforce', 'observe'] as $index => $mode) {
+            $site = $this->site(['slug' => 'shop'.$index, 'primary_domain' => 'shop'.$index.'.example.test']);
+            $this->agree($site, 'kurumsal-plus', ['mode' => $mode]);
+            $request = $this->ask($site, 'kurumsal');
+
+            $html = $this->actingAs($this->user(OpsRole::SuperAdmin))->get(route('ops.site-package-requests.show', $request))->assertOk()->getContent();
+            $this->assertSame(2, substr_count($html, e(__('site_package_requests.detail.lost_'.$mode))));
+        }
     }
 
     public function test_the_first_package_of_a_site_starts_an_agreement(): void
@@ -300,13 +401,22 @@ class SitePackageRequestOpsTest extends SitePackageRequestTestCase
         $site = $this->site();
         $this->agree($site, 'kurumsal', ['note' => 'Koşul']);
 
-        $this->assertTrue($this->mcp($this->user(OpsRole::Operator), 'remove_site_package', ['site' => 'shop'])['isError'] ?? false);
+        $all = ['read', 'write', 'danger'];
+        $this->assertTrue($this->mcp($this->user(OpsRole::Operator), 'remove_site_package', ['site' => 'shop'], $all)['isError'] ?? false);
         $this->assertTrue($this->agreement($site)->isAssigned());
 
         $admin = $this->user(OpsRole::SuperAdmin);
-        $this->assertFalse($this->mcp($admin, 'remove_site_package', ['site' => 'shop'])['isError'] ?? false);
+        // A token that may write is not enough.
+        $this->assertTrue($this->mcp($admin, 'remove_site_package', ['site' => 'shop'])['isError'] ?? false);
+        $this->assertTrue($this->agreement($site)->isAssigned());
+        $this->assertFalse($this->mcp($admin, 'remove_site_package', ['site' => 'shop'], $all)['isError'] ?? false);
         $this->assertFalse($this->agreement($site)->isAssigned());
         $this->assertNull($this->agreement($site)->note);
-        $this->assertTrue($this->mcp($admin, 'remove_site_package', ['site' => 'shop'])['isError'] ?? false);
+        $this->assertTrue($this->mcp($admin, 'remove_site_package', ['site' => 'shop'], $all)['isError'] ?? false);
+
+        [, $plain] = McpToken::issue($admin, 'agent', $all);
+        $tools = collect($this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Authorization' => 'Bearer '.$plain])->json('result.tools'))->keyBy('name');
+        $this->assertTrue($tools['remove_site_package']['annotations']['destructiveHint']);
+        $this->assertFalse($tools['approve_site_package_request']['annotations']['destructiveHint']);
     }
 }

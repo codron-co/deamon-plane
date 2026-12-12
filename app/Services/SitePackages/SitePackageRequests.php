@@ -27,6 +27,9 @@ class SitePackageRequests
     /** Cancel and ask again is fine; a loop is not (each request may hold a 5 MB receipt). */
     private const PER_DAY = 20;
 
+    /** Receipts a site may send in 24 hours, over all its requests; the same file again is free. */
+    private const RECEIPTS_PER_DAY = 10;
+
     private const MAX_ADDONS = 50;
 
     private const ATTEMPTS = 3;
@@ -124,7 +127,8 @@ class SitePackageRequests
     }
 
     /**
-     * Store the receipt; a new one takes the place of the old one.
+     * Store the receipt; a new one takes the place of the old one. The file that is already
+     * there changes nothing.
      *
      * @throws SitePackageRequestException
      */
@@ -133,10 +137,17 @@ class SitePackageRequests
         $this->own($site, $id);
         $file = ReceiptFile::fromBase64($filename, $content);
 
-        $request = DB::transaction(function () use ($site, $id, $file, $ip): SitePackageRequest {
+        [$request, $stored] = DB::transaction(function () use ($site, $id, $file, $ip): array {
             $request = $this->own($site, $id, lock: true);
             if (! $request->isWaiting()) {
                 throw SitePackageRequestException::closed($request);
+            }
+            if ($request->receipt_sha256 === $file->sha256) {
+                return [$request, false];
+            }
+            // A site has one waiting request and its row is locked, so the count cannot be raced.
+            if ($site->auditLogs()->where('action', 'site.package_request.receipt')->where('created_at', '>', now()->subDay())->count() >= self::RECEIPTS_PER_DAY) {
+                throw SitePackageRequestException::tooManyReceipts();
             }
 
             SitePackageRequestReceipt::query()->updateOrCreate(['site_package_request_id' => $request->id], ['content' => $file->base64]);
@@ -150,15 +161,22 @@ class SitePackageRequests
             ])->save();
             $this->audit($request, 'receipt', null, $ip, ['mime' => $file->mime, 'size' => $file->size]);
 
-            return $request;
+            return [$request, true];
         }, self::ATTEMPTS);
 
-        $this->notifier->receiptArrived($site, $request);
+        if ($stored) {
+            $this->notifier->receiptArrived($site, $request);
+        }
 
         return $request;
     }
 
-    /** @throws SitePackageRequestException */
+    /**
+     * Take a waiting request back. Its receipt goes with it; the receipt of a decided
+     * request stays, it may be an accounting document.
+     *
+     * @throws SitePackageRequestException
+     */
     public function cancel(Site $site, string $id, ?string $ip): SitePackageRequest
     {
         return DB::transaction(function () use ($site, $id, $ip): SitePackageRequest {
@@ -171,8 +189,19 @@ class SitePackageRequests
                 throw SitePackageRequestException::closed($request);
             }
 
-            $request->forceFill(['status' => SitePackageRequest::STATUS_CANCELLED, 'open_site_id' => null, 'decided_at' => now()])->save();
-            $this->audit($request, 'cancelled', null, $ip);
+            $hadReceipt = $request->hasReceipt();
+            SitePackageRequestReceipt::query()->whereKey($request->id)->delete();
+            $request->forceFill([
+                'status' => SitePackageRequest::STATUS_CANCELLED,
+                'open_site_id' => null,
+                'decided_at' => now(),
+                'receipt_name' => null,
+                'receipt_mime' => null,
+                'receipt_size' => null,
+                'receipt_sha256' => null,
+                'receipt_at' => null,
+            ])->save();
+            $this->audit($request, 'cancelled', null, $ip, $hadReceipt ? ['receipt_deleted' => true] : []);
 
             return $request;
         }, self::ATTEMPTS);
@@ -209,7 +238,8 @@ class SitePackageRequests
     }
 
     /**
-     * Catalog rows behind the asked slugs, frozen with their names and prices.
+     * Catalog rows behind the asked slugs, frozen with their names and prices. Add-ons
+     * alone join the agreement as it is, so its period counts, not the sent one.
      *
      * @param  array{package: string|null, addons: array<string, int>, period: string}  $fields
      * @return array<string, mixed>
@@ -217,11 +247,16 @@ class SitePackageRequests
     private function snapshot(Site $site, array $fields): array
     {
         $package = null;
+        $period = $fields['period'];
         if ($fields['package'] !== null) {
             $package = $this->packages()->firstWhere('slug', $fields['package'])
                 ?? throw SitePackageRequestException::unavailable('package', 'Seçilen paket şu anda sunulmuyor.');
-        } elseif (! (SiteAgreement::query()->where('site_id', $site->id)->first()?->isAssigned() ?? false)) {
-            throw SitePackageRequestException::packageRequired();
+        } else {
+            $agreement = SiteAgreement::query()->where('site_id', $site->id)->first();
+            if (! ($agreement?->isAssigned() ?? false)) {
+                throw SitePackageRequestException::packageRequired();
+            }
+            $period = $agreement->period;
         }
 
         $offered = $this->addons()->keyBy('slug');
@@ -233,20 +268,22 @@ class SitePackageRequests
             ];
         }
 
-        $quote = SiteAgreementPricing::quote($package, $wanted, $fields['period']);
+        $quote = SiteAgreementPricing::quote($package, $wanted, $period);
 
         return [
-            'period' => $fields['period'],
+            'period' => $period,
             'site_package_id' => $package?->id,
             'package_slug' => $package?->slug,
             'package_name' => $package?->name,
             'package_price' => $quote['package_price'],
+            'package_currency' => $package?->currency,
             'addons' => array_map(static fn (array $row): array => [
                 'id' => $row['addon']->id,
                 'slug' => $row['addon']->slug,
                 'name' => $row['addon']->name,
                 'quantity' => $row['quantity'],
-                'unit_price' => $row['addon']->priceFor($fields['period']),
+                'unit_price' => $row['addon']->priceFor($period),
+                'currency' => $row['addon']->currency,
             ], $wanted),
             'total' => $quote['total'],
             'currency' => $quote['currency'] ?? self::CURRENCY,

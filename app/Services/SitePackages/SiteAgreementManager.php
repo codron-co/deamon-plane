@@ -70,7 +70,8 @@ class SiteAgreementManager
      * Apply a customer's package request and mark it approved, in one transaction: the
      * request row is locked and has to be waiting still, so a second click or another tab
      * finds it decided. The asked quantity is added to what the site has; mode, dates,
-     * note and percentage stay, special prices follow the rule of save().
+     * note and percentage stay, special prices follow the rule of save(). Add-ons alone
+     * change neither the period nor a price.
      *
      * @param  string  $seen  SitePackageRequestPlan::token() of what the user decided on
      *
@@ -100,7 +101,7 @@ class SiteAgreementManager
                 throw SitePackageRequestRefused::because('changed');
             }
 
-            [$agreement, $bumped] = $this->write($site, $plan->package, ['period' => $locked->period], $plan->steps, $actor, $ip);
+            [$agreement, $bumped] = $this->write($site, $plan->package, $plan->terms, $plan->steps, $actor, $ip);
 
             $locked->forceFill([
                 'status' => SitePackageRequest::STATUS_APPROVED,
@@ -111,7 +112,7 @@ class SiteAgreementManager
             $this->audit($site, 'site.package_request.approved', null, [
                 'request' => $locked->reference,
                 'package' => $locked->package_slug,
-                'period' => $locked->period,
+                'period' => $agreement->period,
                 'addons' => array_map(static fn (array $row): array => ['slug' => $row['slug'], 'quantity' => $row['quantity']], $locked->addons),
                 'revision' => $agreement->revision,
             ], $actor, $ip);

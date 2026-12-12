@@ -23,7 +23,7 @@ php artisan ops:mcp-token revoke <id>
 |---------|-------|
 | `read` | read tools only |
 | `write` | + every change an operator can make (create, provision, deploy, themes, DNS add/edit, admins, CMS modules via `set_site_module`) |
-| `danger` | + deactivate, archive, purge, DNS delete, admin delete, theme rollback/remove, `bulk_sites all:true`, `update_theme_fleet` on every site |
+| `danger` | + deactivate, archive, purge, DNS delete, admin delete, theme rollback/remove, `remove_site_package`, `bulk_sites all:true`, `update_theme_fleet` on every site |
 
 The ability only narrows: the user's role (`super_admin` / `operator` / `viewer`) and policies still decide every call, exactly as in the panel. A viewer with a write token is still refused.
 
@@ -54,7 +54,7 @@ Cursor / other clients (`mcp.json`):
 
 ## Site packages
 
-`list_site_packages`, `list_site_addons`, `get_site_agreement`, `get_site_usage`, `list_site_package_requests`, `get_site_package_request` (read; never the receipt itself); `push_site_entitlements` (write); `set_site_package`, `remove_site_package`, `update_site_agreement`, `add_site_addon`, `remove_site_addon`, `approve_site_package_request`, `decline_site_package_request`, `create_site_package` / `update_site_package`, `create_site_addon` / `update_site_addon` (write, Super Admin only). `create_site` requires `site_package_id` (slug or id from `get_setup_options.site_packages`); a new site starts in `enforce`, an adopted app in `observe`. `set_site_package` / `update_site_agreement` put special prices back to the list price when the package or period changes and no new value is passed (`reset_to_list_price` in the answer). Package and add-on tools take `module_limits`. `set_site_module` answers `upgrade_required` with an `upgrade` object when an enforced package does not include the module. See [site-packages.md](site-packages.md).
+`list_site_packages`, `list_site_addons`, `get_site_agreement`, `get_site_usage`, `list_site_package_requests`, `get_site_package_request` (read; never the receipt itself); `push_site_entitlements` (write); `set_site_package`, `remove_site_package` (token ability `danger`), `update_site_agreement`, `add_site_addon`, `remove_site_addon`, `approve_site_package_request`, `decline_site_package_request`, `create_site_package` / `update_site_package`, `create_site_addon` / `update_site_addon` (write, Super Admin only). `create_site` requires `site_package_id` (slug or id from `get_setup_options.site_packages`); a new site starts in `enforce`, an adopted app in `observe`. `set_site_package` / `update_site_agreement` put special prices back to the list price when the package or period changes and no new value is passed (`reset_to_list_price` in the answer). Package and add-on tools take `module_limits`. `set_site_module` answers `upgrade_required` with an `upgrade` object when an enforced package does not include the module. See [site-packages.md](site-packages.md).
 
 ## Scraping credits
 

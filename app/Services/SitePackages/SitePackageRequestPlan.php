@@ -6,14 +6,15 @@ use App\Models\SiteAddon;
 use App\Models\SiteAgreement;
 use App\Models\SitePackage;
 use App\Models\SitePackageRequest;
+use Illuminate\Support\Collection;
 
 /**
  * What approving a request would do, worked out from the agreement and the catalog as
  * they are now: the agreement before and after, special prices that go back to the list
  * price, modules and limits that change, and reasons it cannot be applied.
  *
- * The user decides on this; token() ties the decision to it, so an agreement, price or
- * receipt that changed in the meantime is shown again instead of being applied unseen.
+ * The user decides on this; token() ties the decision to it, so an agreement, price,
+ * catalog item or receipt that changed in the meantime is shown again instead of being applied unseen.
  */
 final class SitePackageRequestPlan
 {
@@ -21,18 +22,22 @@ final class SitePackageRequestPlan
 
     /**
      * @param  SitePackage|null  $package  null = the request asks for add-ons only
+     * @param  array{period?: string}  $terms  agreement terms to write; none when only add-ons are asked
      * @param  array<string, int>  $steps  add-on id => units to add
      * @param  SiteAgreement|null  $now  null = the site has no package
      * @param  list<array{field: string, addon?: string, value: string}>  $resets
+     * @param  list<array{name: string|null, then: array{price: string|null, currency: string|null, period: string}, now: array{price: string|null, currency: string|null, period: string}}>  $priceChanges
      * @param  list<string>  $blockers
      */
     private function __construct(
         public readonly SitePackageRequest $request,
         public readonly ?SitePackage $package,
+        public readonly array $terms,
         public readonly array $steps,
         public readonly ?SiteAgreement $now,
         public readonly ?SiteAgreement $after,
         public readonly array $resets,
+        public readonly array $priceChanges,
         public readonly array $blockers,
     ) {}
 
@@ -71,18 +76,105 @@ final class SitePackageRequestPlan
             $steps[$addon->id] = $row['quantity'];
         }
 
+        $terms = $request->package_slug === null ? [] : ['period' => $request->period];
         $after = null;
         $resets = [];
         if ($site !== null && ($package !== null || $now !== null)) {
             [$after, $resets] = SiteAgreementManager::preview(
                 $site,
                 $now,
-                ['period' => $request->period] + ($package === null ? [] : ['site_package_id' => $package->id]),
+                $terms + ($package === null ? [] : ['site_package_id' => $package->id]),
                 $steps,
             );
         }
 
-        return new self($request, $package, $steps, $now, $after, $resets, $blockers);
+        return new self(
+            $request,
+            $package,
+            $terms,
+            $steps,
+            $now,
+            $after,
+            $resets,
+            self::priceChangesOf($request, $package, $addons, $after->period ?? $request->period),
+            $blockers,
+        );
+    }
+
+    /**
+     * List prices the site saw that are different now: each asked item, then the total
+     * (`name` null) when it is made of more than one unit. Price null = not set.
+     *
+     * @param  Collection<string, SiteAddon>  $addons
+     * @return list<array{name: string|null, then: array{price: string|null, currency: string|null, period: string}, now: array{price: string|null, currency: string|null, period: string}}>
+     */
+    private static function priceChangesOf(SitePackageRequest $request, ?SitePackage $package, Collection $addons, string $period): array
+    {
+        $then = static fn (?string $price, ?string $currency): array => ['price' => $price, 'currency' => $currency, 'period' => $request->period];
+        $now = static fn (?string $price, ?string $currency): array => ['price' => $price, 'currency' => $currency, 'period' => $period];
+
+        $items = [];
+        $wanted = [];
+        if ($package !== null) {
+            $items[] = ['name' => $request->package_name, 'then' => $then($request->package_price, $request->package_currency), 'now' => $now($package->priceFor($period), $package->currency)];
+        }
+        foreach ($request->addons as $row) {
+            $addon = $addons->get($row['id']);
+            if ($addon === null) {
+                continue;
+            }
+            $items[] = ['name' => $row['name'], 'then' => $then($row['unit_price'], $row['currency']), 'now' => $now($addon->priceFor($period), $addon->currency)];
+            $wanted[] = ['addon' => $addon, 'quantity' => $row['quantity']];
+        }
+
+        $changes = array_values(array_filter($items, self::priceDiffers(...)));
+        $units = ($request->package_slug === null ? 0 : 1) + array_sum(array_column($request->addons, 'quantity'));
+        $complete = count($items) === count($request->addons) + ($request->package_slug === null ? 0 : 1);
+        if ($changes !== [] && $units > 1 && $complete) {
+            $quote = SiteAgreementPricing::quote($package, $wanted, $period);
+            $total = ['name' => null, 'then' => $then($request->total, $request->currency), 'now' => $now($quote['total'], $quote['currency'])];
+            if (self::priceDiffers($total)) {
+                $changes[] = $total;
+            }
+        }
+
+        return $changes;
+    }
+
+    /**
+     * @param  array{then: array{price: string|null, currency: string|null, period: string}, now: array{price: string|null, currency: string|null, period: string}}  $row
+     */
+    private static function priceDiffers(array $row): bool
+    {
+        // Without a price on both sides the currency and the period say nothing.
+        return $row['then']['price'] !== $row['now']['price'] || ($row['now']['price'] !== null && $row['then'] !== $row['now']);
+    }
+
+    /** "Liste fiyatı değişti. …" for the page and the confirm window; empty when nothing changed. */
+    public function priceSentence(): string
+    {
+        if ($this->priceChanges === []) {
+            return '';
+        }
+
+        $amount = static fn (array $side): string => $side['price'] === null
+            ? mb_strtolower((string) __('site_packages.no_price'))
+            : Money::format($side['price'], (string) $side['currency']).' '.__('site_packages.card.per_'.($side['period'] === SiteAgreement::PERIOD_YEARLY ? 'year' : 'month'));
+
+        return __('site_package_requests.detail.price_changed').' '.implode(' ', array_map(static fn (array $row): string => (string) __('site_package_requests.detail.price_change', [
+            'name' => $row['name'] ?? __('site_packages.card.total'),
+            'then' => $amount($row['then']),
+            'now' => $amount($row['now']),
+        ]), $this->priceChanges));
+    }
+
+    /** Modules the new package leaves out, and what that means for the ones in use; empty when none. */
+    public function lostSentence(): string
+    {
+        $lost = $this->lostModules();
+
+        return $lost === [] ? '' : __('site_package_requests.detail.lost', ['list' => ModuleCatalog::names($lost)])
+            .' '.__('site_package_requests.detail.lost_'.$this->after?->mode);
     }
 
     public function token(): string
@@ -93,7 +185,22 @@ final class SitePackageRequestPlan
             $this->now === null ? null : [$this->now->mode, ...self::describe($this->now)],
             $this->after === null ? null : self::describe($this->after),
             $this->resets,
+            $this->priceChanges,
+            self::rights($this->now),
+            self::rights($this->after),
         ])), 0, 32);
+    }
+
+    /**
+     * What the CMS would be told to allow; a catalog edit changes it without a new price.
+     *
+     * @return array<int, mixed>|null
+     */
+    private static function rights(?SiteAgreement $agreement): ?array
+    {
+        $entitlements = $agreement === null ? null : SiteEntitlements::forAgreement($agreement);
+
+        return $entitlements === null ? null : [$entitlements->allModules, $entitlements->modules, $entitlements->limits, $entitlements->moduleLimits];
     }
 
     /**

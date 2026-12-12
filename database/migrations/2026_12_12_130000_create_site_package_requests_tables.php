@@ -25,6 +25,7 @@ return new class extends Migration
             $table->string('package_slug', 64)->nullable();
             $table->string('package_name', 120)->nullable();
             $table->decimal('package_price', 12, 2)->nullable();
+            $table->string('package_currency', 3)->nullable();
             $table->json('addons');
             // null = a price was missing, never zero
             $table->decimal('total', 18, 2)->nullable();

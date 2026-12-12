@@ -56,4 +56,9 @@ final class SitePackageRequestException extends RuntimeException
     {
         return new self('rate_limited', 'Bugün çok fazla talep gönderildi. Yarın yeniden deneyin.', 429);
     }
+
+    public static function tooManyReceipts(): self
+    {
+        return new self('rate_limited', 'Bugün çok fazla dekont yüklendi. Yarın yeniden deneyin.', 429);
+    }
 }

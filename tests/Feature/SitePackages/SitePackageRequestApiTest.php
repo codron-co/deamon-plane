@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\SitePackages;
 
+use App\Enums\OpsRole;
 use App\Enums\SiteStatus;
 use App\Http\Middleware\LimitSitePackageBody;
 use App\Models\AuditLog;
@@ -11,6 +12,9 @@ use App\Models\SiteAgreement;
 use App\Models\SitePackageRequest;
 use App\Models\SitePackageRequestReceipt;
 use App\Services\SitePackages\ReceiptFile;
+use App\Services\SitePackages\SiteAgreementManager;
+use App\Services\SitePackages\SitePackageRequestPlan;
+use App\Services\SitePackages\SitePackageRequests;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -309,6 +313,71 @@ class SitePackageRequestApiTest extends SitePackageRequestTestCase
         $this->assertSame($png, base64_decode($request->receipt->content, true));
         $this->assertArrayNotHasKey('content', $request->receipt->toArray());
         $this->assertSame(2, AuditLog::query()->where('action', 'site.package_request.receipt')->count());
+    }
+
+    public function test_the_same_receipt_again_changes_nothing(): void
+    {
+        $this->mailReady();
+        $site = $this->site();
+        $request = $this->ask($site);
+        $this->sendReceipt($site, $request->id, $this->pdf())->assertOk();
+        $before = $request->refresh()->getAttributes();
+
+        $this->travel(2)->hours();
+        $this->sendReceipt($site, $request->id, $this->pdf(), 'baska-ad.pdf')->assertOk()->assertJsonPath('request.status', 'receipt_sent');
+
+        $this->assertSame($before, $request->refresh()->getAttributes());
+        $this->assertSame(1, AuditLog::query()->where('action', 'site.package_request.receipt')->count());
+        $this->assertSame(1, OpsNotification::query()->where('notification_key', 'package_request_receipt')->count());
+    }
+
+    public function test_a_site_sends_ten_receipts_a_day_over_all_its_requests(): void
+    {
+        $site = $this->site();
+        $other = $this->site(['slug' => 'other', 'primary_domain' => 'other.example.test']);
+        $request = $this->ask($site);
+        for ($i = 0; $i < 10; $i++) {
+            if ($i === 5) {
+                // A new request does not start the count again.
+                $this->cms('POST', '/requests/'.$request->id.'/cancel', $site)->assertOk();
+                $request = $this->ask($site);
+                $this->travel(2)->minutes();
+            }
+            $this->sendReceipt($site, $request->id, $this->pdf((string) $i))->assertOk();
+        }
+        $this->travel(2)->minutes();
+
+        $this->sendReceipt($site, $request->id, $this->pdf('11'))->assertStatus(429)->assertJsonPath('error', 'rate_limited');
+        $this->assertSame($this->pdf('9'), base64_decode($request->receipt()->sole()->content, true));
+        // The stored one again is still fine, and another site has its own count.
+        $this->sendReceipt($site, $request->id, $this->pdf('9'))->assertOk();
+        $this->sendReceipt($other, $this->ask($other)->id, $this->pdf())->assertOk();
+
+        $this->travel(25)->hours();
+        $this->sendReceipt($site, $request->id, $this->pdf('11'))->assertOk();
+    }
+
+    public function test_a_cancel_deletes_the_receipt_and_a_decision_keeps_it(): void
+    {
+        $site = $this->site();
+        $cancelled = $this->ask($site);
+        $this->sendReceipt($site, $cancelled->id, $this->pdf())->assertOk();
+        $this->cms('POST', '/requests/'.$cancelled->id.'/cancel', $site)->assertOk()->assertJsonPath('request.has_receipt', false);
+
+        $this->assertSame(0, SitePackageRequestReceipt::query()->count());
+        $this->assertNull($cancelled->refresh()->receipt_name);
+        $this->assertTrue(AuditLog::query()->where('action', 'site.package_request.cancelled')->sole()->after['receipt_deleted']);
+
+        $admin = $this->user(OpsRole::SuperAdmin);
+        foreach (['declined', 'approved'] as $decision) {
+            $request = $this->ask($site);
+            $this->sendReceipt($site, $request->id, $this->pdf($decision))->assertOk();
+            $decision === 'declined'
+                ? app(SitePackageRequests::class)->decline($request, 'Ödeme eksik', $admin, null)
+                : app(SiteAgreementManager::class)->applyRequest($request, SitePackageRequestPlan::for($request->fresh())->token(), $admin, null);
+            $this->assertSame($decision, $request->fresh()->status);
+            $this->assertSame($this->pdf($decision), base64_decode($request->receipt()->sole()->content, true));
+        }
     }
 
     /**
