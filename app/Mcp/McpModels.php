@@ -13,6 +13,7 @@ use App\Models\SiteAddon;
 use App\Models\SiteComailDomain;
 use App\Models\SiteDomain;
 use App\Models\SitePackage;
+use App\Models\SitePackageRequest;
 use App\Models\SiteThemeInstallation;
 use App\Models\Theme;
 use App\Services\Cloudflare\CloudflareAccounts;
@@ -78,6 +79,23 @@ final class McpModels
         }
 
         return $listing;
+    }
+
+    /**
+     * A package request by id or reference (PK-XXXXXX).
+     */
+    public static function packageRequest(mixed $ref): SitePackageRequest
+    {
+        $ref = trim((string) $ref);
+        $request = $ref === '' ? null : SitePackageRequest::query()
+            ->where(fn ($query) => $query->where('reference', strtoupper($ref))->orWhere('id', strtolower($ref)))
+            ->first();
+
+        if (! $request instanceof SitePackageRequest) {
+            throw new McpException("No package request `{$ref}`. Use list_site_package_requests.", 'not_found');
+        }
+
+        return $request;
     }
 
     public static function siteDomain(Site $site, mixed $host): SiteDomain
