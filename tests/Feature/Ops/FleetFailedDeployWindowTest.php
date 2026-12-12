@@ -152,8 +152,9 @@ class FleetFailedDeployWindowTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        // No per-site query anywhere: the whole dashboard is a handful of statements.
-        $this->assertLessThan(25, $queries, 'The fleet dashboard must not scale its query count with the fleet.');
+        // No per-site query anywhere: the whole dashboard is a handful of statements
+        // (one of them counts the waiting package requests for the menu).
+        $this->assertLessThan(26, $queries, 'The fleet dashboard must not scale its query count with the fleet.');
         // Three capped lists of 8: 60 unhealthy, 30 failed-deploy, 60 missing a secret.
         $this->assertSame(24, substr_count($html, 'class="fleet-attention-name"'));
         $this->assertStringContainsString(__('fleet.attention.more', ['count' => 52]), $html);
