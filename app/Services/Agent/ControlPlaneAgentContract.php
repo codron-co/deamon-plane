@@ -100,6 +100,9 @@ final class ControlPlaneAgentContract
      */
     public const ENTITLEMENTS_PATH = '/internal/control/v1/entitlements';
 
+    /** Address of the automation market in Plane (docs/modules/automation-market.md). An older CMS answers 404. */
+    public const AUTOMATION_MARKET_CONFIGURE_PATH = '/internal/control/v1/automation-market/configure';
+
     /**
      * Agent pass: POST issues a one-time browser link that opens a Turnstile-free session
      * (`{ttl_minutes, label}` → `{pass: {url, link_expires_at, expires_at, id}}`), GET lists
@@ -291,6 +294,11 @@ final class ControlPlaneAgentContract
     public static function entitlementsPath(): string
     {
         return self::configuredPath('ops.agent.entitlements_path', self::ENTITLEMENTS_PATH);
+    }
+
+    public static function automationMarketConfigurePath(): string
+    {
+        return self::configuredPath('ops.agent.automation_market_configure_path', self::AUTOMATION_MARKET_CONFIGURE_PATH);
     }
 
     public static function agentPassPath(): string

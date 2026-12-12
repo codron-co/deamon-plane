@@ -2,12 +2,14 @@
 
 namespace App\Services\Sites;
 
+use App\Jobs\ConfigureAutomationMarketJob;
 use App\Jobs\ConfigureSiteMailJob;
 use App\Jobs\PushPlatformMailJob;
 use App\Jobs\PushSiteEntitlementsJob;
 use App\Jobs\PushTrustedIpsJob;
 use App\Models\PlatformMailSetting;
 use App\Models\Site;
+use App\Services\AutomationMarket\AutomationMarketConfigurer;
 use App\Services\SitePackages\SiteEntitlementsDrift;
 use App\Services\TrustedIps\TrustedAgentIpState;
 use Illuminate\Support\Facades\Log;
@@ -26,8 +28,8 @@ use Throwable;
  * DeskRon, Turnstile and CoMail have their own delayed push and hourly reconcile;
  * Search Console / analytics and Instagram are pushed when an operator sets them.
  * Here: the platform SMTP, when the site has a mail server its own SMTP, and the
- * platform trusted agent IP list and the site package (both also after every finished
- * deploy, see dispatchTrustedIps / dispatchEntitlements: an upgraded CMS learns them
+ * platform trusted agent IP list, the site package and the automation market address (all
+ * three also after every finished deploy, see the dispatch* methods: an upgraded CMS learns them
  * without waiting an hour).
  * Each only when the site has not accepted it yet, so a later deploy pushes nothing.
  * ReconcileMailPushJob catches anything this first attempt misses.
@@ -52,6 +54,7 @@ class SiteSettingsAfterDeploy
             }
 
             $this->dispatchEntitlements($site);
+            $this->dispatchAutomationMarket($site);
         } catch (Throwable $exception) {
             // A settings push never fails the deploy that triggered it.
             Log::warning('site.settings_push_dispatch_failed', [
@@ -96,6 +99,25 @@ class SiteSettingsAfterDeploy
             }
         } catch (Throwable $exception) {
             Log::warning('site.entitlements_push_dispatch_failed', [
+                'site_id' => $site->id,
+                'site_slug' => $site->slug,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Any finished deploy: give the CMS the automation market address it does not hold yet.
+     */
+    public function dispatchAutomationMarket(Site $site): void
+    {
+        try {
+            if (AutomationMarketConfigurer::needsPush($site)) {
+                $delay = now()->addSeconds(max(0, (int) config('ops.provision.settings_push_delay_seconds', 60)));
+                ConfigureAutomationMarketJob::dispatch((string) $site->id)->delay($delay);
+            }
+        } catch (Throwable $exception) {
+            Log::warning('site.automation_market_push_dispatch_failed', [
                 'site_id' => $site->id,
                 'site_slug' => $site->slug,
                 'error' => $exception->getMessage(),

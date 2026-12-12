@@ -314,6 +314,15 @@ return [
         'push_spacing_seconds' => 2,
     ],
 
+    // Automation market (docs/modules/automation-market.md). `enabled` is what the CMS is told:
+    // false closes the market on every site with the next configure push.
+    'automation_market' => [
+        'enabled' => (bool) env('OPS_AUTOMATION_MARKET_ENABLED', true),
+        'site_api_ip_per_minute' => 1200,
+        // Sites the hourly net may call for a missing or changed market address.
+        'configure_per_hour' => 10,
+    ],
+
     'coolify' => [
         'base_url' => env('COOLIFY_BASE_URL'),
         'api_token' => env('COOLIFY_API_TOKEN'),

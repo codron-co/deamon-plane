@@ -3,11 +3,14 @@
 namespace App\Providers;
 
 use App\Enums\OpsRole;
+use App\Http\Controllers\Internal\SiteAutomationMarketController;
+use App\Models\AutomationMarketListing;
 use App\Models\CoolifyConnection;
 use App\Models\Site;
 use App\Models\Theme;
 use App\Models\ThemeGitConnection;
 use App\Models\User;
+use App\Policies\AutomationMarketListingPolicy;
 use App\Policies\CoolifyConnectionPolicy;
 use App\Policies\SitePolicy;
 use App\Policies\ThemeGitConnectionPolicy;
@@ -19,6 +22,7 @@ use App\Services\Coolify\CoolifyRateGuard;
 use App\Support\OpsAppearance;
 use App\Support\ProductionDebugGuard;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -48,6 +52,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Theme::class, ThemePolicy::class);
         Gate::policy(ThemeGitConnection::class, ThemeGitConnectionPolicy::class);
         Gate::policy(CoolifyConnection::class, CoolifyConnectionPolicy::class);
+        Gate::policy(AutomationMarketListing::class, AutomationMarketListingPolicy::class);
 
         // Keyed by the bearer token (hashed), so one runaway agent cannot starve another.
         RateLimiter::for('mcp', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.mcp.rate_limit_per_minute', 240))
@@ -65,6 +70,17 @@ class AppServiceProvider extends ServiceProvider
         // Before the signature check: a coarse per-IP ceiling (every CMS shares the Coolify host IP).
         RateLimiter::for('site-comail-ip', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.comail.site_api_ip_per_minute', 1200))
             ->by('site-comail-ip:'.$request->ip()));
+
+        // Automation market site API: the same two ceilings, answered in the market's own error shape.
+        $tooMany = static fn (): JsonResponse => SiteAutomationMarketController::error('rate_limited', 'Çok fazla istek gönderildi. Biraz sonra yeniden deneyin.', 429);
+        RateLimiter::for('site-automation-market', static function (Request $request) use ($tooMany): Limit {
+            $site = $request->attributes->get('mailSite');
+
+            return Limit::perMinute(60)->by('site-automation-market:'.($site instanceof Site ? (string) $site->id : 'ip:'.$request->ip()))->response($tooMany);
+        });
+        RateLimiter::for('site-automation-market-ip', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.automation_market.site_api_ip_per_minute', 1200))
+            ->by('site-automation-market-ip:'.$request->ip())
+            ->response($tooMany));
 
         // Scraping credit ledger (deamon-scraper worker): per-IP ceiling before the token check.
         RateLimiter::for('scraper-api', static fn (Request $request): Limit => Limit::perMinute((int) config('scraper.api_per_minute', 600))

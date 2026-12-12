@@ -13,6 +13,7 @@ use App\Jobs\RevokeComailSmtpPasswordsJob;
 use App\Services\Agent\AgentHealthReason;
 use App\Services\Agent\AgentHealthStatus;
 use App\Services\Agent\ControlPlaneAgentContract;
+use App\Services\AutomationMarket\AutomationMarket;
 use App\Services\Cloudflare\CloudflareHostname;
 use App\Services\Sites\SiteAppHealthReport;
 use App\Services\Sites\SiteFilterVerdict;
@@ -196,6 +197,7 @@ class Site extends Model
         static::deleting(function (Site $site): void {
             if ($site->isForceDeleting()) {
                 RevokeComailSmtpPasswordsJob::dispatchForPurge($site);
+                app(AutomationMarket::class)->siteIsGoing($site);
             }
         });
 
