@@ -1,10 +1,10 @@
 <?php
 
 return [
-    'title' => 'Bot protection',
-    'lede' => 'Protects the site\'s forms and logins against bot and spam submissions with Cloudflare Turnstile. Free. Plane creates the widgets on the Cloudflare account and sends the keys to the site; the site admin can also change the appearance under Settings → Bot Protection.',
+    'title' => 'Form protection',
+    'lede' => 'Protects the site\'s forms and logins against bot and spam submissions with Cloudflare Turnstile. Free. Plane creates the widgets on the Cloudflare account and sends the keys to the site; the site admin can also change the appearance under Settings → Form Protection.',
     'fields' => [
-        'enabled' => 'Bot protection on',
+        'enabled' => 'Form protection on',
         'mode' => 'Appearance',
         'forms' => 'Protected forms',
     ],
@@ -53,14 +53,14 @@ return [
     'actions' => [
         'save' => 'Save and send',
         'sync' => 'Sync again',
-        'enroll' => 'Set up bot protection',
+        'enroll' => 'Set up form protection',
     ],
-    'empty' => 'Bot protection is not set up for this site. Setting it up reserves widgets on Cloudflare and sends the keys to the site.',
+    'empty' => 'Form protection is not set up for this site. Setting it up reserves widgets on Cloudflare and sends the keys to the site.',
     'no_agent' => 'No agent secret: the setting is saved and sent once the site agent is up.',
     'readonly' => 'Operator permission is required to change this.',
     'flash' => [
-        'saved' => 'Bot protection saved; widgets are being synced and sent to the site.',
-        'saved_no_agent' => 'Bot protection saved; it will be sent once the site agent is up.',
+        'saved' => 'Form protection saved; widgets are being synced and sent to the site.',
+        'saved_no_agent' => 'Form protection saved; it will be sent once the site agent is up.',
         'unchanged' => 'No changes.',
         'sync_queued' => 'Widget sync and push queued.',
     ],
@@ -77,7 +77,7 @@ return [
         'timeout' => 'The site did not answer (timeout).',
         'http_error' => 'Could not reach the site.',
         'invalid_response' => 'The site gave an unexpected answer.',
-        'cms_too_old' => 'The site\'s CMS does not support bot protection yet; deploy the current Deamon release.',
+        'cms_too_old' => 'The site\'s CMS does not support form protection yet; deploy the current Deamon release.',
         'signature' => 'Signature rejected (agent secret mismatch).',
         'secret_echoed' => 'The site echoed the secret back; the push was failed for safety.',
         'http_status' => 'The site returned HTTP :status.',

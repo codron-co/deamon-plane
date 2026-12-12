@@ -18,7 +18,7 @@ final class BotShieldResult
     public const BUSY = 'push_in_progress';
 
     /** Log decisions that kept a request away from the site. */
-    public const STOPPED = ['challenge', 'bot_limit', 'bot_block', 'bot_fake'];
+    public const STOPPED = ['challenge', 'visitor_limit', 'bot_limit', 'bot_block', 'bot_fake'];
 
     /** Observe mode: what would have been stopped. */
     public const WOULD_STOP = ['would_challenge', 'would_block'];

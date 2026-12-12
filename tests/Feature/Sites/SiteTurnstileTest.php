@@ -243,7 +243,7 @@ class SiteTurnstileTest extends TestCase
         $this->actingAs($operator)
             ->get(route('ops.sites.show', $site))
             ->assertOk()
-            ->assertSee('Bot koruması')
+            ->assertSee('Form koruması')
             ->assertSee('Deamon · managed · 01')
             ->assertSee('musteri.com.tr')
             ->assertDontSee('secret-')

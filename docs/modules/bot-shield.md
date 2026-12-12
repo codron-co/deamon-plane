@@ -23,7 +23,7 @@ php artisan bot-shield:mode off --all
 
 ## Panel
 
-Site → Altyapı → Bot Koruması. Kart, sekme açılınca CMS'ten okunur (`ops-lazy-panels.js`); sayfa siteyi beklemez. Durdurulan = son 24 saatin `challenge` + `bot_limit` + `bot_block` + `bot_fake` sayısı (`challenge`, kontrol sayfası gören ve sonra geçen ziyaretçiyi de içerir); `observe` kipinde `would_challenge` + `would_block` gösterilir. Kip seçimi onay penceresinden sonra hemen gönderilir, kart yerinde yenilenir.
+Site → Altyapı → Bot Koruması. Kart, sekme açılınca CMS'ten okunur (`ops-lazy-panels.js`); sayfa siteyi beklemez. Durdurulan = son 24 saatin `challenge` + `visitor_limit` + `bot_limit` + `bot_block` + `bot_fake` sayısı (`challenge`, kontrol sayfası gören ve sonra geçen ziyaretçiyi de içerir); `observe` kipinde `would_challenge` + `would_block` gösterilir. Kip seçimi onay penceresinden sonra hemen gönderilir, kart yerinde yenilenir.
 
 ## MCP
 
