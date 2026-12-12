@@ -222,6 +222,7 @@
                 @include('ops.sites._domains')
                 @include('ops.sites._cloudflare')
                 @include('ops.sites._turnstile')
+                @include('ops.sites._bot-shield')
                 @include('ops.sites._two-factor')
                 @include('ops.sites._mail')
                 @include('ops.sites._comail')
@@ -293,5 +294,6 @@
     <script src="{{ asset('js/sites-landing.js') }}?v={{ filemtime(public_path('js/sites-landing.js')) }}" defer></script>
     <script src="{{ asset('js/sites-admins.js') }}?v={{ filemtime(public_path('js/sites-admins.js')) }}" defer></script>
     <script src="{{ asset('js/sites-modules.js') }}?v={{ filemtime(public_path('js/sites-modules.js')) }}" defer></script>
+    <script src="{{ asset('js/sites-bot-shield.js') }}?v={{ filemtime(public_path('js/sites-bot-shield.js')) }}" defer></script>
     <script src="{{ asset('js/ops-lazy-panels.js') }}?v={{ filemtime(public_path('js/ops-lazy-panels.js')) }}" defer></script>
 @endsection

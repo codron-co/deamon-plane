@@ -103,6 +103,12 @@ final class ControlPlaneAgentContract
 
     public const AGENT_PASS_REVOKE_PATH = '/internal/control/v1/agent-pass/revoke';
 
+    /**
+     * Bot shield: GET reads the state, POST `{mode: off|observe|enforce|null}` sets Plane's
+     * override (null = back to the site owner's setting). Older CMS answers 404.
+     */
+    public const BOT_SHIELD_PATH = '/internal/control/v1/bot-shield';
+
     /** CMS 1.2.119+: admin 2FA zorunluluk politikası (GET/POST: required, grace_days). */
     public const TWO_FACTOR_POLICY_PATH = '/internal/control/v1/security/two-factor';
 
@@ -289,6 +295,11 @@ final class ControlPlaneAgentContract
     public static function agentPassRevokePath(): string
     {
         return self::configuredPath('ops.agent.agent_pass_revoke_path', self::AGENT_PASS_REVOKE_PATH);
+    }
+
+    public static function botShieldPath(): string
+    {
+        return self::configuredPath('ops.agent.bot_shield_path', self::BOT_SHIELD_PATH);
     }
 
     public static function adminsPath(): string

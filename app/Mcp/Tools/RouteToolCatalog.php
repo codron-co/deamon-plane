@@ -15,6 +15,7 @@ use App\Models\SiteTurnstile;
 use App\Models\Theme;
 use App\Services\Agent\ControlPlaneAgentContract;
 use App\Services\Agent\SiteAgentPassAgent;
+use App\Services\BotShield\BotShieldMode;
 use App\Services\Cloudflare\CloudflareAccounts;
 use App\Services\Cloudflare\CloudflareDnsRecord;
 use App\Services\Sites\SiteAppHealthFixer;
@@ -43,6 +44,7 @@ final class RouteToolCatalog
             ...self::admins(),
             ...self::comail(),
             ...self::trustedAgentIps(),
+            ...self::botShield(),
         ];
     }
 
@@ -130,6 +132,46 @@ final class RouteToolCatalog
                 ],
                 required: ['site'],
                 params: ['site' => 'site'],
+            ),
+        ];
+    }
+
+    /**
+     * CMS bot shield ("Bot Koruması"): crawler and bot traffic, not the Turnstile forms.
+     *
+     * @return list<RouteTool>
+     */
+    private static function botShield(): array
+    {
+        $mode = ['type' => 'string', 'enum' => BotShieldMode::values(), 'description' => 'off = no checks; observe = only count what would be stopped; enforce = stop bots; auto = remove Plane\'s override, the site owner\'s setting applies.'];
+
+        return [
+            new RouteTool(
+                name: 'get_bot_shield',
+                description: 'Bot shield (Bot Koruması) state. With `site`: read live from that CMS: effective_mode, mode (site owner), plane_mode (Plane override, null = none), level, apply_error, limits, last_24h counts per decision with stopped_24h / would_stop_24h, plus `plane` (last mode Plane asked for and how the push ended). `supported: false` = the CMS is older than the feature. Without `site`: stored push outcome of every live site (operators only), no site is called.',
+                route: 'ops.bot-shield.index',
+                ability: McpToken::ABILITY_READ,
+                properties: ['site' => ['type' => 'string', 'description' => 'Site slug, domain or id; omit for the fleet overview.']],
+                prepare: static fn (array $body): array => filled($body['site'] ?? null)
+                    ? ['site' => (string) McpModels::site((string) $body['site'])->id]
+                    : [],
+            ),
+            new RouteTool(
+                name: 'set_bot_shield',
+                description: 'Set the bot shield mode of one site, now. The CMS writes it to its web server within about a minute (applied_at / apply_error in get_bot_shield). `supported: false` in the answer = older CMS, nothing changed.',
+                route: 'ops.sites.bot-shield.update',
+                ability: McpToken::ABILITY_WRITE,
+                properties: ['site' => self::SITE, 'mode' => $mode],
+                required: ['site', 'mode'],
+                params: ['site' => 'site'],
+            ),
+            new RouteTool(
+                name: 'set_bot_shield_fleet',
+                description: 'Set the bot shield mode of EVERY live site (queued in small groups; follow with get_bot_shield without `site`). Overrides every site owner\'s setting until `auto`. Needs a Super Admin user, a token with the `danger` ability and `confirmed: true` after the user agreed. For one site use set_bot_shield.',
+                route: 'ops.bot-shield.fleet',
+                ability: McpToken::ABILITY_DANGER,
+                properties: ['mode' => $mode, 'confirmed' => self::CONFIRMED],
+                required: ['mode', 'confirmed'],
             ),
         ];
     }

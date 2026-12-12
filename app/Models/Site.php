@@ -153,6 +153,8 @@ class Site extends Model
             'last_health_payload' => 'array',
             'trusted_ips_pushed_at' => 'datetime',
             'trusted_ips_push_failed_at' => 'datetime',
+            'bot_shield_pushed_at' => 'datetime',
+            'bot_shield_push_failed_at' => 'datetime',
             'theme_data_fill_pending_at' => 'datetime',
             'theme_data_filled_at' => 'datetime',
             'health_unhealthy' => 'boolean',

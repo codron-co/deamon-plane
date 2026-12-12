@@ -16,6 +16,7 @@ use App\Models\SiteDomain;
 use App\Models\SiteThemeInstallation;
 use App\Models\Theme;
 use App\Models\User;
+use App\Services\BotShield\BotShieldSwitch;
 use App\Services\Comail\ComailCollector;
 use App\Services\Comail\ComailDirectory;
 use App\Services\Comail\ComailException;
@@ -187,6 +188,8 @@ final class McpPresenter
             ],
             // Platform trusted agent IP list on this site: in_sync | pending | failed | cms_too_old | no_agent_secret | not_set.
             'trusted_ips' => TrustedAgentIpState::siteDetail($site),
+            // Bot shield mode Plane asked for last and how the push ended; live state: get_bot_shield.
+            'bot_shield' => BotShieldSwitch::stored($site),
             'last_failure' => $site->lastFailureMessage(),
             'recent_deployments' => $site->deployments()
                 ->orderByDesc('id')
