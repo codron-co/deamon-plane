@@ -20,6 +20,7 @@ use App\Services\Agent\ControlPlaneAgentContract;
 use App\Services\Agent\SiteAgentPassAgent;
 use App\Services\Cloudflare\CloudflareAccounts;
 use App\Services\Cloudflare\CloudflareDnsRecord;
+use App\Services\SitePackages\Money;
 use App\Services\SitePackages\SiteLimits;
 use App\Services\Sites\SiteAppHealthFixer;
 
@@ -171,7 +172,7 @@ final class RouteToolCatalog
                     'name' => ['type' => 'string', 'description' => 'Display name (pushed to the CMS).'],
                     'domain' => ['type' => 'string', 'description' => 'Primary hostname, e.g. shop.example.com (www is added).'],
                     // Not in `required`: the route's own error lists the packages to choose from.
-                    'site_package_id' => ['type' => 'string', 'description' => 'REQUIRED. Site package slug or id from get_setup_options.site_packages, e.g. kurumsal. The site starts with this package enforced. Ask the user which one.'],
+                    'site_package_id' => ['type' => 'string', 'description' => 'REQUIRED. Site package slug or id from get_setup_options.site_packages, e.g. kurumsal. A new site starts with this package in enforce mode (modules outside it cannot be turned on); an app adopted with placement attach starts in observe. Ask the user which one.'],
                     'aliases' => $hosts,
                     'channel' => ['type' => 'string', 'enum' => config('ops.channels', []), 'default' => 'beta', 'description' => 'CMS release channel (git branch). Customer sites run on beta; alpha is only the test site.'],
                     ...$organisation,
@@ -795,7 +796,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'set_site_module',
-                description: 'Turn one CMS module on or off on a site. On installs it with its dependencies when it is not installed yet (`changed` lists every module that changed); off only disables it, the module\'s data stays. Locked (core) modules cannot be turned off. When the site\'s package is enforced and does not include the module, this answers upgrade_required with the packages and add-ons that do; turning off is never refused. Try it on the test site first.',
+                description: 'Turn one CMS module on or off on a site. On installs it with its dependencies when it is not installed yet (`changed` lists every module that changed); off only disables it, the module\'s data stays. Locked (core) modules cannot be turned off. When the site\'s package is enforced and does not include a module that is off, this answers upgrade_required with the packages and add-ons that do; a module that is already on and turning off are never refused. Try it on the test site first.',
                 route: 'ops.sites.modules.update',
                 ability: McpToken::ABILITY_WRITE,
                 properties: $site + [
@@ -1126,14 +1127,19 @@ final class RouteToolCatalog
     private static function sitePackages(): array
     {
         $site = ['site' => self::SITE];
-        $price = ['type' => ['number', 'null'], 'minimum' => 0];
+        $price = ['type' => ['number', 'null'], 'minimum' => 0, 'maximum' => Money::MAX_AMOUNT];
         $package = ['package' => ['type' => 'string', 'description' => 'Site package slug or id, from list_site_packages.']];
         $addon = ['addon' => ['type' => 'string', 'description' => 'Add-on slug or id, from list_site_addons.']];
         $item = [
             'name' => ['type' => 'string'],
-            'slug' => ['type' => 'string', 'description' => 'lowercase-with-hyphens'],
+            'slug' => ['type' => 'string', 'description' => 'Lowercase letters, numbers, - and _; 64 at most.'],
             'description' => ['type' => ['string', 'null']],
             'modules' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'CMS module slugs (list_site_modules). Replaces the whole list.'],
+            'module_limits' => [
+                'type' => ['object', 'null'],
+                'description' => 'Optional limits of single modules: {"bot-shield": {"crawler_keys": 2, "crawler_daily": null}}; null = unlimited, a key left out = the default of the module. On an add-on: added per unit. Replaces the whole map, {} clears it.',
+                'additionalProperties' => ['type' => 'object', 'additionalProperties' => ['type' => ['integer', 'null'], 'minimum' => 0]],
+            ],
             'price_monthly' => $price + ['description' => 'List price; null = no price set. Only a price the user gave.'],
             'price_yearly' => $price,
             'currency' => ['type' => 'string', 'description' => 'Three letters, default TRY.'],
@@ -1152,9 +1158,10 @@ final class RouteToolCatalog
                 'additionalProperties' => false,
             ],
         ];
+        $reset = 'When the package or the period changes, a special package price or fixed discount that is left out or repeated unchanged goes back to the list price, and a new period also clears special add-on unit prices (a new value in the same call applies; to keep the old amount, set it again in a second call). `reset_to_list_price` lists what was cleared, tell the user.';
         $terms = [
-            'mode' => ['type' => 'string', 'enum' => SiteAgreement::MODES, 'description' => 'observe = nothing is refused; enforce = modules outside the package and records above a limit are refused in the CMS.'],
-            'period' => ['type' => 'string', 'enum' => SiteAgreement::PERIODS],
+            'mode' => ['type' => 'string', 'enum' => SiteAgreement::MODES, 'description' => 'observe = nothing is refused; enforce = modules outside the package cannot be turned on. Limits (pages, products, languages…) are only measured and shown in both modes, never blocked.'],
+            'period' => ['type' => 'string', 'enum' => SiteAgreement::PERIODS, 'description' => 'Changing it puts special prices back to the list price, see the tool description.'],
             'package_price' => $price + ['description' => 'Special package price for this site; null = list price.'],
             'discount_type' => ['type' => 'string', 'enum' => SiteAgreement::DISCOUNTS],
             'discount_value' => ['type' => ['number', 'null'], 'description' => 'Percent (0-100) or amount; required with discount_type percent/fixed.'],
@@ -1178,7 +1185,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'get_site_agreement',
-                description: 'Package, add-ons, terms and calculated total of one site, the resulting modules and limits, the last push to the CMS and usage against the limits. agreement null = no package, nothing is limited. pricing.complete false = a price is missing (pricing.missing), not zero.',
+                description: 'Package, add-ons, terms and calculated total of one site, the resulting modules and limits, the last push to the CMS and usage against the limits. agreement null = no package, modules are not checked. pricing.complete false = a price is missing (pricing.missing), not zero.',
                 route: 'ops.sites.agreement.show',
                 ability: McpToken::ABILITY_READ,
                 properties: $site,
@@ -1196,7 +1203,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'set_site_package',
-                description: 'Give a site a package or move it to another one; add-ons and terms stay. A site without a package starts in observe unless mode says otherwise. Modules and limits are sent to the CMS in the background. Super Admin only; ask the user first.',
+                description: 'Give a site a package or move it to another one; add-ons, percentage discount and dates stay. '.$reset.' A site without a package starts in observe unless mode says otherwise. Modules and limits are sent to the CMS in the background. Super Admin only; ask the user first.',
                 route: 'ops.sites.agreement.store',
                 ability: McpToken::ABILITY_WRITE,
                 properties: $site + $package + $terms,
@@ -1211,7 +1218,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'update_site_agreement',
-                description: 'Change the terms of a site\'s agreement: mode, period, special price, discount, dates, note. Only the fields you pass change. Super Admin only.',
+                description: 'Change the terms of a site\'s agreement: mode, period, special price, discount, dates, note. Only the fields you pass change, with one exception: '.$reset.' Super Admin only.',
                 route: 'ops.sites.agreement.update',
                 ability: McpToken::ABILITY_WRITE,
                 properties: $site + $terms,

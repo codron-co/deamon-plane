@@ -22,8 +22,8 @@ final class SiteLimits
 
     public const MAX = 100_000_000;
 
-    /** Module slugs as the CMS writes them (`product_reviews` has an underscore). */
-    public const MODULE_PATTERN = '/\A[a-z0-9][a-z0-9._-]*\z/';
+    /** Module, package and add-on slugs, the same pattern the CMS checks (`product_reviews` has an underscore; no dots). */
+    public const MODULE_PATTERN = '/\A[a-z0-9][a-z0-9_-]{0,63}\z/';
 
     /**
      * @return list<string>

@@ -151,7 +151,7 @@ Coolify writes the Traefik labels of a compose app at deploy time, so a `docker_
 
 ## Fields
 
-**Site package** (`site_package_id`, id or slug) is required on create and starts the site in `enforce`; later changes are made on the **Paket** card of the site detail, not on the edit form. See [site-packages.md](site-packages.md).
+**Site package** (`site_package_id`, id or slug) is required on create and starts a new site in `enforce`, an attached existing app in `observe`; later changes are made on the **Paket** card of the site detail, not on the edit form. See [site-packages.md](site-packages.md).
 
 Create/edit desired state: `slug`, `name`, `domain` (`sites.primary_domain` + primary `site_domains` row), optional `aliases[]` on the same **or another** registrable apex (a foreign apex gets its own Cloudflare zone; its `zone_id` / status / nameservers live on the `site_domains` row and the detail page lists the NS until the zone is `active`), automatic **www** siblings (`www.{host}` written to `site_domains`, Cloudflare, and Coolify `app` as a comma-separated `https://` list). Coolify generate-domains are not listed. Optional **Cloudflare account** (`sites.cloudflare_setting_id`; also changeable on the site detail Infrastructure tab before **Add to Cloudflare (Free)**), `channel` (`main` \| `beta` \| `alpha` only — no free-typed branch), Coolify **selects** (connection, active server / project / environment / Git source), optional **mail server** (`sites.mail_server_id`, Hostinger credentials; mailbox domains are selected on the site detail Infrastructure tab), optional attach of an existing `codron-co/deamon` app, `notes`. Extra hosts can also be added on site detail (`POST /sites/{site}/domains`).
 

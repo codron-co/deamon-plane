@@ -56,6 +56,8 @@ return new class extends Migration
             $table->unsignedInteger('form_limit')->nullable();
             $table->unsignedInteger('admin_limit')->nullable();
             $table->unsignedInteger('storage_mb')->nullable();
+            // Optional limits of single modules, e.g. {"bot-shield": {"crawler_keys": 2}}; a null value is unlimited.
+            $table->json('module_limits')->nullable();
             // null = no price set yet, never "free"
             $table->decimal('price_monthly', 12, 2)->nullable();
             $table->decimal('price_yearly', 12, 2)->nullable();
@@ -74,6 +76,8 @@ return new class extends Migration
             $table->json('modules');
             // Limit increments per unit, e.g. {"languages": 1} or {"products": 500, "sellable_products": 500}.
             $table->json('limits');
+            // Increments per unit for limits of single modules, same shape as on a package.
+            $table->json('module_limits')->nullable();
             $table->decimal('price_monthly', 12, 2)->nullable();
             $table->decimal('price_yearly', 12, 2)->nullable();
             $table->string('currency', 3)->default('TRY');

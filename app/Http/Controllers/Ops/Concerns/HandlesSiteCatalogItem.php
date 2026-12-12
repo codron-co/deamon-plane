@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Ops\Concerns;
 
 use App\Models\SiteAddon;
 use App\Models\SitePackage;
+use App\Services\SitePackages\ModuleLimits;
+use App\Services\SitePackages\Money;
 use App\Services\SitePackages\SiteLimits;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,10 +30,23 @@ trait HandlesSiteCatalogItem
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
             'modules' => ['nullable', 'array', 'max:200'],
-            'modules.*' => ['string', 'max:64', 'regex:'.SiteLimits::MODULE_PATTERN],
-            'extra_modules' => ['nullable', 'string', 'max:2000', 'regex:/\A[a-z0-9._,\s-]*\z/'],
-            'price_monthly' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999'],
-            'price_yearly' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999'],
+            'modules.*' => ['string', 'regex:'.SiteLimits::MODULE_PATTERN],
+            'extra_modules' => ['nullable', 'string', 'max:2000', static function (string $attribute, mixed $value, Closure $fail): void {
+                $bad = array_filter(self::splitModules($value), static fn (string $slug): bool => preg_match(SiteLimits::MODULE_PATTERN, $slug) !== 1);
+                if ($bad !== []) {
+                    $fail((string) __('site_packages.errors.module_slugs', ['list' => mb_strimwidth(implode(', ', $bad), 0, 200, '…')]));
+                }
+            }],
+            // Lines of text from the form, a map from MCP.
+            'module_limits' => ['nullable', static function (string $attribute, mixed $value, Closure $fail): void {
+                $parsed = is_string($value) ? ModuleLimits::parse($value) : ['limits' => $value, 'error' => null];
+                $problem = $parsed['error'] ?? ModuleLimits::problem($parsed['limits']);
+                if ($problem !== null) {
+                    $fail($problem);
+                }
+            }],
+            'price_monthly' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.Money::MAX_AMOUNT],
+            'price_yearly' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.Money::MAX_AMOUNT],
             'currency' => ['required', 'string', 'size:3', 'alpha:ascii'],
             'is_active' => ['sometimes', 'boolean'],
             'sort' => ['nullable', 'integer', 'min:0', 'max:100000'],
@@ -43,9 +59,31 @@ trait HandlesSiteCatalogItem
      */
     private function modulesFrom(array $validated): array
     {
-        $extra = preg_split('/[\s,]+/', (string) ($validated['extra_modules'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
+        return SiteLimits::cleanModules([...(array) ($validated['modules'] ?? []), ...self::splitModules($validated['extra_modules'] ?? '')]);
+    }
 
-        return SiteLimits::cleanModules([...(array) ($validated['modules'] ?? []), ...($extra === false ? [] : $extra)]);
+    /**
+     * @return list<string>
+     */
+    private static function splitModules(mixed $value): array
+    {
+        $slugs = is_string($value) ? preg_split('/[\s,]+/', $value, -1, PREG_SPLIT_NO_EMPTY) : [];
+
+        return $slugs === false ? [] : $slugs;
+    }
+
+    /**
+     * What to store: null when there are none. Left out of the request = unchanged.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, array<string, int|null>>|null
+     */
+    private function moduleLimitsFrom(array $validated, SitePackage|SiteAddon $item): ?array
+    {
+        $value = array_key_exists('module_limits', $validated) ? $validated['module_limits'] : $item->module_limits;
+        $limits = ModuleLimits::clean(is_string($value) ? ModuleLimits::parse($value)['limits'] : $value);
+
+        return $limits === [] ? null : $limits;
     }
 
     /**

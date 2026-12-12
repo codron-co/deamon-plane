@@ -193,7 +193,7 @@ class SiteEntitlementsTest extends SitePackageTestCase
 
     public function test_an_older_cms_is_recorded_as_unsupported_and_not_retried(): void
     {
-        Http::fake([self::ENTITLEMENTS_URL => Http::response('Not found', 404)]);
+        Http::fake([self::ENTITLEMENTS_URL => Http::response(['message' => 'Not Found'], 404)]);
         $site = $this->site();
 
         $this->agree($site);

@@ -98,12 +98,9 @@ class SiteAddonController extends Controller
     {
         $this->authorize('ops.packages');
 
-        if ($siteAddon->agreementAddons()->exists()) {
+        if (! $this->agreements->deleteCatalogItem($siteAddon, $request->user(), $request->ip())) {
             return $this->refuse($request, (string) __('site_packages.errors.addon_in_use'));
         }
-
-        $this->auditItem($siteAddon, $request, 'site_addon.deleted', $this->snapshot($siteAddon), null);
-        $siteAddon->delete();
 
         return $this->answer($request, route('ops.site-addons.index'), (string) __('site_packages.flash.deleted'));
     }
@@ -121,6 +118,7 @@ class SiteAddonController extends Controller
             'modules' => $addon->moduleSlugs(),
             // Added per unit.
             'limits' => (object) $addon->limitSteps(),
+            'module_limits' => (object) $addon->moduleLimits(),
             // null = no price set
             'price_monthly' => $addon->price_monthly,
             'price_yearly' => $addon->price_yearly,
@@ -138,7 +136,7 @@ class SiteAddonController extends Controller
     private function validated(Request $request, ?SiteAddon $addon): array
     {
         return $request->validate($this->commonRules() + [
-            'slug' => ['required', 'string', 'max:64', 'regex:/\A[a-z0-9][a-z0-9-]*\z/', Rule::unique('site_addons', 'slug')->ignore($addon?->id)],
+            'slug' => ['required', 'string', 'regex:'.SiteLimits::MODULE_PATTERN, Rule::unique('site_addons', 'slug')->ignore($addon?->id)],
             'limits' => ['nullable', 'array:'.implode(',', SiteLimits::keys())],
             'limits.*' => ['nullable', 'integer', 'min:0', 'max:'.SiteLimits::MAX],
         ], [], __('site_packages.fields'));
@@ -154,6 +152,7 @@ class SiteAddonController extends Controller
             'slug' => $validated['slug'],
             'description' => $validated['description'] ?? null,
             'modules' => $this->modulesFrom($validated),
+            'module_limits' => $this->moduleLimitsFrom($validated, $addon),
             'price_monthly' => $validated['price_monthly'] ?? null,
             'price_yearly' => $validated['price_yearly'] ?? null,
             'currency' => strtoupper((string) $validated['currency']),
@@ -169,7 +168,7 @@ class SiteAddonController extends Controller
 
     private function addsSomething(SiteAddon $addon): bool
     {
-        return $addon->moduleSlugs() !== [] || $addon->limitSteps() !== [];
+        return $addon->moduleSlugs() !== [] || $addon->limitSteps() !== [] || $addon->moduleLimits() !== [];
     }
 
     private function refuseEmpty(Request $request): JsonResponse|RedirectResponse

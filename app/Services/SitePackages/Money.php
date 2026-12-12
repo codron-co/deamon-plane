@@ -7,10 +7,16 @@ namespace App\Services\SitePackages;
  */
 final class Money
 {
+    /** Highest price, special price or fixed discount a form or tool may set; fits decimal(12,2). */
+    public const MAX_AMOUNT = 9_999_999.99;
+
+    /** Highest total that is still worked out, in kuruş. Far from the integer limit, also after × 10000 for a percentage. */
+    public const MAX_TOTAL_MINOR = 100_000_000_000_000;
+
     public static function toMinor(string|int|null $amount): ?int
     {
         $amount = trim((string) $amount);
-        if (preg_match('/\A(\d+)(?:\.(\d{1,2}))?\z/', $amount, $parts) !== 1) {
+        if (preg_match('/\A(\d{1,12})(?:\.(\d{1,2}))?\z/', $amount, $parts) !== 1) {
             return null;
         }
 

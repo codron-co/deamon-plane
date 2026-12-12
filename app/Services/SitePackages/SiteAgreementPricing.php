@@ -9,13 +9,14 @@ use App\Models\SitePackage;
  * Total of an agreement for its period: list prices, special prices, discount.
  *
  * A missing price is never counted as zero: the total stays null and `missing`
- * names what has no price. Prices in different currencies are not added up.
+ * names what has no price. Prices in different currencies are not added up, and an
+ * amount above Money::MAX_TOTAL_MINOR is reported as `too_large`, not worked out.
  */
 final class SiteAgreementPricing
 {
     /**
      * @return array{
-     *     period: string, currency: string|null, complete: bool, currency_mismatch: bool, missing: list<string>,
+     *     period: string, currency: string|null, complete: bool, currency_mismatch: bool, too_large: bool, missing: list<string>,
      *     lines: list<array{kind: string, slug: string, name: string, quantity: int, currency: string, list_price: string|null, unit_price: string|null, custom: bool, total: string|null}>,
      *     list_total: string|null, subtotal: string|null, discount: string|null, total: string|null
      * }|null null = no package on the agreement
@@ -51,6 +52,7 @@ final class SiteAgreementPricing
             'currency' => $mismatch ? null : $currencies[0],
             'complete' => $subtotal !== null,
             'currency_mismatch' => $mismatch,
+            'too_large' => ! $mismatch && $missing === [] && $subtotal === null,
             'missing' => $missing,
             'lines' => $lines,
             'list_total' => Money::toDecimal($listTotal),
@@ -77,7 +79,7 @@ final class SiteAgreementPricing
             'list_price' => $list,
             'unit_price' => $unit,
             'custom' => $custom !== null,
-            'total' => $minor === null ? null : Money::toDecimal($minor * $quantity),
+            'total' => $minor === null ? null : Money::toDecimal(self::capped($minor * $quantity)),
         ];
     }
 
@@ -93,10 +95,19 @@ final class SiteAgreementPricing
             if ($minor === null) {
                 return null;
             }
-            $sum += $minor * $line['quantity'];
+            $sum = self::capped($sum + $minor * $line['quantity']);
+            if ($sum === null) {
+                return null;
+            }
         }
 
         return $sum;
+    }
+
+    /** null = too large to work with (PHP turns an integer overflow into a float). */
+    private static function capped(int|float $minor): ?int
+    {
+        return is_int($minor) && $minor <= Money::MAX_TOTAL_MINOR ? $minor : null;
     }
 
     /** Kuruş off the subtotal: percent rounded half up, never more than the subtotal. */

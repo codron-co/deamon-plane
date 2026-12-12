@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SitePackages\ModuleLimits;
 use App\Services\SitePackages\SiteLimits;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property string $slug
  * @property list<string>|null $modules
  * @property array<string, int>|null $limits
+ * @property array<string, array<string, int|null>>|null $module_limits
  * @property string|null $price_monthly
  * @property string|null $price_yearly
  * @property string $currency
@@ -26,13 +28,13 @@ class SiteAddon extends Model
     use HasUlids;
 
     /** What the CMS is told about an add-on; a change here bumps every site that has it. */
-    public const ENTITLEMENT_FIELDS = ['name', 'slug', 'modules', 'limits'];
+    public const ENTITLEMENT_FIELDS = ['name', 'slug', 'modules', 'limits', 'module_limits'];
 
     /**
      * @var list<string>
      */
     protected $fillable = [
-        'name', 'slug', 'description', 'modules', 'limits', 'price_monthly', 'price_yearly', 'currency', 'is_active', 'sort',
+        'name', 'slug', 'description', 'modules', 'limits', 'module_limits', 'price_monthly', 'price_yearly', 'currency', 'is_active', 'sort',
     ];
 
     /**
@@ -43,6 +45,7 @@ class SiteAddon extends Model
         return [
             'modules' => 'array',
             'limits' => 'array',
+            'module_limits' => 'array',
             'price_monthly' => 'decimal:2',
             'price_yearly' => 'decimal:2',
             'is_active' => 'boolean',
@@ -88,6 +91,14 @@ class SiteAddon extends Model
         }
 
         return $steps;
+    }
+
+    /**
+     * @return array<string, array<string, int|null>> module => key => increment per unit, null = makes it unlimited
+     */
+    public function moduleLimits(): array
+    {
+        return ModuleLimits::clean($this->module_limits);
     }
 
     public function priceFor(string $period): ?string

@@ -88,6 +88,8 @@
                             @endif
                         @elseif ($pricing['currency_mismatch'])
                             {{ __('site_packages.card.currency_mismatch') }}
+                        @elseif ($pricing['too_large'])
+                            {{ __('site_packages.card.too_large') }}
                         @else
                             {{ __('site_packages.card.price_missing', ['list' => implode(', ', $pricing['missing'])]) }}
                         @endif
@@ -214,7 +216,7 @@
                 </select>
             </div>
             <div class="field">
-                <label class="field-label" for="agreement-period">{{ __('site_packages.fields.period') }}</label>
+                <label class="field-label" for="agreement-period">{{ __('site_packages.fields.period') }} @include('ops.dashboard._hint', ['text' => __('site_packages.hints.period')])</label>
                 <select id="agreement-period" class="field-input" name="period">
                     @foreach (SiteAgreement::PERIODS as $period)
                         <option value="{{ $period }}" @selected($period === $agreement->period)>{{ __('site_packages.periods.'.$period) }}</option>
@@ -223,7 +225,7 @@
             </div>
             <div class="field">
                 <label class="field-label" for="agreement-price">{{ __('site_packages.fields.package_price') }} @include('ops.dashboard._hint', ['text' => __('site_packages.hints.package_price')])</label>
-                <input id="agreement-price" class="field-input" type="number" name="package_price" step="0.01" min="0" inputmode="decimal" value="{{ $agreement->package_price }}" placeholder="{{ Money::format($entitlements->package->priceFor($agreement->period), $entitlements->package->currency) ?? __('site_packages.no_price') }}">
+                <input id="agreement-price" class="field-input" type="number" name="package_price" step="0.01" min="0" max="{{ Money::MAX_AMOUNT }}" inputmode="decimal" value="{{ $agreement->package_price }}" placeholder="{{ Money::format($entitlements->package->priceFor($agreement->period), $entitlements->package->currency) ?? __('site_packages.no_price') }}">
             </div>
             <div class="field">
                 <label class="field-label" for="agreement-discount-type">{{ __('site_packages.fields.discount_type') }}</label>
@@ -235,7 +237,7 @@
             </div>
             <div class="field" data-package-discount-value @if ($agreement->discount_type === SiteAgreement::DISCOUNT_NONE) hidden @endif>
                 <label class="field-label" for="agreement-discount-value">{{ __('site_packages.fields.discount_value') }}</label>
-                <input id="agreement-discount-value" class="field-input" type="number" name="discount_value" step="0.01" min="0" inputmode="decimal" value="{{ $agreement->discount_value }}">
+                <input id="agreement-discount-value" class="field-input" type="number" name="discount_value" step="0.01" min="0" max="{{ Money::MAX_AMOUNT }}" inputmode="decimal" value="{{ $agreement->discount_value }}">
             </div>
             <div class="field">
                 <label class="field-label" for="agreement-starts">{{ __('site_packages.fields.starts_at') }}</label>
@@ -271,7 +273,7 @@
                         </div>
                         <div class="field">
                             <label class="field-label" for="addon-price-{{ $row->addon->slug }}">{{ __('site_packages.fields.unit_price') }}</label>
-                            <input id="addon-price-{{ $row->addon->slug }}" class="field-input" type="number" name="unit_price" step="0.01" min="0" inputmode="decimal" value="{{ $row->unit_price }}" placeholder="{{ Money::format($row->addon->priceFor($agreement->period), $row->addon->currency) ?? __('site_packages.no_price') }}">
+                            <input id="addon-price-{{ $row->addon->slug }}" class="field-input" type="number" name="unit_price" step="0.01" min="0" max="{{ Money::MAX_AMOUNT }}" inputmode="decimal" value="{{ $row->unit_price }}" placeholder="{{ Money::format($row->addon->priceFor($agreement->period), $row->addon->currency) ?? __('site_packages.no_price') }}">
                         </div>
                         <button type="submit" class="ops-icon-btn is-lg" aria-label="{{ __('site_packages.card.save_addon', ['name' => $row->addon->name]) }}" title="{{ __('site_packages.card.save_addon', ['name' => $row->addon->name]) }}">
                             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>

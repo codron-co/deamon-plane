@@ -124,7 +124,7 @@ final class SiteEntitlementsAgent
         $json = $response->json();
         $json = is_array($json) ? $json : null;
         if ($response->failed() || ($json['ok'] ?? false) !== true || ($json['entitlements']['revision'] ?? null) !== $agreement->revision) {
-            return $this->fail($site, $agreement, self::failureReason($response, $json));
+            return $this->fail($site, $agreement, self::failureReason($site, $agreement, $response, $json));
         }
 
         $this->record($agreement, [
@@ -138,14 +138,20 @@ final class SiteEntitlementsAgent
     }
 
     /**
+     * A 404/405 means "older CMS" only when the CMS itself says so. A site that already
+     * knew packages, or an answer that is not JSON (a proxy while the container restarts),
+     * is a passing fault: `http_404` is retried, `unsupported` is not.
+     *
      * @param  array<string, mixed>|null  $json
      */
-    private static function failureReason(Response $response, ?array $json): string
+    private static function failureReason(Site $site, SiteAgreement $agreement, Response $response, ?array $json): string
     {
         $error = is_string($json['error'] ?? null) ? $json['error'] : null;
 
+        $knowsPackages = $site->supportsEntitlements() || $agreement->pushed_revision !== null;
+
         return match (true) {
-            in_array($response->status(), [404, 405], true) => 'unsupported',
+            in_array($response->status(), [404, 405], true) && $json !== null && ! $knowsPackages => 'unsupported',
             $response->status() === 409 => 'stale_revision',
             $response->status() === 422 && $error !== null => Str::limit(
                 trim($error.': '.(is_string($json['message'] ?? null) ? trim($json['message']) : ''), ': '),

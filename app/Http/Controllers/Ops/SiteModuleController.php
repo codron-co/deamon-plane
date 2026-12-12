@@ -8,6 +8,7 @@ use App\Models\Site;
 use App\Services\Agent\ModuleAgentResult;
 use App\Services\Agent\SiteAgentClient;
 use App\Services\SitePackages\SiteEntitlements;
+use App\Services\SitePackages\SiteLimits;
 use App\Services\SitePackages\SiteModuleGate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Validator;
  * (GET/POST /internal/control/v1/modules). Turning a module on installs it with
  * its dependencies when needed; turning it off only disables it (data kept).
  * Plane stores nothing about modules; every toggle lands in the audit log.
- * A site whose agreement is enforced cannot turn on a module outside its package
+ * A site whose agreement is enforced cannot turn on a module outside its package that is off
  * (docs/modules/site-packages.md); turning off is never refused.
  */
 class SiteModuleController extends Controller
@@ -77,7 +78,7 @@ class SiteModuleController extends Controller
         $this->authorize('update', $site);
 
         $validator = Validator::make($request->all(), [
-            'module' => ['required', 'string', 'max:64', 'regex:/^[a-z0-9][a-z0-9._-]*$/'],
+            'module' => ['required', 'string', 'regex:'.SiteLimits::MODULE_PATTERN],
             'enabled' => ['required', 'boolean'],
         ]);
         if ($validator->fails()) {
@@ -91,10 +92,6 @@ class SiteModuleController extends Controller
 
         $slug = (string) $request->input('module');
         $enabled = $request->boolean('enabled');
-
-        if ($enabled && ($refusal = $this->gate->refusal($site, [$slug])) !== null) {
-            return $this->upgradeRequired($request, $site, $slug, null, $refusal);
-        }
 
         // Read the catalog first: an unknown or core module never reaches the toggle,
         // and the audit row records the state before the change.
@@ -129,8 +126,14 @@ class SiteModuleController extends Controller
 
         $before = ['module' => $slug, 'installed' => $current['installed'], 'enabled' => $current['enabled']];
 
-        // Turning it on would also turn these on: they have to be in the package too.
-        if ($enabled && ($refusal = $this->gate->refusal($site, self::disabledRequirements($catalog->modules, $slug))) !== null) {
+        // A module that is already on stays allowed outside the package: asking for it again
+        // changes nothing, and the CMS accepts it too. Turning one on would also turn on its
+        // dependencies, so those have to be in the package as well.
+        $refusal = ! $enabled ? null : (
+            $this->gate->refusal($site, $current['enabled'] ? [] : [$slug])
+            ?? $this->gate->refusal($site, self::disabledRequirements($catalog->modules, $slug))
+        );
+        if ($refusal !== null) {
             return $this->upgradeRequired($request, $site, $slug, $before, $refusal);
         }
 

@@ -22,6 +22,7 @@ final class SiteEntitlements
      * @param  list<string>  $modules  empty when every module is allowed
      * @param  array<string, int|null>  $limits
      * @param  list<array{slug: string, name: string, quantity: int}>  $addons
+     * @param  array<string, array<string, int|null>>  $moduleLimits
      */
     private function __construct(
         public readonly SiteAgreement $agreement,
@@ -30,6 +31,7 @@ final class SiteEntitlements
         public readonly array $modules,
         public readonly array $limits,
         public readonly array $addons,
+        public readonly array $moduleLimits,
     ) {}
 
     /** null = no package on this site: Plane limits nothing and pushes nothing new. */
@@ -49,6 +51,7 @@ final class SiteEntitlements
         }
 
         $limits = $package->limits();
+        $moduleLimits = $package->moduleLimits();
         $modules = $package->moduleSlugs();
         $addons = [];
 
@@ -66,6 +69,7 @@ final class SiteEntitlements
                     $limits[$key] += $step * $quantity;
                 }
             }
+            $moduleLimits = ModuleLimits::add($moduleLimits, $addon->moduleLimits(), $quantity);
             $addons[] = ['slug' => $addon->slug, 'name' => $addon->name, 'quantity' => $quantity];
         }
 
@@ -76,6 +80,7 @@ final class SiteEntitlements
             $package->all_modules ? [] : SiteLimits::cleanModules($modules),
             $limits,
             $addons,
+            $moduleLimits,
         );
     }
 
@@ -115,6 +120,8 @@ final class SiteEntitlements
             'addons' => $entitlements->addons,
             'modules' => ['all' => $entitlements->allModules, 'slugs' => $entitlements->modules],
             'limits' => $entitlements->limits,
+            // Optional in the contract: left out when there are none, never an empty list.
+            ...($entitlements->moduleLimits === [] ? [] : ['module_limits' => (object) $entitlements->moduleLimits]),
         ];
     }
 }

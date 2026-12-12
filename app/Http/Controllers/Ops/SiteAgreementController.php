@@ -8,6 +8,7 @@ use App\Models\SiteAddon;
 use App\Models\SiteAgreement;
 use App\Models\SitePackage;
 use App\Rules\SelectableSitePackage;
+use App\Services\SitePackages\Money;
 use App\Services\SitePackages\SiteAgreementManager;
 use App\Services\SitePackages\SiteAgreementPricing;
 use App\Services\SitePackages\SiteEntitlements;
@@ -63,13 +64,13 @@ class SiteAgreementController extends Controller
         $validated = $request->validate([
             'site_package_id' => ['required', 'string', new SelectableSitePackage($request->user(), $current)],
             ...$this->termRules($request, $site),
-        ], ['site_package_id.required' => SelectableSitePackage::requiredMessage($request->user())], __('site_packages.fields'));
+        ], ['site_package_id.required' => SelectableSitePackage::requiredMessage($request->user())] + self::termMessages(), __('site_packages.fields'));
 
         $package = SitePackage::findByRef($validated['site_package_id']);
         unset($validated['site_package_id']);
-        $this->agreements->save($site, $package, $validated, $request->user(), $request->ip());
+        $agreement = $this->agreements->save($site, $package, $validated, $request->user(), $request->ip());
 
-        return $this->done($request, $site, (string) __('site_packages.flash.agreement_saved'));
+        return $this->saved($request, $site, $agreement);
     }
 
     /** Terms only; the fields left out stay as they are. */
@@ -81,10 +82,10 @@ class SiteAgreementController extends Controller
             return $this->fail($request, $site, (string) __('site_packages.errors.no_agreement'));
         }
 
-        $validated = $request->validate($this->termRules($request, $site), [], __('site_packages.fields'));
-        $this->agreements->save($site, null, $validated, $request->user(), $request->ip());
+        $validated = $request->validate($this->termRules($request, $site), self::termMessages(), __('site_packages.fields'));
+        $agreement = $this->agreements->save($site, null, $validated, $request->user(), $request->ip());
 
-        return $this->done($request, $site, (string) __('site_packages.flash.agreement_saved'));
+        return $this->saved($request, $site, $agreement);
     }
 
     public function destroy(Request $request, Site $site): JsonResponse|RedirectResponse
@@ -105,7 +106,7 @@ class SiteAgreementController extends Controller
 
         $validated = $request->validate([
             'quantity' => ['sometimes', 'required', 'integer', 'min:1', 'max:10000'],
-            'unit_price' => ['sometimes', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999'],
+            'unit_price' => ['sometimes', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.Money::MAX_AMOUNT],
         ], [], __('site_packages.fields'));
 
         $attached = $site->agreement?->addons()->where('site_addon_id', $siteAddon->id)->exists() ?? false;
@@ -259,6 +260,7 @@ class SiteAgreementController extends Controller
                 'all_modules' => $entitlements->allModules,
                 'modules' => $entitlements->modules,
                 'limits' => $entitlements->limits,
+                'module_limits' => (object) $entitlements->moduleLimits,
                 'missing_requirements' => (object) $entitlements->missingRequirements(),
             ],
             'push' => ! $agreement instanceof SiteAgreement ? null : [
@@ -285,6 +287,32 @@ class SiteAgreementController extends Controller
         ];
     }
 
+    /** Saved; the message names the special prices that went back to the list price. */
+    private function saved(Request $request, Site $site, SiteAgreement $agreement): JsonResponse|RedirectResponse
+    {
+        $message = (string) __('site_packages.flash.agreement_saved');
+        if ($agreement->resetPrices !== []) {
+            $message .= ' '.__('site_packages.flash.prices_reset', ['list' => implode(', ', array_map(
+                static fn (array $reset): string => trim(($reset['addon'] ?? '').' '.__('site_packages.reset_fields.'.$reset['field']))
+                    .' ('.number_format((float) $reset['value'], 2, ',', '.').')',
+                $agreement->resetPrices,
+            ))]);
+        }
+
+        return $this->done($request, $site, $message, ['reset_to_list_price' => $agreement->resetPrices]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function termMessages(): array
+    {
+        return [
+            'starts_at.before_or_equal' => (string) __('site_packages.errors.dates_order'),
+            'ends_at.after_or_equal' => (string) __('site_packages.errors.dates_order'),
+        ];
+    }
+
     /**
      * @return array<string, list<mixed>>
      */
@@ -294,17 +322,20 @@ class SiteAgreementController extends Controller
         // A discount needs its number; switching the type alone must not reuse the old one.
         $value = match (true) {
             $type === SiteAgreement::DISCOUNT_PERCENT => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:100'],
-            $type === SiteAgreement::DISCOUNT_FIXED => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999999'],
+            $type === SiteAgreement::DISCOUNT_FIXED => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:'.Money::MAX_AMOUNT],
             default => ['nullable'],
         };
+
+        $storedEnd = $site->agreement?->ends_at?->toDateString();
 
         return [
             'mode' => ['sometimes', 'required', Rule::in(SiteAgreement::MODES)],
             'period' => ['sometimes', 'required', Rule::in(SiteAgreement::PERIODS)],
-            'package_price' => ['sometimes', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999'],
+            'package_price' => ['sometimes', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.Money::MAX_AMOUNT],
             'discount_type' => ['sometimes', 'required', Rule::in(SiteAgreement::DISCOUNTS)],
             'discount_value' => $request->has('discount_type') || $request->has('discount_value') ? $value : ['sometimes'],
-            'starts_at' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            // Sent alone, the start is checked against the end the agreement already has.
+            'starts_at' => ['sometimes', 'nullable', 'date_format:Y-m-d', ...($storedEnd === null || $request->has('ends_at') ? [] : ['before_or_equal:'.$storedEnd])],
             'ends_at' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:'.$this->startDate($request, $site)],
             'note' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ];
@@ -312,15 +343,23 @@ class SiteAgreementController extends Controller
 
     private function startDate(Request $request, Site $site): string
     {
-        $start = $request->has('starts_at') ? $request->input('starts_at') : $site->agreement?->starts_at?->toDateString();
+        $start = match (true) {
+            $request->has('starts_at') => $request->input('starts_at'),
+            $site->agreement?->isAssigned() ?? false => $site->agreement->starts_at?->toDateString(),
+            // A new agreement starts today.
+            default => now()->toDateString(),
+        };
 
         return is_string($start) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $start) === 1 ? $start : '2000-01-01';
     }
 
-    private function done(Request $request, Site $site, string $message): JsonResponse|RedirectResponse
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function done(Request $request, Site $site, string $message, array $extra = []): JsonResponse|RedirectResponse
     {
         if ($request->expectsJson()) {
-            return response()->json(['ok' => true, 'type' => 'status', 'message' => $message] + self::payload($site));
+            return response()->json(['ok' => true, 'type' => 'status', 'message' => $message] + $extra + self::payload($site));
         }
 
         return redirect()->to(route('ops.sites.show', $site).'#overview')->with('status', $message);

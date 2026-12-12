@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SitePackages\ModuleLimits;
 use App\Services\SitePackages\SiteLimits;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -19,6 +20,7 @@ use Illuminate\Support\Collection;
  * @property string $slug
  * @property bool $all_modules
  * @property list<string>|null $modules
+ * @property array<string, array<string, int|null>>|null $module_limits
  * @property string|null $price_monthly
  * @property string|null $price_yearly
  * @property string $currency
@@ -33,6 +35,7 @@ class SitePackage extends Model
     public const ENTITLEMENT_FIELDS = [
         'name', 'slug', 'all_modules', 'modules', 'page_limit', 'language_limit', 'product_limit',
         'sellable_product_limit', 'blog_post_limit', 'form_limit', 'admin_limit', 'storage_mb',
+        'module_limits',
     ];
 
     /**
@@ -40,8 +43,8 @@ class SitePackage extends Model
      */
     protected $fillable = [
         'name', 'slug', 'description', 'all_modules', 'modules', 'page_limit', 'language_limit', 'product_limit',
-        'sellable_product_limit', 'blog_post_limit', 'form_limit', 'admin_limit', 'storage_mb', 'price_monthly',
-        'price_yearly', 'currency', 'is_internal', 'is_active', 'sort',
+        'sellable_product_limit', 'blog_post_limit', 'form_limit', 'admin_limit', 'storage_mb', 'module_limits',
+        'price_monthly', 'price_yearly', 'currency', 'is_internal', 'is_active', 'sort',
     ];
 
     /**
@@ -60,6 +63,7 @@ class SitePackage extends Model
             'form_limit' => 'integer',
             'admin_limit' => 'integer',
             'storage_mb' => 'integer',
+            'module_limits' => 'array',
             'price_monthly' => 'decimal:2',
             'price_yearly' => 'decimal:2',
             'is_internal' => 'boolean',
@@ -102,6 +106,14 @@ class SitePackage extends Model
     public function moduleSlugs(): array
     {
         return $this->all_modules ? [] : SiteLimits::cleanModules($this->modules ?? []);
+    }
+
+    /**
+     * @return array<string, array<string, int|null>> module => key => limit, null = unlimited
+     */
+    public function moduleLimits(): array
+    {
+        return ModuleLimits::clean($this->module_limits);
     }
 
     public function allowsModule(string $slug): bool

@@ -93,12 +93,9 @@ class SitePackageController extends Controller
     {
         $this->authorize('ops.packages');
 
-        if ($sitePackage->agreements()->exists()) {
+        if (! $this->agreements->deleteCatalogItem($sitePackage, $request->user(), $request->ip())) {
             return $this->refuse($request, (string) __('site_packages.errors.package_in_use'));
         }
-
-        $this->auditItem($sitePackage, $request, 'site_package.deleted', $this->snapshot($sitePackage), null);
-        $sitePackage->delete();
 
         return $this->answer($request, route('ops.site-packages.index'), (string) __('site_packages.flash.deleted'));
     }
@@ -117,6 +114,8 @@ class SitePackageController extends Controller
             'modules' => $package->moduleSlugs(),
             // null = unlimited
             'limits' => $package->limits(),
+            // module => key => limit, null = unlimited
+            'module_limits' => (object) $package->moduleLimits(),
             // null = no price set
             'price_monthly' => $package->price_monthly,
             'price_yearly' => $package->price_yearly,
@@ -137,7 +136,7 @@ class SitePackageController extends Controller
         $limits = array_fill_keys(array_values(SiteLimits::COLUMNS), ['present', 'nullable', 'integer', 'min:0', 'max:'.SiteLimits::MAX]);
 
         return $request->validate($this->commonRules() + $limits + [
-            'slug' => ['required', 'string', 'max:64', 'regex:/\A[a-z0-9][a-z0-9-]*\z/', Rule::unique('site_packages', 'slug')->ignore($package?->id)],
+            'slug' => ['required', 'string', 'regex:'.SiteLimits::MODULE_PATTERN, Rule::unique('site_packages', 'slug')->ignore($package?->id)],
             'all_modules' => ['sometimes', 'boolean'],
             'is_internal' => ['sometimes', 'boolean'],
         ], [], __('site_packages.fields'));
@@ -154,6 +153,7 @@ class SitePackageController extends Controller
             'description' => $validated['description'] ?? null,
             'all_modules' => (bool) ($validated['all_modules'] ?? $package->all_modules ?? false),
             'modules' => $this->modulesFrom($validated),
+            'module_limits' => $this->moduleLimitsFrom($validated, $package),
             'price_monthly' => $validated['price_monthly'] ?? null,
             'price_yearly' => $validated['price_yearly'] ?? null,
             'currency' => strtoupper((string) $validated['currency']),

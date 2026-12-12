@@ -179,6 +179,7 @@ class SiteAgreementOpsTest extends SitePackageTestCase
         Queue::fake();
         $site = $this->site();
         $this->agree($site, 'kurumsal', ['mode' => 'enforce']);
+        $this->fakeModules([$this->module('newsletter-pro')]);
 
         $response = $this->actingAs($this->user(OpsRole::Operator))
             ->postJson(route('ops.sites.modules.update', $site), ['module' => 'newsletter-pro', 'enabled' => true])
@@ -189,7 +190,7 @@ class SiteAgreementOpsTest extends SitePackageTestCase
 
         $this->assertStringContainsString('Kurumsal', $response->json('message'));
         $this->assertStringContainsString('Toplu Mail', $response->json('message'));
-        Http::assertNothingSent();
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'POST');
         $this->assertSame('upgrade_required', AuditLog::query()->where('action', 'site.module.toggle_failed')->firstOrFail()->after['error']);
     }
 
@@ -222,6 +223,23 @@ class SiteAgreementOpsTest extends SitePackageTestCase
         $toggle($site->refresh(), true)->assertOk();
         $this->agree($site, 'kurumsal', ['mode' => 'enforce']);
         $toggle($site->refresh(), false)->assertOk();
+    }
+
+    public function test_a_module_that_is_already_on_outside_the_package_stays_idempotent(): void
+    {
+        Queue::fake();
+        $site = $this->site();
+        $this->agree($site, 'kurumsal', ['mode' => 'enforce']);
+        $this->fakeModules([$this->module('newsletter-pro', enabled: true), $this->module('shipping', enabled: true, requires: ['commerce']), $this->module('commerce')]);
+        $this->actingAs($this->user(OpsRole::Operator));
+
+        $this->postJson(route('ops.sites.modules.update', $site), ['module' => 'newsletter-pro', 'enabled' => true])
+            ->assertOk()->assertJsonPath('changed', [])->assertJsonPath('enabled', true);
+        // On, but a dependency it would switch on is off and outside the package.
+        $this->postJson(route('ops.sites.modules.update', $site), ['module' => 'shipping', 'enabled' => true])
+            ->assertUnprocessable()->assertJsonPath('modules', ['commerce']);
+        // A dot is not part of the contract's slug pattern.
+        $this->postJson(route('ops.sites.modules.update', $site), ['module' => 'shop.x', 'enabled' => true])->assertJsonPath('type', 'validation_error');
     }
 
     public function test_a_refusal_from_the_cms_is_passed_on(): void
@@ -324,6 +342,7 @@ class SiteAgreementOpsTest extends SitePackageTestCase
     {
         Queue::fake();
         $this->agree($this->site(), 'tek-sayfa', ['mode' => 'enforce']);
+        $this->fakeModules([$this->module('commerce')]);
 
         $result = $this->mcp($this->user(OpsRole::Operator), 'set_site_module', ['site' => 'shop', 'module' => 'commerce', 'enabled' => true]);
 

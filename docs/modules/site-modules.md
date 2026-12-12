@@ -27,7 +27,7 @@ Audit (`site.module.enabled`, `site.module.disabled`, `site.module.toggle_failed
 
 ## Package gate
 
-When the site has an enforced package, turning on a module outside it is refused with 422 `upgrade_required` before the CMS is called; the message names the packages and add-ons that open it. A CMS refusal with the same code is shown the same way. Turning off is never refused. See [site-packages.md](site-packages.md#turning-modules-on).
+When the site has an enforced package, turning on a module outside it is refused with 422 `upgrade_required` before the toggle is sent; the message names the packages and add-ons that open it. A CMS refusal with the same code is shown the same way. Turning off, and asking for a module that is already on, is never refused. See [site-packages.md](site-packages.md#turning-modules-on).
 
 ## MCP
 

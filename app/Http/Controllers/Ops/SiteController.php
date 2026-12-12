@@ -558,7 +558,8 @@ class SiteController extends Controller
                 $domains->sync($site, $data['domain'], $data['aliases'] ?? []);
                 $this->applyOrganisation($site, $data);
 
-                if (($data['placement'] ?? 'provision') === 'attach' && filled($data['attach_app_uuid'] ?? null)) {
+                $attached = ($data['placement'] ?? 'provision') === 'attach' && filled($data['attach_app_uuid'] ?? null);
+                if ($attached) {
                     $connection = CoolifyConnection::query()->find($targets['connection_id']);
                     if (! $connection instanceof CoolifyConnection) {
                         throw new SiteProvisionException('Mevcut uygulamayı bağlamak için Coolify bağlantısı seçin.');
@@ -575,11 +576,12 @@ class SiteController extends Controller
                     'ip' => $request->ip(),
                 ]);
 
-                // A new site starts inside its package: refusals are on from day one.
+                // A new site starts inside its package. An app that is already live may use
+                // more than that: it is only watched until somebody decides.
                 $agreements->save(
                     $site,
                     SitePackage::findByRef($data['site_package_id']),
-                    ['mode' => SiteAgreement::MODE_ENFORCE],
+                    ['mode' => $attached ? SiteAgreement::MODE_OBSERVE : SiteAgreement::MODE_ENFORCE],
                     $request->user(),
                     $request->ip(),
                 );

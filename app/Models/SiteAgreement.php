@@ -66,6 +66,14 @@ class SiteAgreement extends Model
     public const PUSH_UNSUPPORTED = 'unsupported';
 
     /**
+     * Special prices the last SiteAgreementManager::save() put back to the list price
+     * because the package or the period changed. Not stored on the row.
+     *
+     * @var list<array{field: string, addon?: string, value: string}>
+     */
+    public array $resetPrices = [];
+
+    /**
      * `revision` and the push columns are written by SiteAgreementManager and
      * SiteEntitlementsAgent only.
      *

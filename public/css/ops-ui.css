@@ -2540,6 +2540,9 @@ a.site-tag:hover {
 .site-package .site-package-qty { flex: 0 0 90px; min-width: 90px; }
 .site-package-remove { margin-top: 4px; }
 .site-package-page + .site-package-remove { margin-top: 28px; }
+.site-package-advanced > summary { width: fit-content; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
+.site-package-advanced[open] > summary { margin-bottom: 10px; }
+.site-package-advanced .field-textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .ops-form-stack.site-package-page { gap: 28px; max-width: 860px; }
 .site-package-page .field,
 .site-package-page .field-input { min-width: 0; max-width: 100%; }
