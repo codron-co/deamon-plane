@@ -46,7 +46,7 @@ Customer site env = bootstrap only (`APP_KEY`, `DB_PASSWORD`, `CONTROL_PLANE_AGE
 
 ## Hard limits
 
-- Multi-tenant SaaS / marketplace / customer theme ZIP upload: out of scope
+- Multi-tenant SaaS / marketplace / customer theme ZIP upload: out of scope. One exception (Emin, 12.12.2026): the automation market, where sites share automation flows (`docs/modules/automation-market.md`)
 - Mailcow: the Plane side is CoMail ([docs/modules/comail.md](docs/modules/comail.md)); the mailcow server itself and other related-infra items: see [docs/related-infra.md](docs/related-infra.md)
 - Never invent CMS modules, theme stacks, or admin Blade/Inertia work here
 - Do not copy CMS `AGENTS.md` or CMS `.agents/skills/**` into this repo
