@@ -1272,6 +1272,59 @@ button.status-chip {
     font-size: 13px;
 }
 
+/* Label / value lines of a confirm window, then one warning per line (data-confirm-rows, data-confirm-notes). */
+.ops-modal-body:has(> .ops-confirm-rows:not([hidden])) {
+    max-height: calc(100vh - 160px);
+    overflow-y: auto;
+}
+
+.ops-confirm-rows {
+    display: grid;
+    margin: 0;
+    font-size: 13px;
+}
+
+.ops-confirm-rows > div {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+    padding: 7px 0;
+    border-top: 1px solid var(--border);
+}
+
+.ops-confirm-rows > div:first-child {
+    border-top: 0;
+}
+
+.ops-confirm-rows dt {
+    color: var(--text-muted);
+}
+
+.ops-confirm-rows dd {
+    margin: 0;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.ops-confirm-notes {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--border);
+    color: var(--warning-text);
+    font-size: 12px;
+    line-height: 1.45;
+    list-style: none;
+    overflow-wrap: anywhere;
+}
+
+.ops-confirm-rows[hidden],
+.ops-confirm-notes[hidden],
+.ops-confirm-message[hidden] {
+    display: none;
+}
+
 .ops-modal-footer {
     display: flex;
     justify-content: flex-end;

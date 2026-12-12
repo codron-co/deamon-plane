@@ -2608,15 +2608,14 @@ a.site-tag:hover {
 .package-request-compare .is-changed td:last-child,
 .package-request-compare .package-request-total td:last-child { color: var(--text); font-weight: 600; }
 .package-request-compare small { display: block; margin-top: 2px; color: var(--text-muted); font-size: 12px; font-weight: 400; }
-.package-request-reset,
-.package-request-lost { margin: 14px 0 0; }
+.package-request-lines { display: grid; gap: 4px; margin: 14px 0 0; list-style: none; }
 .package-request-limits { margin-top: 14px; font-size: 13px; }
 .package-request-limits > summary { width: fit-content; color: var(--text-muted); cursor: pointer; }
 .package-request-limits > summary:hover { color: var(--text); }
 .package-request-limits .site-fact-list { margin-top: 8px; }
 .package-request-note { margin: 0; color: var(--text); font-size: 13px; line-height: 1.55; }
-.package-request-expired { display: block; margin-top: 4px; }
 .package-request-file { display: block; }
+.package-request-expired { display: block; margin-top: 4px; }
 .package-request-download { margin-top: 8px; }
 
 @media (max-width: 900px) {

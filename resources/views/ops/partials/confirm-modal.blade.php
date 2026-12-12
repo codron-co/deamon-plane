@@ -16,6 +16,8 @@
         </div>
         <div class="ops-modal-body">
             <p class="ops-confirm-message" data-ops-confirm-message></p>
+            <dl class="ops-confirm-rows" data-ops-confirm-rows hidden></dl>
+            <ul class="ops-confirm-notes" data-ops-confirm-notes hidden></ul>
         </div>
         <div class="ops-modal-footer">
             <button type="button" class="btn btn-ghost" data-ops-confirm-cancel>{{ __('ops.confirm.cancel') }}</button>

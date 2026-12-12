@@ -274,3 +274,48 @@ test("scrollEdges only reports the edges that hide items", function () {
     assert.deepEqual(contracts.scrollEdges(200, 500, 300), { start: true, end: false });
     assert.deepEqual(contracts.scrollEdges(NaN, undefined, 300), { start: false, end: false });
 });
+
+test("confirmRows and confirmNotes keep only text and survive broken JSON", function () {
+    assert.deepEqual(
+        contracts.confirmRows('[["Site","Acme"],["Empty",""],["One"],["Number",3],"x",null,["a","b","c"]]'),
+        [["Site", "Acme"]]
+    );
+    assert.deepEqual(contracts.confirmNotes('["Price changed",""," ",4,["x"]]'), ["Price changed"]);
+    ["", undefined, "{", "null", '{"0":["a","b"]}', '"text"'].forEach(function (json) {
+        assert.deepEqual(contracts.confirmRows(json), []);
+        assert.deepEqual(contracts.confirmNotes(json), []);
+    });
+});
+
+test("renderConfirmDetails sets outside text as text, and clears the last window", function () {
+    const element = function (tagName) {
+        return {
+            tagName: tagName,
+            children: [],
+            textContent: "",
+            hidden: true,
+            append: function () { this.children.push.apply(this.children, arguments); },
+            replaceChildren: function () { this.children = Array.from(arguments); },
+            set innerHTML(value) { throw new Error("innerHTML: " + value); },
+            insertAdjacentHTML: function () { throw new Error("insertAdjacentHTML"); },
+        };
+    };
+    const doc = { createElement: element };
+    const rows = element("dl");
+    const notes = element("ul");
+    const name = "<img src=x onerror=alert(1)>";
+
+    contracts.renderConfirmDetails(doc, rows, notes, [["Site", name], ["Total", "5 TRY"]], [name]);
+    assert.equal(rows.hidden, false);
+    assert.equal(notes.hidden, false);
+    assert.deepEqual(
+        rows.children.map(function (line) {
+            return line.children.map(function (cell) { return [cell.tagName, cell.textContent]; });
+        }),
+        [[["dt", "Site"], ["dd", name]], [["dt", "Total"], ["dd", "5 TRY"]]]
+    );
+    assert.deepEqual(notes.children.map(function (item) { return [item.tagName, item.textContent]; }), [["li", name]]);
+
+    contracts.renderConfirmDetails(doc, rows, notes, [], []);
+    assert.deepEqual([rows.hidden, rows.children, notes.hidden, notes.children], [true, [], true, []]);
+});

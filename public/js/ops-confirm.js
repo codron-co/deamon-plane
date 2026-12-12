@@ -9,6 +9,9 @@
     const panel = modal.querySelector('[data-ops-confirm-panel]');
     const titleEl = modal.querySelector('[data-ops-confirm-title]');
     const messageEl = modal.querySelector('[data-ops-confirm-message]');
+    const rowsEl = modal.querySelector('[data-ops-confirm-rows]');
+    const notesEl = modal.querySelector('[data-ops-confirm-notes]');
+    const contracts = window.PlaneOpsContracts;
     const acceptBtn = modal.querySelector('[data-ops-confirm-accept]');
     const cancelTriggers = modal.querySelectorAll('[data-ops-confirm-cancel]');
 
@@ -35,6 +38,8 @@
      * @param {{
      *   title?: string,
      *   message?: string,
+     *   rows?: Array<[string, string]>,
+     *   notes?: string[],
      *   confirmLabel?: string,
      *   danger?: boolean,
      * }} options
@@ -42,12 +47,16 @@
      */
     const ask = (options = {}) => {
         const title = options.title || 'Confirm';
-        const message = options.message || 'Do you want to continue?';
+        const rows = options.rows || [];
+        // Label / value lines speak for themselves; the stock question is for a window without them.
+        const message = options.message || (rows.length > 0 ? '' : 'Do you want to continue?');
         const confirmLabel = options.confirmLabel || (options.danger === false ? 'Confirm' : 'Delete');
         const danger = options.danger !== false;
 
         titleEl.textContent = title;
         messageEl.textContent = message;
+        messageEl.hidden = message === '';
+        contracts.renderConfirmDetails(document, rowsEl, notesEl, rows, options.notes || []);
         acceptBtn.textContent = confirmLabel;
         acceptBtn.classList.toggle('btn-danger', danger);
         acceptBtn.classList.toggle('btn-primary', ! danger);
@@ -123,12 +132,15 @@
     const readConfirmOptions = (form, source) => {
         const explicitMessage = source.dataset.confirm || '';
         const isDelete = isDeleteForm(form);
+        const rows = contracts.confirmRows(source.dataset.confirmRows);
 
         return {
             title: source.dataset.confirmTitle || (isDelete ? 'Delete site' : 'Confirm'),
-            message: explicitMessage || (isDelete
+            message: explicitMessage || (rows.length > 0 ? '' : (isDelete
                 ? 'Soft-delete this site? Coolify is not contacted.'
-                : 'Do you want to continue?'),
+                : 'Do you want to continue?')),
+            rows,
+            notes: contracts.confirmNotes(source.dataset.confirmNotes),
             confirmLabel: source.dataset.confirmLabel || (isDelete ? 'Delete' : 'Confirm'),
             danger: source.dataset.confirmDanger !== 'false',
         };

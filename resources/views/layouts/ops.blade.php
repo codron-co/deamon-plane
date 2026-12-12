@@ -290,7 +290,7 @@
     @include('ops.partials.shortcuts-overlay')
     @include('ops.partials.palette')
     <script src="{{ asset('js/ops-contracts.js') }}?v={{ filemtime(public_path('js/ops-contracts.js')) }}" defer></script>
-    <script src="{{ asset('js/ops-confirm.js') }}" defer></script>
+    <script src="{{ asset('js/ops-confirm.js') }}?v={{ filemtime(public_path('js/ops-confirm.js')) }}" defer></script>
     <script src="{{ asset('js/ops-ui.js') }}?v={{ filemtime(public_path('js/ops-ui.js')) }}" defer></script>
     <script src="{{ asset('js/ops-jobs.js') }}?v={{ filemtime(public_path('js/ops-jobs.js')) }}" defer></script>
     <script src="{{ asset('js/ops-async.js') }}?v={{ filemtime(public_path('js/ops-async.js')) }}" defer></script>

@@ -442,7 +442,61 @@
         return order;
     };
 
+    const parseList = function (json) {
+        try {
+            const list = JSON.parse(json || "[]");
+
+            return Array.isArray(list) ? list : [];
+        } catch (error) {
+            return [];
+        }
+    };
+
+    const isText = function (value) {
+        return typeof value === "string" && value.trim() !== "";
+    };
+
+    /** data-confirm-rows: [["Site", "Acme"], …]. Anything else in it is dropped. */
+    const confirmRows = function (json) {
+        return parseList(json).filter(function (row) {
+            return Array.isArray(row) && row.length === 2 && row.every(isText);
+        });
+    };
+
+    /** data-confirm-notes: ["One warning", …]. */
+    const confirmNotes = function (json) {
+        return parseList(json).filter(isText);
+    };
+
+    /**
+     * Fill the confirm window's <dl> and <ul>. The values come from outside (site and
+     * package names), so they are only ever set as text.
+     */
+    const renderConfirmDetails = function (doc, rowsEl, notesEl, rows, notes) {
+        rowsEl.replaceChildren.apply(rowsEl, rows.map(function (row) {
+            const line = doc.createElement("div");
+            const label = doc.createElement("dt");
+            const value = doc.createElement("dd");
+            label.textContent = row[0];
+            value.textContent = row[1];
+            line.append(label, value);
+
+            return line;
+        }));
+        notesEl.replaceChildren.apply(notesEl, notes.map(function (note) {
+            const item = doc.createElement("li");
+            item.textContent = note;
+
+            return item;
+        }));
+        rowsEl.hidden = rows.length === 0;
+        notesEl.hidden = notes.length === 0;
+    };
+
     return {
+        confirmRows: confirmRows,
+        confirmNotes: confirmNotes,
+        renderConfirmDetails: renderConfirmDetails,
         toolbarUrl: toolbarUrl,
         moveColumnKey: moveColumnKey,
         pickerColumnOrder: pickerColumnOrder,

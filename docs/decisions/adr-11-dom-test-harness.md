@@ -35,7 +35,7 @@ Closed-over logic inside IIFEs:
 | `ops-jobs.js` | `advanceBackoff()` tiers; `document.hidden` skips `schedulePoll()`; chained `setTimeout` (not `setInterval`); row patch vs rebuild |
 | `ops-ui.js` | `scope()` / `syncConfirm()` (`__COUNT__` / `__TARGET__`); `PlaneUI.refresh()` re-arms after a region swap |
 | `ops-list.js` | `toolbarUrl()` drops empties; `fetch` + `replaceState` vs handing the URL to the browser |
-| `ops-confirm.js` | focus trap, Escape / outside click, submitter `requestSubmit` |
+| `ops-confirm.js` | label / value lines (`data-confirm-rows`, `data-confirm-notes`: JSON, set as text only; `confirmRows` / `renderConfirmDetails` are in `ops-contracts.js` and tested), focus trap, Escape / outside click, submitter `requestSubmit` |
 | `ops-shortcuts.js` / `ops-palette.js` | `isTyping`, `confirmOpen`, arrow / Enter, `Ctrl/⌘+K` from a field |
 
 `ConfirmMatrixTest` is a server-rendered attribute walker. It is not a JS runner and must not be stretched into one.

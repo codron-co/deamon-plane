@@ -150,31 +150,74 @@ final class SitePackageRequestPlan
         return $row['then']['price'] !== $row['now']['price'] || ($row['now']['price'] !== null && $row['then'] !== $row['now']);
     }
 
-    /** "Liste fiyatı değişti. …" for the page and the confirm window; empty when nothing changed. */
-    public function priceSentence(): string
+    /**
+     * "Liste fiyatı değişti: 28.500 → 34.500 TRY / yıl", one line per change with the total
+     * first; empty when nothing changed. Brief = the total says it all when there is one.
+     *
+     * @return list<string>
+     */
+    public function priceLines(bool $brief = false): array
     {
-        if ($this->priceChanges === []) {
-            return '';
+        $lines = [];
+        foreach ($this->priceChanges as $row) {
+            $line = (string) __('site_package_requests.detail.price_'.($row['name'] === null ? 'total' : 'item'), [
+                'name' => $row['name'],
+                'change' => self::priceChange($row['then'], $row['now']),
+            ]);
+            if ($row['name'] !== null) {
+                $lines[] = $line;
+            } elseif ($brief) {
+                return [$line];
+            } else {
+                array_unshift($lines, $line);
+            }
         }
 
-        $amount = static fn (array $side): string => $side['price'] === null
-            ? mb_strtolower((string) __('site_packages.no_price'))
-            : Money::format($side['price'], (string) $side['currency']).' '.__('site_packages.card.per_'.($side['period'] === SiteAgreement::PERIOD_YEARLY ? 'year' : 'month'));
-
-        return __('site_package_requests.detail.price_changed').' '.implode(' ', array_map(static fn (array $row): string => (string) __('site_package_requests.detail.price_change', [
-            'name' => $row['name'] ?? __('site_packages.card.total'),
-            'then' => $amount($row['then']),
-            'now' => $amount($row['now']),
-        ]), $this->priceChanges));
+        return $lines;
     }
 
-    /** Modules the new package leaves out, and what that means for the ones in use; empty when none. */
-    public function lostSentence(): string
+    /**
+     * @param  array{price: string|null, currency: string|null, period: string}  $then
+     * @param  array{price: string|null, currency: string|null, period: string}  $now
+     */
+    private static function priceChange(array $then, array $now): string
+    {
+        $unit = static fn (array $side): string => $side['currency'].' '.__('site_packages.card.per_'.($side['period'] === SiteAgreement::PERIOD_YEARLY ? 'year' : 'month'));
+        $amount = static fn (array $side): string => $side['price'] === null
+            ? mb_strtolower((string) __('site_packages.no_price'))
+            : Money::short($side['price']).' '.$unit($side);
+        // The unit is written once when both sides have the same one.
+        $same = $then['price'] !== null && $now['price'] !== null && $unit($then) === $unit($now);
+
+        return ($same ? Money::short($then['price']) : $amount($then)).' → '.$amount($now);
+    }
+
+    /**
+     * Special prices that go back to the list price and a fixed discount that ends, one line each.
+     *
+     * @return list<string>
+     */
+    public function resetLines(): array
+    {
+        return array_map(static fn (array $reset): string => (string) __('site_package_requests.detail.reset_'.$reset['field'], [
+            'name' => $reset['addon'] ?? '',
+            'amount' => Money::short($reset['value']),
+        ]), $this->resets);
+    }
+
+    /**
+     * Modules the new package leaves out, then what that means for the ones in use; empty when none.
+     *
+     * @return list<string>
+     */
+    public function lostLines(): array
     {
         $lost = $this->lostModules();
 
-        return $lost === [] ? '' : __('site_package_requests.detail.lost', ['list' => ModuleCatalog::names($lost)])
-            .' '.__('site_package_requests.detail.lost_'.$this->after?->mode);
+        return $lost === [] ? [] : [
+            (string) __('site_package_requests.detail.lost', ['list' => ModuleCatalog::names($lost)]),
+            (string) __('site_package_requests.detail.lost_'.$this->after?->mode),
+        ];
     }
 
     public function token(): string

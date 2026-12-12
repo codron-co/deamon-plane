@@ -9,6 +9,7 @@ use App\Models\McpToken;
 use App\Models\Site;
 use App\Models\SiteAgreement;
 use App\Models\SitePackageRequest;
+use App\Models\User;
 use App\Services\SitePackages\SiteAgreementManager;
 use App\Services\SitePackages\SitePackageRequestPlan;
 use App\Services\SitePackages\SitePackageRequestRefused;
@@ -71,7 +72,11 @@ class SitePackageRequestOpsTest extends SitePackageRequestTestCase
         $admin = $this->user(OpsRole::SuperAdmin);
 
         $this->actingAs($admin)->get(route('ops.site-package-requests.show', $request))->assertOk()
-            ->assertSee(sprintf('%s (800,00), %s (50,00), Ek Dil %s (100,00)', __('site_packages.reset_fields.package_price'), __('site_packages.reset_fields.discount_value'), __('site_packages.reset_fields.unit_price')))
+            ->assertSeeInOrder([
+                '<li>'.__('site_package_requests.detail.reset_package_price', ['amount' => '800']).'</li>',
+                '<li>'.__('site_package_requests.detail.reset_discount_value', ['amount' => '50']).'</li>',
+                '<li>'.__('site_package_requests.detail.reset_unit_price', ['name' => 'Ek Dil', 'amount' => '100']).'</li>',
+            ], false)
             ->assertDontSee('site_package_requests.', false);
         // Looking changes nothing.
         $this->assertSame('800.00', $this->agreement($site)->package_price);
@@ -125,23 +130,70 @@ class SitePackageRequestOpsTest extends SitePackageRequestTestCase
         $this->package('kurumsal-plus')->update(['price_monthly' => '3000.00']);
         app()->setLocale('tr');
         $admin->forceFill(['locale' => 'tr'])->save();
-        $sentence = 'Liste fiyatı talepten sonra değişti. Kurumsal+: talep anında 2.000,00 TRY / ay, şimdi 3.000,00 TRY / ay. Toplam: talep anında 2.301,00 TRY / ay, şimdi 3.301,00 TRY / ay.';
-        $html = $this->actingAs($admin)->get($show)->assertOk()->getContent();
-        // On the page and in the confirm window.
-        $this->assertSame(2, substr_count($html, $sentence));
+        $total = 'Liste fiyatı değişti: 2.301 → 3.301 TRY / ay';
+        $item = 'Kurumsal+ liste fiyatı: 2.000 → 3.000 TRY / ay';
+        $this->actingAs($admin)->get($show)->assertOk()
+            ->assertSeeInOrder(['<li data-package-request-repriced>'.$total.'</li>', '<li data-package-request-repriced>'.$item.'</li>'], false);
+        // The total alone says it in the confirm window.
+        $this->assertSame([$total], $this->confirmWindow($admin, $request)['notes']);
 
         $change = $this->mcp($admin, 'get_site_package_request', ['request' => $request->reference])['structuredContent']['change'];
         $this->assertSame(['name' => 'Kurumsal+', 'then' => ['price' => '2000.00', 'currency' => 'TRY', 'period' => 'monthly'], 'now' => ['price' => '3000.00', 'currency' => 'TRY', 'period' => 'monthly']], $change['list_price_changes'][0]);
         $this->assertSame(['total', '2301.00', '3301.00'], [$change['list_price_changes'][1]['name'], $change['list_price_changes'][1]['then']['price'], $change['list_price_changes'][1]['now']['price']]);
-        $this->assertStringContainsString('2.000,00', $change['list_price_note']);
+        $this->assertSame($total."\n".$item, $change['list_price_note']);
 
         $this->actingAs($admin)->post(route('ops.site-package-requests.approve', $request), ['seen' => $seen])->assertSessionHas('error');
 
         // A price taken away is "not set", not zero; another currency is a change too.
         $this->package('kurumsal-plus')->update(['price_monthly' => null]);
-        $this->assertStringContainsString('şimdi fiyat girilmedi.', SitePackageRequestPlan::for($request->fresh())->priceSentence());
+        $this->assertSame('Kurumsal+ liste fiyatı: 2.000 TRY / ay → fiyat girilmedi', SitePackageRequestPlan::for($request->fresh())->priceLines()[1]);
         $this->package('kurumsal-plus')->update(['price_monthly' => '2000.00', 'currency' => 'USD']);
-        $this->assertStringContainsString('şimdi 2.000,00 USD / ay.', SitePackageRequestPlan::for($request->fresh())->priceSentence());
+        $this->assertContains('Kurumsal+ liste fiyatı: 2.000 TRY / ay → 2.000 USD / ay', SitePackageRequestPlan::for($request->fresh())->priceLines());
+    }
+
+    public function test_the_confirm_window_lists_the_change_line_by_line(): void
+    {
+        $this->prices();
+        app()->setLocale('tr');
+        $admin = $this->user(OpsRole::SuperAdmin);
+        $admin->forceFill(['locale' => 'tr'])->save();
+        $site = $this->site(['name' => 'Acme "<b>İnşaat</b>" & Oğulları']);
+        $this->agree($site, 'kurumsal', ['package_price' => '800.00', 'discount_type' => 'percent', 'discount_value' => '10']);
+        app(SiteAgreementManager::class)->saveAddon($site, $this->addon('ek-dil'), ['quantity' => 1], null, null);
+        $request = $this->ask($site, 'kurumsal-plus', ['ek-dil' => 2]);
+
+        $window = $this->confirmWindow($admin, $request);
+        // 2.000 + 3 x 150,50, less 10%: what the "after" column shows, not the list price of the request.
+        $this->assertSame([
+            ['Site', 'Acme "<b>İnşaat</b>" & Oğulları'],
+            ['Paket', 'Kurumsal+'],
+            ['Eklenti', "Ek Dil\u{00A0}+2"],
+            ['Dönem', 'Aylık'],
+            ['Toplam', '2.206,35 TRY / ay'],
+        ], $window['rows']);
+        $this->assertSame(['Özel paket fiyatı (800) liste fiyatına döner'], $window['notes']);
+        $this->actingAs($admin)->get(route('ops.site-package-requests.show', $request))->assertDontSee('<b>İnşaat</b>', false);
+        $this->cms('POST', '/requests/'.$request->id.'/cancel', $site)->assertOk();
+
+        // Add-ons alone: no package line.
+        $window = $this->confirmWindow($admin, $this->ask($site, null, ['ek-dil' => 1]));
+        $this->assertSame(['Site', 'Eklenti', 'Dönem', 'Toplam'], array_column($window['rows'], 0));
+        $this->assertSame([], $window['notes']);
+    }
+
+    /**
+     * @return array{rows: list<array{string, string}>, notes: list<string>}
+     */
+    private function confirmWindow(User $user, SitePackageRequest $request): array
+    {
+        $html = (string) $this->actingAs($user)->get(route('ops.site-package-requests.show', $request))->assertOk()->getContent();
+        $read = static function (string $attribute) use ($html): array {
+            preg_match('/ '.$attribute.'="([^"]*)"/', $html, $found);
+
+            return json_decode(html_entity_decode($found[1] ?? '', ENT_QUOTES | ENT_HTML5), true, flags: JSON_THROW_ON_ERROR);
+        };
+
+        return ['rows' => $read('data-confirm-rows'), 'notes' => $read('data-confirm-notes')];
     }
 
     public function test_a_catalog_edit_while_the_page_is_open_is_shown_before_it_applies(): void
@@ -180,8 +232,10 @@ class SitePackageRequestOpsTest extends SitePackageRequestTestCase
             $this->agree($site, 'kurumsal-plus', ['mode' => $mode]);
             $request = $this->ask($site, 'kurumsal');
 
-            $html = $this->actingAs($this->user(OpsRole::SuperAdmin))->get(route('ops.site-package-requests.show', $request))->assertOk()->getContent();
-            $this->assertSame(2, substr_count($html, e(__('site_package_requests.detail.lost_'.$mode))));
+            $line = __('site_package_requests.detail.lost_'.$mode);
+            $admin = $this->user(OpsRole::SuperAdmin);
+            $this->actingAs($admin)->get(route('ops.site-package-requests.show', $request))->assertOk()->assertSee('<li>'.e($line).'</li>', false);
+            $this->assertSame($line, last($this->confirmWindow($admin, $request)['notes']));
         }
     }
 

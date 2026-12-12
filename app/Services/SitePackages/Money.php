@@ -37,4 +37,12 @@ final class Money
             ? null
             : number_format(intdiv($minor, 100), 0, ',', '.').','.str_pad((string) ($minor % 100), 2, '0', STR_PAD_LEFT).' '.$currency;
     }
+
+    /** 1.234 TRY, and 1.234,50 TRY when there are kuruş. Without a currency the number alone. */
+    public static function short(string|int|null $amount, string $currency = ''): ?string
+    {
+        $text = self::format($amount, $currency);
+
+        return $text === null ? null : trim(str_replace(',00 ', ' ', $text));
+    }
 }
