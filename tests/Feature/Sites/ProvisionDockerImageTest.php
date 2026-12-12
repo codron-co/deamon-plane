@@ -28,7 +28,7 @@ use Tests\TestCase;
 /**
  * A new site is a Coolify "Docker Image" app (ops.deamon.provision_pack), set up like
  * tools/ops/deamon-image/to-dockerimage.sh: image on the channel's newest built commit,
- * compose constants as env, three volumes, domains + Deamon labels, then the usual flow.
+ * compose constants as env, the persistent volumes, domains + Deamon labels, then the usual flow.
  */
 class ProvisionDockerImageTest extends TestCase
 {
@@ -151,7 +151,7 @@ class ProvisionDockerImageTest extends TestCase
         $this->assertArrayHasKey('REDIS_HOST', $this->env);
         $this->assertArrayHasKey('CONTROL_PLANE_AGENT_SECRET', $this->env);
 
-        // Three named persistent volumes.
+        // Named persistent volumes. No theme-data: the newest built image may not own it yet.
         $this->assertSame([
             ['name' => 'deamon-storage', 'mount_path' => '/var/www/html/storage/app/public'],
             ['name' => 'deamon-private', 'mount_path' => '/var/www/html/storage/app/private'],
@@ -196,6 +196,48 @@ class ProvisionDockerImageTest extends TestCase
         Http::assertNotSent(fn (Request $r): bool => $r->method() === 'POST' && str_contains($r->url(), '/api/v1/applications/dockerimage'));
         Http::assertNotSent(fn (Request $r): bool => $r->method() === 'POST' && str_ends_with($r->url(), '/storages'));
         Http::assertSent(fn (Request $r): bool => $r->method() === 'PATCH' && isset($r->data()['custom_labels']));
+    }
+
+    public function test_the_theme_data_volume_is_only_provisioned_once_it_is_switched_on(): void
+    {
+        $this->fakeCoolify();
+        $old = $this->draftSite();
+        $this->actingAs($this->user())->post(route('ops.sites.provision', $old));
+
+        $this->assertSame(SiteStatus::Active, $old->fresh()->status);
+        $this->assertNotContains('deamon-theme-data', array_column($this->storages, 'name'));
+        $this->assertNull($old->fresh()->theme_data_fill_pending_at);
+    }
+
+    public function test_switched_on_a_new_app_gets_the_theme_data_volume_and_waits_for_the_fill(): void
+    {
+        config(['ops.deamon.docker_image.theme_data_volume.provision' => true]);
+        $this->fakeCoolify();
+        $site = $this->draftSite();
+
+        $this->actingAs($this->user())->post(route('ops.sites.provision', $site));
+
+        $this->assertSame(SiteStatus::Active, $site->fresh()->status);
+        $this->assertContains(['name' => 'deamon-theme-data', 'mount_path' => '/var/www/html/storage/app/theme-data'], $this->storages);
+        $this->assertNotNull($site->fresh()->theme_data_fill_pending_at);
+    }
+
+    public function test_a_reprovision_adds_the_theme_data_volume_once_and_marks_the_site(): void
+    {
+        config(['ops.deamon.docker_image.theme_data_volume.provision' => true]);
+        $this->storages = [['name' => self::APP.'-deamon-themes', 'mount_path' => '/var/www/html/themes']];
+        $this->fakeCoolify();
+        $site = $this->draftSite(['status' => SiteStatus::Error, 'coolify_app_uuid' => self::APP]);
+
+        $this->actingAs($this->user())->post(route('ops.sites.provision', $site));
+        $this->assertNotNull($site->fresh()->theme_data_fill_pending_at);
+
+        // Filled meanwhile; provisioned again: no second volume, no second fill.
+        $site->fresh()->forceFill(['status' => SiteStatus::Error, 'theme_data_fill_pending_at' => null, 'theme_data_filled_at' => now()])->save();
+        $this->actingAs($this->user())->post(route('ops.sites.provision', $site->fresh()));
+
+        $this->assertCount(1, array_keys(array_column($this->storages, 'name'), 'deamon-theme-data', true));
+        $this->assertNull($site->fresh()->theme_data_fill_pending_at);
     }
 
     public function test_compose_pack_keeps_the_compose_app(): void

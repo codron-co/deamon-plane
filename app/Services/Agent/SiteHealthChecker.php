@@ -7,6 +7,7 @@ use App\Models\Site;
 use App\Services\Mail\SiteHealthMailNotifier;
 use App\Services\Sites\SiteFilterVerdict;
 use App\Services\Sites\SiteIdentityPusher;
+use App\Services\Sites\ThemeDataVolume;
 
 class SiteHealthChecker
 {
@@ -22,6 +23,7 @@ class SiteHealthChecker
         'php',
         'site_name',
         'commerce',
+        'theme_data',
     ];
 
     public function __construct(
@@ -61,6 +63,7 @@ class SiteHealthChecker
         if ($result->ok) {
             $this->identity->healFromHealth($site, $summary['site_name'] ?? null);
             $this->coreTheme->healFromHealth($site, $summary);
+            ThemeDataVolume::fillFromHealth($site);
         }
 
         $this->mailNotifier->afterHealthCheck($site->fresh() ?? $site, $result);
@@ -116,6 +119,7 @@ class SiteHealthChecker
             'agent_pass',
             'entitlements',
             'usage',
+            'theme_data',
             'http_status',
         ];
 

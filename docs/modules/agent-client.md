@@ -21,6 +21,7 @@ Expected JSON (no secrets):
 | `entitlements` | `{mode, revision, package}` of the package the CMS holds. A different revision triggers a push. See [site-packages.md](site-packages.md). |
 | `usage` | Pages, languages, products, products on sale, blog posts, forms, admins, storage (MB); shown against the limits on the Package card. |
 | `core_theme.in_sync` | CMS 1.2.30+. Stored as `core_theme_in_sync`. `false` = `themes/default` on the volume is older than the image seed (core:: views may 500). App health shows `core_theme_stale` (**Yeniden başlat**) and `CoreThemeHealer` restarts the app through Coolify once per `ops.agent.core_theme_restart_window_hours` (default 6); the entrypoint then refreshes the copy. Audit `site.core_theme_restarted` / `site.core_theme_restart_failed`. Off: `OPS_CORE_THEME_AUTO_RESTART=false`. |
+| `theme_data` | `{mounted, writable, package}`: is `storage/app/theme-data` a volume, can php-fpm write to it, where is the active theme's data package (`installed`, `git`, `theme`, `missing`). Its presence marks an image that owns the volume; `ops:theme-data-volume` adds the volume only then. See [theme-data-volume.md](../runbooks/theme-data-volume.md). |
 
 `sites.agent_base_url` is preferred. If empty, Plane uses `https://{primary_domain}`.
 

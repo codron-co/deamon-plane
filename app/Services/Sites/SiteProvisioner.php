@@ -763,7 +763,7 @@ class SiteProvisioner
 
     /**
      * What a Docker Image site app needs besides its image: the compose constants as
-     * env, the three persistent volumes, and the hosts with their labels (Coolify does
+     * env, the persistent volumes (`storages`), and the hosts with their labels (Coolify does
      * not write labels for these apps, DockerImageLabels) plus APP_URL / DEAMON_SITE_HOST.
      * Volumes already mounted (a re-provision) are not added twice.
      */
@@ -773,17 +773,13 @@ class SiteProvisioner
 
         $coolify->updateEnvs($uuid, self::dockerImageEnv());
 
-        $mounted = [];
-        foreach ($coolify->listStorages($uuid)->persistentStorages as $storage) {
-            if (is_array($storage)) {
-                $mounted[(string) ($storage['mount_path'] ?? '')] = true;
-            }
-        }
+        $mounted = $coolify->listStorages($uuid);
         foreach ((array) config('ops.deamon.docker_image.storages', []) as $name => $mountPath) {
-            if (! isset($mounted[(string) $mountPath])) {
+            if (! $mounted->hasMountPath((string) $mountPath)) {
                 $coolify->addPersistentStorage($uuid, (string) $name, (string) $mountPath);
             }
         }
+        ThemeDataVolume::addOnProvision($site, $coolify, $mounted);
 
         $binding = $site->coolifyDomainBinding();
         if ($binding !== '') {

@@ -86,6 +86,14 @@ return [
                 'deamon-private' => '/var/www/html/storage/app/private',
                 'deamon-themes' => '/var/www/html/themes',
             ],
+            // The fourth volume (ThemeDataVolume). An image without the entrypoint's chown
+            // leaves it root-owned and theme installs fail half way, so a new site gets it at
+            // provision only with this on: turn it on once every channel's newest built image
+            // reports `theme_data` in health. Until then `ops:theme-data-volume attach` adds it.
+            'theme_data_volume' => [
+                'provision' => filter_var(env('DEAMON_THEME_DATA_VOLUME', false), FILTER_VALIDATE_BOOLEAN),
+                'mount_path' => '/var/www/html/storage/app/theme-data',
+            ],
             // What the CMS compose file sets as constants. A Docker Image app has no
             // compose file, so these are Coolify env rows (APP_URL / DEAMON_SITE_HOST
             // follow the bound domains, see CoolifyApplicationService::setDomains).
