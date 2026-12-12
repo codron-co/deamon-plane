@@ -26,6 +26,12 @@ use Illuminate\Support\Facades\DB;
  */
 class SiteAgreementManager
 {
+    /**
+     * A catalog edit walks the agreements of a package while another site leaves it: the
+     * database may end one of the two as a deadlock. Nothing is written then; run it again.
+     */
+    private const ATTEMPTS = 3;
+
     /** Agreement columns that end up in the CMS body. */
     private const ENTITLEMENT_FIELDS = ['site_package_id', 'mode'];
 
@@ -94,7 +100,7 @@ class SiteAgreementManager
             $agreement->resetPrices = $reset;
 
             return [$agreement, $bumped];
-        });
+        }, self::ATTEMPTS);
 
         $site->setRelation('agreement', $agreement);
         if ($bumped) {
@@ -125,7 +131,7 @@ class SiteAgreementManager
             $this->audit($site, 'site.agreement.removed', $before, null, $actor, $ip);
 
             return $agreement;
-        });
+        }, self::ATTEMPTS);
 
         if ($agreement === null) {
             return false;
@@ -160,7 +166,7 @@ class SiteAgreementManager
             $row->save();
 
             return $this->finish($site, $agreement, $before, $bump, $actor, $ip);
-        });
+        }, self::ATTEMPTS);
 
         return $this->afterAddonChange($site, $bumped);
     }
@@ -180,7 +186,7 @@ class SiteAgreementManager
             }
 
             return $this->finish($site, $agreement, $before, true, $actor, $ip);
-        });
+        }, self::ATTEMPTS);
 
         return $this->afterAddonChange($site, $bumped);
     }
@@ -193,32 +199,36 @@ class SiteAgreementManager
      */
     public function saveCatalogItem(SitePackage|SiteAddon $item): int
     {
-        $siteIds = DB::transaction(function () use ($item): array {
-            if ($item->exists) {
-                $item->newQuery()->whereKey($item->getKey())->lockForUpdate()->firstOrFail();
+        [$saved, $siteIds] = DB::transaction(function () use ($item): array {
+            // A copy per attempt: a saved model counts as unchanged, and a second attempt would write nothing.
+            $saved = clone $item;
+            if ($saved->exists) {
+                $saved->newQuery()->whereKey($saved->getKey())->lockForUpdate()->firstOrFail();
             }
 
-            $changed = $item->exists && self::entitlementsChanged($item);
-            $item->save();
+            $changed = $saved->exists && self::entitlementsChanged($saved);
+            $saved->save();
             if (! $changed) {
-                return [];
+                return [$saved, []];
             }
 
             $agreements = SiteAgreement::query()->whereNotNull('site_package_id')->when(
-                $item instanceof SitePackage,
-                fn ($query) => $query->where('site_package_id', $item->getKey()),
-                fn ($query) => $query->whereHas('addons', fn ($addons) => $addons->where('site_addon_id', $item->getKey())),
+                $saved instanceof SitePackage,
+                fn ($query) => $query->where('site_package_id', $saved->getKey()),
+                fn ($query) => $query->whereHas('addons', fn ($addons) => $addons->where('site_addon_id', $saved->getKey())),
             )->orderBy('id')->lockForUpdate()->get(['id', 'site_id']);
 
             if ($agreements->isEmpty()) {
-                return [];
+                return [$saved, []];
             }
 
             SiteAgreement::query()->whereKey($agreements->modelKeys())->increment('revision');
 
-            return $agreements->pluck('site_id')->map(strval(...))->all();
-        });
+            return [$saved, $agreements->pluck('site_id')->map(strval(...))->all()];
+        }, self::ATTEMPTS);
 
+        $item->exists = true;
+        $item->setRawAttributes($saved->getAttributes(), true);
         $this->dispatchPush($siteIds);
 
         return count($siteIds);
@@ -249,7 +259,7 @@ class SiteAgreementManager
             $locked->delete();
 
             return true;
-        });
+        }, self::ATTEMPTS);
     }
 
     /** Compared by value: MySQL's JSON type gives object keys back in its own order. */

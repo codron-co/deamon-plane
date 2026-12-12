@@ -72,6 +72,7 @@ return [
         'appointments' => ['name' => 'Randevu', 'category' => 'forms', 'core' => false, 'requires' => []],
         'team-users' => ['name' => 'Kullanıcılar ve Yetkiler', 'category' => 'business', 'core' => false, 'requires' => []],
         'hostinger-mail' => ['name' => 'H-Posta', 'category' => 'integrations', 'core' => false, 'requires' => []],
+        'bot-shield' => ['name' => 'Bot Koruması', 'category' => 'integrations', 'core' => false, 'requires' => []],
         'security-alerts' => ['name' => 'Güvenlik Uyarı', 'category' => 'integrations', 'core' => false, 'requires' => []],
         'comail' => ['name' => 'E-posta (CoMail)', 'category' => 'integrations', 'core' => false, 'requires' => []],
         'automation' => ['name' => 'Otomasyonlar', 'category' => 'integrations', 'core' => false, 'requires' => []],

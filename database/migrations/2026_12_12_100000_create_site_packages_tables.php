@@ -18,7 +18,7 @@ return new class extends Migration
     /** Infrastructure every package has. */
     private const BASE = [
         'team-users', 'multilingual', 'search-integrations', 'schema', 'robots-txt', 'site-health', 'optimization',
-        'comail', 'hostinger-mail', 'security-alerts', 'contact-forms', 'media', 'whatsapp-widget', 'contact-widget',
+        'comail', 'hostinger-mail', 'security-alerts', 'bot-shield', 'contact-forms', 'media', 'whatsapp-widget', 'contact-widget',
     ];
 
     private const ONE_PAGE = ['gallery', 'testimonials', 'references'];

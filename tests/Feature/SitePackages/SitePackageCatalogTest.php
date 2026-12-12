@@ -55,7 +55,7 @@ class SitePackageCatalogTest extends SitePackageTestCase
     {
         $base = [
             'team-users', 'multilingual', 'search-integrations', 'schema', 'robots-txt', 'site-health', 'optimization', 'comail',
-            'hostinger-mail', 'security-alerts', 'contact-forms', 'media', 'whatsapp-widget', 'contact-widget',
+            'hostinger-mail', 'security-alerts', 'bot-shield', 'contact-forms', 'media', 'whatsapp-widget', 'contact-widget',
         ];
         $known = ModuleCatalog::all();
 
