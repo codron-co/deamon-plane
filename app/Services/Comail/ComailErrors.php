@@ -36,7 +36,7 @@ final class ComailErrors
         'dkim_domain_or_sel_exists' => 'DKIM anahtarı zaten var.',
         'syncjob_exists' => 'Bu taşıma işi zaten var.',
         'target_mailbox_invalid' => 'Hedef posta kutusu geçersiz.',
-        'sieve_error' => 'Otomatik yanıt kuralı kaydedilemedi.',
+        'sieve_error' => 'Posta kuralı kaydedilemedi.',
         'value_missing' => 'Gerekli bir alan eksik.',
         'policy_list_from_exists' => 'Bu adres listede zaten var.',
         'policy_list_from_invalid' => 'Adres biçimi geçersiz.',

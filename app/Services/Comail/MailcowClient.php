@@ -419,11 +419,11 @@ class MailcowClient
     /**
      * @return list<array<string, mixed>>
      */
-    public function addFilter(string $username, string $description, string $script, bool $active): array
+    public function addFilter(string $username, string $description, string $script, bool $active, string $type = 'prefilter'): array
     {
         return $this->write('/add/filter', [
             'username' => $username,
-            'filter_type' => 'prefilter',
+            'filter_type' => $type,
             'script_desc' => $description,
             'script_data' => $script,
             'active' => $active ? 1 : 0,

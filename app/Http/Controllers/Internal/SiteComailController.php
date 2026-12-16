@@ -14,6 +14,7 @@ use App\Services\Comail\ComailDirectory;
 use App\Services\Comail\ComailDns;
 use App\Services\Comail\ComailDomainProvisioner;
 use App\Services\Comail\ComailException;
+use App\Services\Comail\ComailForward;
 use App\Services\Comail\ComailLimits;
 use App\Services\Comail\ComailMailboxActions;
 use App\Services\Comail\ComailMailboxService;
@@ -653,17 +654,32 @@ class SiteComailController extends Controller
             }
             $this->limits->assertCanAddAlias($directory->forDomain($domain));
 
-            $directory->client->addAlias($address, implode(',', $goto));
-            $this->audit($site, $request, 'comail.alias_created', ['address' => $address, 'goto' => $goto]);
-
+            // A mailbox's own address: mailcow has no alias for that (see ComailForward).
+            if (! $catchAll && $directory->mailbox($address) !== null) {
+                $this->assertForward($directory, $address, $goto);
+                $directory->client->addFilter($address, ComailForward::DESCRIPTION, ComailForward::script($address, $goto), true, ComailForward::FILTER_TYPE);
+            } else {
+                $directory->client->addAlias($address, implode(',', $goto));
+            }
             $directory->forget();
+
+            $created = null;
             foreach ($directory->aliases() as $row) {
                 if (strtolower((string) ($row['address'] ?? '')) === $address) {
-                    return $this->ok($this->aliasRow($directory, $row), 201, 'alias');
+                    $created = $row;
+                    break;
                 }
             }
+            // mailcow can answer "success" without storing anything: never report that as done.
+            if ($created === null) {
+                Log::warning('comail.alias_not_stored', ['site_id' => $site->id, 'address' => $address]);
 
-            return $this->ok($this->aliasRow($directory, ['id' => 0, 'address' => $address, 'goto' => implode(',', $goto), 'active' => 1]), 201, 'alias');
+                throw new ComailException('provider_error', 'Yönlendirme kaydedilemedi. Lütfen yeniden deneyin.', 502);
+            }
+
+            $this->audit($site, $request, 'comail.alias_created', ['address' => $address, 'goto' => $goto]);
+
+            return $this->ok($this->aliasRow($directory, $created), 201, 'alias');
         });
     }
 
@@ -693,13 +709,17 @@ class SiteComailController extends Controller
             }
 
             if ($attributes !== []) {
-                $directory->client->editAlias((int) $alias['id'], $attributes);
-                $this->audit($site, $request, 'comail.alias_updated', ['alias_id' => (int) $alias['id'], 'address' => (string) $alias['address']] + $attributes);
+                if (isset($alias['filter_id'])) {
+                    $this->updateForward($directory, $alias, $attributes);
+                } else {
+                    $directory->client->editAlias((int) $alias['id'], $attributes);
+                }
+                $this->audit($site, $request, 'comail.alias_updated', ['alias_id' => $alias['id'], 'address' => (string) $alias['address']] + $attributes);
             }
 
             $directory->forget();
 
-            return $this->ok($this->aliasRow($directory, $directory->alias((int) $alias['id']) ?? ($attributes + $alias)), key: 'alias');
+            return $this->ok($this->aliasRow($directory, $directory->alias((string) $alias['id']) ?? ($attributes + $alias)), key: 'alias');
         });
     }
 
@@ -707,8 +727,12 @@ class SiteComailController extends Controller
     {
         return $this->run($request, function (Site $site, ComailDirectory $directory) use ($request, $id): JsonResponse {
             $alias = $this->ownedAlias($directory, $id);
-            $directory->client->deleteAlias((int) $alias['id']);
-            $this->audit($site, $request, 'comail.alias_deleted', ['alias_id' => (int) $alias['id'], 'address' => (string) $alias['address']]);
+            if (isset($alias['filter_id'])) {
+                $directory->client->deleteFilter((int) $alias['filter_id']);
+            } else {
+                $directory->client->deleteAlias((int) $alias['id']);
+            }
+            $this->audit($site, $request, 'comail.alias_deleted', ['alias_id' => $alias['id'], 'address' => (string) $alias['address']]);
 
             return $this->ok([]);
         });
@@ -1293,7 +1317,7 @@ class SiteComailController extends Controller
      */
     private function ownedAlias(ComailDirectory $directory, string $id): array
     {
-        $alias = ctype_digit($id) ? $directory->alias((int) $id) : null;
+        $alias = $directory->alias($id);
         if ($alias === null) {
             $this->denied($directory->site, 'alias', $id);
 
@@ -1301,6 +1325,49 @@ class SiteComailController extends Controller
         }
 
         return $alias;
+    }
+
+    /**
+     * At least one target besides the mailbox itself, and no other active
+     * postfilter on it: mailcow would silently switch that one off.
+     *
+     * @param  list<string>  $goto
+     */
+    private function assertForward(ComailDirectory $directory, string $mailbox, array $goto, ?int $filterId = null): void
+    {
+        if (ComailForward::targets($mailbox, $goto) === []) {
+            throw ComailException::validation('Kutunun kendisi dışında en az bir hedef adres girin.');
+        }
+
+        foreach ($directory->client->filters() as $filter) {
+            if (strtolower((string) ($filter['username'] ?? '')) === $mailbox
+                && (string) ($filter['filter_type'] ?? '') === ComailForward::FILTER_TYPE
+                && (int) ($filter['active'] ?? 0) === 1
+                && (int) ($filter['id'] ?? 0) !== $filterId) {
+                throw ComailException::validation('Bu kutuda etkin başka bir posta kuralı var; yönlendirme onu kapatırdı. Önce o kuralı kaldırın.');
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $forward
+     * @param  array{goto?: string, active?: int}  $attributes
+     */
+    private function updateForward(ComailDirectory $directory, array $forward, array $attributes): void
+    {
+        $mailbox = (string) $forward['address'];
+        $goto = ComailDirectory::gotoList($attributes['goto'] ?? $forward['goto']);
+        $active = $attributes['active'] ?? (int) $forward['active'];
+        if ($active === 1 || isset($attributes['goto'])) {
+            $this->assertForward($directory, $mailbox, $goto, (int) $forward['filter_id']);
+        }
+
+        $directory->client->editFilter((int) $forward['filter_id'], [
+            'script_data' => ComailForward::script($mailbox, $goto),
+            'script_desc' => ComailForward::DESCRIPTION,
+            'filter_type' => ComailForward::FILTER_TYPE,
+            'active' => $active,
+        ]);
     }
 
     /**
@@ -1496,7 +1563,7 @@ class SiteComailController extends Controller
 
     /**
      * @param  array<string, mixed>  $row
-     * @return array{id: int, address: string, goto: list<string>, active: bool, kind: string}
+     * @return array{id: int|string, address: string, goto: list<string>, active: bool, kind: string}
      */
     private function aliasRow(ComailDirectory $directory, array $row): array
     {
@@ -1509,7 +1576,7 @@ class SiteComailController extends Controller
         };
 
         return [
-            'id' => (int) ($row['id'] ?? 0),
+            'id' => isset($row['filter_id']) ? (string) $row['id'] : (int) ($row['id'] ?? 0),
             'address' => $address,
             'goto' => $goto,
             'active' => (int) ($row['active_int'] ?? $row['active'] ?? 1) === 1,

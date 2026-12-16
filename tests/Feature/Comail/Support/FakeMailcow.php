@@ -379,8 +379,15 @@ class FakeMailcow
 
                 return [$this->success('mailbox_removed', $body[0])];
             case '/add/alias':
-                $id = $this->nextId++;
                 $address = (string) $body['address'];
+                // mailcow skips an address that is also a target and still reports success.
+                if (in_array($address, explode(',', (string) $body['goto']), true)) {
+                    return ['type' => 'success', 'msg' => 'Task completed'];
+                }
+                if (in_array($address, array_column($this->aliases, 'address'), true)) {
+                    return [$this->danger('is_alias_or_mailbox', $address)];
+                }
+                $id = $this->nextId++;
                 $this->aliases[$id] = [
                     'id' => $id,
                     'address' => $address,
@@ -488,11 +495,13 @@ class FakeMailcow
                 return [$this->success('app_passwd_removed', (string) ($body[0] ?? ''))];
             case '/add/filter':
                 $id = $this->nextId++;
+                $this->deactivateFilters($body);
                 $this->filters[$id] = ['id' => $id] + $body;
 
                 return [$this->success('filter_added', $body['username'])];
             case '/edit/filter':
                 foreach ($body['items'] as $id) {
+                    $this->deactivateFilters($body['attr'] + $this->filters[(int) $id]);
                     $this->filters[(int) $id] = array_merge($this->filters[(int) $id], $body['attr']);
                 }
 
@@ -535,5 +544,22 @@ class FakeMailcow
     private function danger(string $key, string $arg): array
     {
         return ['type' => 'danger', 'log' => [], 'msg' => [$key, $arg]];
+    }
+
+    /**
+     * mailcow keeps one active filter per mailbox and filter type.
+     *
+     * @param  array<string, mixed>  $filter
+     */
+    private function deactivateFilters(array $filter): void
+    {
+        if ((int) ($filter['active'] ?? 0) !== 1) {
+            return;
+        }
+        foreach ($this->filters as $id => $row) {
+            if ($row['username'] === $filter['username'] && $row['filter_type'] === $filter['filter_type']) {
+                $this->filters[$id]['active'] = 0;
+            }
+        }
     }
 }

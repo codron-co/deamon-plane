@@ -417,6 +417,84 @@ class SiteComailApiTest extends TestCase
             ->assertJsonPath('aliases.0.kind', 'forward');
     }
 
+    public function test_mailbox_forward_is_stored_listed_edited_and_deleted(): void
+    {
+        $site = $this->comailSite();
+        $this->comailDomain($site);
+        $this->mailcow->addMailbox('info@acme.test');
+
+        $id = $this->signed('POST', '/aliases', $site, ['address' => 'info@acme.test', 'goto' => ['info@acme.test', 'me@hotmail.com']])
+            ->assertCreated()
+            ->assertJsonPath('alias.kind', 'forward')
+            ->assertJsonPath('alias.goto', ['info@acme.test', 'me@hotmail.com'])
+            ->assertJsonPath('alias.active', true)
+            ->json('alias.id');
+
+        $filter = array_values($this->mailcow->filters)[0];
+        $this->assertSame('f'.$filter['id'], $id);
+        $this->assertSame('postfilter', $filter['filter_type']);
+        $this->assertStringContainsString('redirect :copy "me@hotmail.com";', $filter['script_data']);
+        $this->assertNotContains('/add/alias', $this->mailcow->paths());
+
+        $this->signed('GET', '/aliases', $site)->assertOk()->assertJsonCount(1, 'aliases')->assertJsonPath('aliases.0.id', $id);
+        $this->signed('GET', '/overview', $site)->assertOk()->assertJsonPath('usage.aliases', 1);
+        $this->signed('POST', '/aliases', $site, ['address' => 'info@acme.test', 'goto' => ['b@gmail.com']])
+            ->assertStatus(422)->assertJsonPath('error', 'validation_failed');
+
+        // Without the mailbox among the targets nothing stays behind.
+        $this->signed('PATCH', '/aliases/'.$id, $site, ['goto' => ['new@gmail.com']])
+            ->assertOk()->assertJsonPath('alias.goto', ['new@gmail.com'])->assertJsonPath('alias.active', true);
+        $this->assertStringContainsString('redirect "new@gmail.com";', array_values($this->mailcow->filters)[0]['script_data']);
+        $this->signed('PATCH', '/aliases/'.$id, $site, ['goto' => ['info@acme.test']])->assertStatus(422);
+        $this->signed('PATCH', '/aliases/'.$id, $site, ['active' => false])
+            ->assertOk()->assertJsonPath('alias.active', false)->assertJsonPath('alias.goto', ['new@gmail.com']);
+
+        $this->signed('DELETE', '/aliases/'.$id, $site)->assertOk();
+        $this->assertSame([], $this->mailcow->filters);
+    }
+
+    public function test_mailbox_forward_keeps_the_autoreply_and_never_switches_off_another_rule(): void
+    {
+        $site = $this->comailSite();
+        $this->comailDomain($site);
+        $this->mailcow->addMailbox('info@acme.test');
+        $this->signed('PUT', '/mailboxes/info@acme.test/autoreply', $site, ['enabled' => true, 'subject' => 'x', 'body' => 'y'])->assertOk();
+        $this->signed('POST', '/aliases', $site, ['address' => 'info@acme.test', 'goto' => ['info@acme.test', 'me@hotmail.com']])->assertCreated();
+        $this->signed('GET', '/mailboxes/info@acme.test/autoreply', $site)->assertOk()->assertJsonPath('enabled', true);
+
+        $this->mailcow->addMailbox('satis@acme.test');
+        $this->mailcow->filters[800] = ['id' => 800, 'username' => 'satis@acme.test', 'filter_type' => 'postfilter', 'script_desc' => 'elle', 'script_data' => 'keep;', 'active' => 1];
+        $this->signed('POST', '/aliases', $site, ['address' => 'satis@acme.test', 'goto' => ['me@hotmail.com']])->assertStatus(422);
+        $this->assertSame(1, $this->mailcow->filters[800]['active']);
+    }
+
+    public function test_forward_of_another_site_is_not_reachable(): void
+    {
+        $site = $this->comailSite();
+        $this->comailDomain($site);
+        $other = $this->comailSite('other.test');
+        $this->comailDomain($other, 'other.test');
+        $this->mailcow->addMailbox('x@other.test');
+        $id = $this->signed('POST', '/aliases', $other, ['address' => 'x@other.test', 'goto' => ['y@gmail.com']])->assertCreated()->json('alias.id');
+
+        $this->signed('GET', '/aliases', $site)->assertOk()->assertJsonCount(0, 'aliases');
+        $this->signed('PATCH', '/aliases/'.$id, $site, ['goto' => ['me@acme.test']])->assertNotFound();
+        $this->signed('DELETE', '/aliases/'.$id, $site)->assertNotFound();
+        $this->assertCount(1, $this->mailcow->filters);
+    }
+
+    public function test_an_alias_mailcow_did_not_store_is_an_error(): void
+    {
+        $site = $this->comailSite();
+        $this->comailDomain($site);
+
+        // No such mailbox, address among the targets: mailcow skips it and says "Task completed".
+        $this->signed('POST', '/aliases', $site, ['address' => 'yok@acme.test', 'goto' => ['yok@acme.test', 'me@gmail.com']])
+            ->assertStatus(502)
+            ->assertJsonPath('error', 'provider_error');
+        $this->assertSame(0, AuditLog::query()->where('action', 'comail.alias_created')->count());
+    }
+
     public function test_migrations_create_list_delete_and_ownership(): void
     {
         $site = $this->comailSite();

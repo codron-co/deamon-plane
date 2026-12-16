@@ -249,7 +249,8 @@ class ComailDirectory
 
     /**
      * The site's aliases, forwarders and catch-alls. A mailbox's own internal
-     * alias row (address = goto) is not one of them.
+     * alias row (address = goto) is not one of them. Mailbox forwards live in
+     * sieve postfilters (ComailForward): same row shape, id `f<n>`, `filter_id`.
      *
      * @return list<array<string, mixed>>
      */
@@ -275,16 +276,23 @@ class ComailDirectory
             $rows[] = $row;
         }
 
+        foreach ($this->client->filters() as $filter) {
+            $row = ComailForward::row($filter);
+            if ($row !== null && in_array($row['domain'], $domains, true)) {
+                $rows[] = $row;
+            }
+        }
+
         return $this->aliases = $rows;
     }
 
     /**
      * @return array<string, mixed>|null
      */
-    public function alias(int $id): ?array
+    public function alias(string $id): ?array
     {
         foreach ($this->aliases() as $row) {
-            if ((int) ($row['id'] ?? 0) === $id) {
+            if ((string) ($row['id'] ?? '') === $id) {
                 return $row;
             }
         }
