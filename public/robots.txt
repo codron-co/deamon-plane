@@ -1,2 +1,3 @@
+# Deamon Plane is a sign-in control panel; nothing here is for crawlers.
 User-agent: *
-Disallow:
+Disallow: /
