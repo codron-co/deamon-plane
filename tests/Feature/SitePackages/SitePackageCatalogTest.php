@@ -104,9 +104,12 @@ class SitePackageCatalogTest extends SitePackageTestCase
     public function test_an_internal_addon_is_marked_and_can_be_opened_to_sites(): void
     {
         $this->actingAs($this->user(OpsRole::SuperAdmin));
+        // Sector add-ons (OtoCore, Adana TB) are sold to every site of that sector.
+        $this->assertFalse($this->addon('adana-tb-fiyatlari')->is_internal);
         $addon = $this->addon('otocore');
-        $this->assertTrue($addon->is_internal);
-        $this->assertFalse($this->addon('ek-dil')->is_internal);
+        $this->assertFalse($addon->is_internal);
+        $this->assertSame('Tamirciler için OtoCore servis yazılımı bağlantısı.', $addon->description);
+        $addon->update(['is_internal' => true]);
 
         $this->get(route('ops.site-addons.index'))->assertOk()->assertSee(__('site_packages.addon_internal'));
         // A save that does not mention the flag keeps it.

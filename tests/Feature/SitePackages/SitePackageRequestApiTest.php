@@ -28,6 +28,7 @@ class SitePackageRequestApiTest extends SitePackageRequestTestCase
         $this->eft();
         $this->package('e-ticaret')->update(['is_active' => false]);
         $this->addon('toplu-mail')->update(['is_active' => false]);
+        $this->addon('otocore')->update(['is_internal' => true]);
         $this->addon('ek-sayfa')->update(['price_monthly' => '9.00', 'currency' => 'USD']);
 
         $answer = $this->cms('GET', '/options', $site)->assertOk()
@@ -197,6 +198,7 @@ class SitePackageRequestApiTest extends SitePackageRequestTestCase
     {
         $this->package('tek-sayfa')->update(['is_active' => false]);
         $this->addon('toplu-mail')->update(['is_active' => false]);
+        $this->addon('otocore')->update(['is_internal' => true]);
 
         $answer = $this->cms('POST', '/requests', $this->site(), $wish)->assertStatus(422)->assertJsonPath('ok', false)->assertJsonPath('error', $error);
         $this->assertNotSame('', (string) $answer->json('message'));
