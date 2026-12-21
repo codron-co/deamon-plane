@@ -23,6 +23,7 @@ return [
         'deskron' => 'DeskRon destek',
         'trusted_ips' => 'Güvenilir ajan IP\'leri',
         'instagram' => 'Instagram',
+        'deamon_mcp' => 'Deamon MCP',
         'themes' => 'Temalar',
         'settings' => 'Sistem',
     ],

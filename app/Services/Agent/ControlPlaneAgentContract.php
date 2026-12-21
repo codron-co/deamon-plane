@@ -84,6 +84,13 @@ final class ControlPlaneAgentContract
 
     public const INSTAGRAM_DISCONNECT_MIN_VERSION = '1.2.89';
 
+    /**
+     * CMS 2.0.0+: admin MCP at `/mcp/admin` with its own OAuth 2.1 server. The Deamon MCP gateway
+     * (docs/modules/deamon-mcp-gateway.md) links only sites at or above this version; a site with no
+     * reported version is probed (`/.well-known/oauth-protected-resource/mcp/admin`) instead.
+     */
+    public const MCP_GATEWAY_MIN_VERSION = '2.0.0';
+
     /** Cloudflare Turnstile keys, mode and protected forms (GET/POST); CMS support shows as `turnstile` in health. */
     public const TURNSTILE_PATH = '/internal/control/v1/turnstile';
 

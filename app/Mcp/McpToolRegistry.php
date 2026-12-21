@@ -7,6 +7,7 @@ use App\Mcp\Tools\DeleteDemoDnsRecordsTool;
 use App\Mcp\Tools\GetDeploymentTool;
 use App\Mcp\Tools\GetSetupOptionsTool;
 use App\Mcp\Tools\GetSiteTool;
+use App\Mcp\Tools\ListDeamonMcpConnectionsTool;
 use App\Mcp\Tools\ListDnsRecordsTool;
 use App\Mcp\Tools\ListJobsTool;
 use App\Mcp\Tools\ListSiteActivityTool;
@@ -43,6 +44,7 @@ class McpToolRegistry
             new ListSiteActivityTool,
             new ListDnsRecordsTool,
             new ListSiteAdminsTool,
+            new ListDeamonMcpConnectionsTool,
             ...RouteToolCatalog::tools(),
             new BulkSitesTool,
             new UpdateThemeFleetTool,

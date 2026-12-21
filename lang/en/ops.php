@@ -23,6 +23,7 @@ return [
         'deskron' => 'DeskRon support',
         'trusted_ips' => 'Trusted agent IPs',
         'instagram' => 'Instagram',
+        'deamon_mcp' => 'Deamon MCP',
         'themes' => 'Themes',
         'settings' => 'Settings',
     ],

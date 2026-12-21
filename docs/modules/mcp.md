@@ -90,6 +90,10 @@ Details: [automation-market.md](automation-market.md).
 
 `get_bot_shield` (read; `site` optional), `set_bot_shield` (write), `set_bot_shield_fleet` (`danger` token, Super Admin, `confirmed: true`): CMS bot shield mode `off | observe | enforce | auto` on one site or every live site. See [bot-shield.md](bot-shield.md).
 
+## Deamon MCP gateway
+
+`list_deamon_mcp_connections` (read; `site` optional): customer connections of the public gateway, no tokens. The gateway itself (`/deamon/mcp`, OAuth for ChatGPT) is a different server: [deamon-mcp-gateway.md](deamon-mcp-gateway.md).
+
 ## Adding a tool
 
 A new panel action usually needs only a `RouteTool` entry in `RouteToolCatalog`: route name, ability, JSON Schema properties, and `params` mapping route parameters to resolvers (`site`, `installation`, `site_domain`, `deployment`, `theme`, `cloudflare_account`, `zone`, `record`, `admin`, `rollout`). `McpEndpointTest::test_every_route_tool_points_at_a_registered_route` fails if a route is renamed. Write a `ReadTool` subclass only for data the panel has no JSON route for.

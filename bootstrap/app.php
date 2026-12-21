@@ -51,6 +51,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->middleware('throttle:30,1')
                 ->name('internal.watch-list');
 
+            // Deamon MCP gateway for customers' ChatGPT: OAuth + proxy (docs/modules/deamon-mcp-gateway.md).
+            Route::group([], base_path('routes/deamon-mcp.php'));
+
             // MCP for AI agents: bearer token, no session/CSRF (docs/modules/mcp.md).
             Route::match(['GET', 'POST', 'DELETE'], 'mcp', McpController::class)
                 ->middleware(['throttle:mcp', AuthenticateMcpToken::class])
