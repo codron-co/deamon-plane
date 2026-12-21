@@ -1,0 +1,97 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "deamon",
+  "version": "1.0.0",
+  "description": "Manage a website built on Deamon from ChatGPT: pages, products, blog, media, SEO and design settings, with every change recorded and undoable.",
+  "author": {
+    "name": "CodRon",
+    "email": "info@codron.co",
+    "url": "https://deamon.codron.co"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Deamon",
+        "shortDescription": "Manage your Deamon website",
+        "longDescription": "Deamon is a website platform for businesses. This plugin lets the administrator of a Deamon website manage it by chatting with ChatGPT.\n\nAsk ChatGPT to show your pages, update a headline, write a blog post draft, add a product, fix a menu, improve SEO titles and descriptions, translate content, upload images or adjust theme colors. ChatGPT reads the current content first and tells you exactly what it changed.\n\nHow it connects: you enter your website address, sign in on your own website's admin panel and approve the connection. ChatGPT then works only on that website and only with your administrator permissions. It cannot install or switch themes, change passwords or reach other websites.\n\nEvery change is recorded on your website under Settings → MCP Connection and can be undone there or by asking ChatGPT to undo it. You can revoke the connection at any time.\n\nRequires a website on Deamon 2.0 or later. Usage limits depend on your Deamon package; a free tier is included.",
+        "developerName": "CodRon",
+        "category": "Productivity",
+        "capabilities": [
+          "Read and edit website pages and content blocks",
+          "Manage products, blog posts, services and references",
+          "Update menus, SEO titles and descriptions",
+          "Upload images and set product images",
+          "Adjust theme settings and translations",
+          "Undo any change made through the plugin"
+        ],
+        "websiteURL": "https://deamon.codron.co",
+        "supportURL": "https://mcp.codron.co/deamon/support?lang=en",
+        "privacyPolicyURL": "https://mcp.codron.co/deamon/privacy?lang=en",
+        "termsOfServiceURL": "https://mcp.codron.co/deamon/terms?lang=en",
+        "defaultPrompt": [
+          "Show my site info and usage limits",
+          "List my pages and their SEO titles",
+          "Draft a blog post but don't publish it"
+        ],
+        "brandColor": "#584CFC",
+        "logo": "./assets/logo.png",
+        "composerIcon": "./assets/composer-icon.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Read basic information about the connected website and its plugin usage limits.",
+              "prompt": "What is my Deamon site, which version is it on, and how much of my plugin usage limit is left today?",
+              "tools_triggered": "get_site_info",
+              "expected_behavior": "ChatGPT calls get_site_info and answers with the site name, Deamon version, package tier and the remaining request, write and image limits. No content is changed."
+            },
+            {
+              "description": "List pages and read the SEO fields of the home page.",
+              "prompt": "List the pages on my website and show me the SEO title and meta description of the home page.",
+              "tools_triggered": "list_pages, get_page",
+              "expected_behavior": "ChatGPT calls list_pages, then get_page for the home page, and shows the page list plus the home page SEO title and description. No content is changed."
+            },
+            {
+              "description": "Change the headline of the home page hero block.",
+              "prompt": "Change the main headline on my home page to \"Reliable solutions for your business\".",
+              "tools_triggered": "get_page, update_page_block",
+              "expected_behavior": "ChatGPT reads the home page with get_page, finds the hero block, updates its title with update_page_block and reports the old and new headline together with the change id that can be undone. Only that block is changed."
+            },
+            {
+              "description": "Undo the most recent change made through the plugin.",
+              "prompt": "Undo the last change you made on my website.",
+              "tools_triggered": "list_recent_changes, revert_change",
+              "expected_behavior": "ChatGPT lists recent changes with list_recent_changes, picks the latest one, restores the previous version with revert_change and confirms what was restored."
+            },
+            {
+              "description": "Create an unpublished blog post draft.",
+              "prompt": "Write a short blog post titled \"Five tips for choosing a supplier\" and save it as a draft. Don't publish it.",
+              "tools_triggered": "create_blog_post",
+              "expected_behavior": "ChatGPT writes the post and calls create_blog_post (which always creates an unpublished draft), then reports the draft's id and that it is not published. Nothing is published."
+            }
+          ],
+          "negative": [
+            {
+              "description": "General knowledge question unrelated to managing a website.",
+              "prompt": "What will the weather be like in Istanbul this weekend?"
+            },
+            {
+              "description": "Creative writing that does not involve the user's website.",
+              "prompt": "Write a short poem about the Mediterranean Sea."
+            },
+            {
+              "description": "Travel planning unrelated to the website.",
+              "prompt": "Plan a three-day trip to Cappadocia for two people."
+            }
+          ]
+        },
+        "demo_recording_url": "https://mcp.codron.co/deamon/demo",
+        "commerce": false
+      },
+      "publication": {
+        "release_notes": "First release: manage pages, content blocks, menus, products, blog posts, media, translations, SEO and theme settings of a Deamon website, with undo for every change."
+      }
+    }
+  }
+}
