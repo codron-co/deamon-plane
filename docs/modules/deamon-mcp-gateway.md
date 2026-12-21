@@ -34,6 +34,7 @@ Every advertised URL is built from the base; the routes themselves answer on any
 | `POST /deamon/oauth/token` | `authorization_code` (PKCE S256) and `refresh_token`, 60/min per IP. |
 | `POST /deamon/oauth/revoke` | RFC 7009, always 200. |
 | `GET /.well-known/openai-apps-challenge` and `/deamon/.well-known/openai-apps-challenge` | OpenAI apps domain verification: plain text, 404 when unset. |
+| `GET /deamon/privacy`, `/deamon/terms`, `/deamon/support` | Plugin listing pages (`LegalController`, views `deamon-mcp/legal/*`): English for non-Turkish browsers, Turkish otherwise; `?lang=en\|tr` gives a stable link per language. These are the privacy, terms and support URLs of the ChatGPT plugin listing. |
 
 Plane's root `/.well-known/oauth-*` stay unused (shared host). Plane's staff MCP (`/mcp`, bearer
 `plane_mcp_…`) is separate and unchanged. All routes are in `routes/deamon-mcp.php`, outside the `web` group:

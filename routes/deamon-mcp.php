@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DeamonMcp\AuthorizeController;
 use App\Http\Controllers\DeamonMcp\GatewayController;
+use App\Http\Controllers\DeamonMcp\LegalController;
 use App\Http\Controllers\DeamonMcp\OAuthServerController;
 use Illuminate\Support\Facades\Route;
 
@@ -46,6 +47,12 @@ Route::prefix('deamon')->name('deamon-mcp.')->group(function () use ($protectedR
     Route::post('/oauth/revoke', [OAuthServerController::class, 'revoke'])
         ->middleware('throttle:30,1,deamon-mcp-revoke')
         ->name('oauth.revoke');
+
+    // Plugin listing pages (privacy, terms, support) linked from the ChatGPT directory.
+    Route::get('/{page}', LegalController::class)
+        ->whereIn('page', LegalController::PAGES)
+        ->middleware('throttle:120,1,deamon-mcp-legal')
+        ->name('legal');
 
     // Per-IP ceiling before the token check; the per-connection limit is in DeamonMcpGateway.
     Route::match(['GET', 'POST', 'DELETE'], '/mcp', GatewayController::class)
