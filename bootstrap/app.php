@@ -71,6 +71,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_AWS_ELB,
         );
 
+        // mcp.codron.co: yalnız eklenti kapısının yolları; Plane'in geri kalanı bu alan adında 404.
+        $middleware->prepend(\App\Http\Middleware\RestrictGatewayHost::class);
+
         $middleware->web(append: [
             RestrictOpsByIp::class,
             SetOpsLocale::class,
