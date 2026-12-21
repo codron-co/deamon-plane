@@ -330,12 +330,12 @@ final class DeamonMcpOAuthServer
     {
         $client = $this->findClient($params['client_id'] ?? null);
         if (! $client instanceof DeamonMcpClient) {
-            throw new DeamonMcpOAuthException('invalid_client', 'Bu uygulama kaydı bulunamadı. Bağlantıyı uygulamadan yeniden başlatın.');
+            throw new DeamonMcpOAuthException('invalid_client', __('deamon_mcp.public.unknown_client'));
         }
 
         $redirect = $params['redirect_uri'] ?? null;
         if (! is_string($redirect) || ! $client->allowsRedirectUri($redirect) || self::redirectKind($redirect) === null) {
-            throw new DeamonMcpOAuthException('invalid_request', 'Dönüş adresi bu uygulamanın kaydıyla eşleşmiyor.');
+            throw new DeamonMcpOAuthException('invalid_request', __('deamon_mcp.public.redirect_mismatch'));
         }
 
         return [$client, $redirect];

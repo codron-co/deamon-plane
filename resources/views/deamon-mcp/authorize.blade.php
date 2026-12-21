@@ -24,7 +24,7 @@
             <div class="field">
                 <label class="field-label" for="deamon-mcp-site">{{ __('deamon_mcp.public.site_label') }}</label>
                 <input id="deamon-mcp-site" class="field-input" type="text" name="site" value="{{ $address }}"
-                    placeholder="ornek.com" required autofocus autocomplete="url" inputmode="url"
+                    placeholder="{{ __('deamon_mcp.public.site_placeholder') }}" required autofocus autocomplete="url" inputmode="url"
                     autocapitalize="none" spellcheck="false" maxlength="255"
                     @if ($error) aria-invalid="true" aria-describedby="deamon-mcp-site-error" @endif>
                 @if ($error)

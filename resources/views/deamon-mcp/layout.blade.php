@@ -4,7 +4,7 @@
     $planeAssets = rtrim(\App\Support\PublicAppUrl::forAgents(), '/');
 @endphp
 <!DOCTYPE html>
-<html lang="tr" data-theme="light">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="light">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

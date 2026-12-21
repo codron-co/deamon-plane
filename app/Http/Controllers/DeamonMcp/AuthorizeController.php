@@ -50,7 +50,7 @@ class AuthorizeController extends Controller
 
     public function show(Request $request): Response|RedirectResponse
     {
-        App::setLocale('tr');
+        $this->useBrowserLocale($request);
         $params = $request->query();
 
         try {
@@ -79,7 +79,7 @@ class AuthorizeController extends Controller
 
     public function submit(Request $request, string $authorization): Response|RedirectResponse
     {
-        App::setLocale('tr');
+        $this->useBrowserLocale($request);
 
         $pending = $this->pending($request, $authorization);
         $binding = (string) $request->cookies->get(self::COOKIE, '');
@@ -125,7 +125,7 @@ class AuthorizeController extends Controller
 
     public function siteCallback(Request $request): Response|RedirectResponse
     {
-        App::setLocale('tr');
+        $this->useBrowserLocale($request);
 
         $state = $request->query('state');
         $pending = is_string($state) && $state !== '' && strlen($state) <= 256
@@ -175,10 +175,14 @@ class AuthorizeController extends Controller
                 $siteClient->forceFill(['client_id' => null, 'registered_at' => null])->save();
             }
 
-            // The CMS explains a full package (connection limit) in Turkish: show it.
-            $message = $e->siteError === 'invalid_grant' && $e->getMessage() !== 'token_failed'
-                ? $e->getMessage()
-                : __('deamon_mcp.public.site_unreachable');
+            // The CMS explains a full package (connection limit) in Turkish: show it to Turkish
+            // browsers, a plain English reason to everyone else.
+            $refused = $e->siteError === 'invalid_grant' && $e->getMessage() !== 'token_failed';
+            $message = match (true) {
+                $refused && App::getLocale() === 'tr' => $e->getMessage(),
+                $refused => __('deamon_mcp.public.site_refused'),
+                default => __('deamon_mcp.public.site_unreachable'),
+            };
 
             return $this->errorPage($message, 502, DeamonMcpOAuthServer::redirectWith($pending->redirect_uri, [
                 'error' => 'access_denied',
@@ -193,6 +197,17 @@ class AuthorizeController extends Controller
             'code' => $code,
             'state' => $pending->client_state,
         ]));
+    }
+
+    /**
+     * Turkish for browsers that prefer Turkish or send no preference (existing customers),
+     * English for everyone else.
+     */
+    private function useBrowserLocale(Request $request): void
+    {
+        $preferred = $request->getLanguages()[0] ?? null;
+
+        App::setLocale($preferred === null || str_starts_with(strtolower($preferred), 'tr') ? 'tr' : 'en');
     }
 
     private function form(DeamonMcpAuthorization $authorization, string $binding, string $address = '', ?string $error = null, int $status = 200): Response

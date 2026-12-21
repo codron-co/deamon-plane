@@ -28,7 +28,7 @@ Every advertised URL is built from the base; the routes themselves answer on any
 | `GET /.well-known/oauth-protected-resource/deamon/mcp` | RFC 9728 (path-inserted). Also `/deamon/.well-known/oauth-protected-resource[/mcp]` and `/.well-known/oauth-protected-resource/deamon`. `resource` = `<base>/mcp`. |
 | `GET /.well-known/oauth-authorization-server/deamon` | RFC 8414 (path issuer). Also `/deamon/.well-known/oauth-authorization-server`. |
 | `POST /deamon/oauth/register` | DCR (RFC 7591), 10/min per IP. Only allowlisted redirect URIs (below). |
-| `GET /deamon/oauth/authorize` | Customer page: "Deamon sitenizi ChatGPT'ye bağlayın", one field "Sitenizin adresi". |
+| `GET /deamon/oauth/authorize` | Customer page: "Deamon sitenizi ChatGPT'ye bağlayın", one field "Sitenizin adresi". Language of this page and the error pages: Turkish when the browser's first `Accept-Language` is `tr*` or the header is missing, English ("Connect your Deamon site to ChatGPT") otherwise. |
 | `POST /deamon/oauth/authorize/{id}` | Site lookup → redirect to the site's consent page. |
 | `GET /deamon/oauth/site-callback` | Plane's redirect URI at every site. |
 | `POST /deamon/oauth/token` | `authorization_code` (PKCE S256) and `refresh_token`, 60/min per IP. |

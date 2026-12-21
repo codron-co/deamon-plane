@@ -46,6 +46,8 @@ abstract class DeamonMcpGatewayTestCase extends TestCase
         $this->seed(RoleSeeder::class);
         Http::preventStrayRequests();
         $this->fakeSite();
+        // Symfony's test requests send "en-us" by default; start from no language preference.
+        $this->withHeader('Accept-Language', '');
     }
 
     protected function site(array $attributes = []): Site

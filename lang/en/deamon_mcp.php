@@ -1,22 +1,26 @@
 <?php
 
 return [
-    // The customer-facing pages are always Turkish (AuthorizeController sets the locale).
+    // Customer-facing pages: Turkish or English from the browser's Accept-Language (AuthorizeController).
     'public' => [
         'title' => 'Connect your site',
         'heading_chatgpt' => 'Connect your Deamon site to ChatGPT',
         'heading' => 'Connect your Deamon site',
-        'lede' => ':app wants to use your Deamon site admin on your behalf. Enter your site address first.',
-        'untrusted' => 'This request came from :host. Do not continue unless you just started this connection yourself.',
+        'lede' => ':app wants to manage your Deamon site on your behalf. Enter your site address to continue.',
+        'untrusted' => 'This request came from :host. Only continue if you started this connection yourself just now.',
         'site_label' => 'Your site address',
-        'site_hint' => 'For example example.com; no https:// or www needed.',
+        'site_placeholder' => 'example.com',
+        'site_hint' => 'For example example.com. No need to type https:// or www.',
         'continue' => 'Continue',
-        'next_step' => 'Your own site then shows its sign-in and consent page; approve the connection there with your admin account.',
+        'next_step' => 'Next, your site opens its own sign-in and consent page. Approve the connection there with your admin account.',
         'address_required' => 'Enter your site address.',
         'not_found' => 'This address is not a Deamon site or does not have this feature yet.',
         'site_unreachable' => 'Your site is not answering right now. Try again in a few minutes.',
+        'site_refused' => 'Your site turned down the connection. It may have reached its connection limit; check your site admin and try again.',
+        'unknown_client' => 'This app registration was not found. Start the connection again from the app.',
+        'redirect_mismatch' => "The return address does not match this app's registration.",
         'expired' => 'This connection request has expired. Start the connection again from the app.',
-        'invalid_state' => 'This connection request could not be verified or has expired. Start again from the app.',
+        'invalid_state' => 'This connection request could not be verified or has expired. Start the connection again from the app.',
         'error_title' => 'Connection failed',
         'local_app' => 'an app on this computer',
         'back' => 'Back to the app',
@@ -33,7 +37,7 @@ return [
         'invalid_challenge' => 'Each line must be key=token (lowercase key, token without spaces).',
         'redirects' => 'Extra redirect URIs',
         'redirects_hint' => "Registration accepts only :known, ChatGPT's connector/oauth/… URIs and loopback addresses. Add exact https URIs here, one per line (at most 20).",
-        'invalid_redirects' => "Extra redirect URIs must be exact https URIs (one per line, at most 20, no loopback).",
+        'invalid_redirects' => 'Extra redirect URIs must be exact https URIs (one per line, at most 20, no loopback).',
         'save' => 'Save',
         'invalid_base_url' => 'The base URL must start with https://; without a path /deamon is added, a path can only be /deamon.',
         'saved' => 'Deamon MCP settings saved.',
