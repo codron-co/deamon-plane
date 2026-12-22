@@ -116,7 +116,7 @@ class ComailShareGroupTest extends TestCase
         $this->signed('POST', '/mailboxes', $this->makermak, ['local_part' => 'ik', 'domain' => 'makermach.com.tr', 'password' => self::PASSWORD])
             ->assertCreated()
             ->assertJsonPath('address', 'ik@makermach.com.tr')
-            ->assertJsonPath('quota_mb', 5120);
+            ->assertJsonPath('quota_mb', 2048);
         $this->assertArrayHasKey('ik@makermach.com.tr', $this->mailcow->mailboxes);
 
         // starter is now full (5/5); makermach's own room does not help on makermak.com.tr either.

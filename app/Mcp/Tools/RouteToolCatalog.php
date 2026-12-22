@@ -1150,7 +1150,7 @@ final class RouteToolCatalog
                     'local_part' => ['type' => 'string', 'default' => 'info', 'description' => 'Part before @.'],
                     'domain' => ['type' => 'string', 'description' => 'One of the site\'s own CoMail domains (get_site.comail.domains); default the primary one.'],
                     'name' => ['type' => 'string', 'description' => 'Display name; default the site name.'],
-                    'quota_mb' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Default: 5120, or less when the package maximum or remaining storage is smaller.'],
+                    'quota_mb' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Default: 2048, or less when the package maximum or remaining storage is smaller.'],
                 ],
                 required: ['site'],
                 params: ['site' => 'site'],

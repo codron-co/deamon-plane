@@ -20,7 +20,7 @@ class MailPackage extends Model
     public const RATE_LIMIT_MAX = 5000;
 
     /** Quota of a new mailbox when none is given; the package maximum still caps it. */
-    public const DEFAULT_MAILBOX_QUOTA_MB = 5120;
+    public const DEFAULT_MAILBOX_QUOTA_MB = 2048;
 
     /**
      * @var list<string>

@@ -139,7 +139,7 @@ class ComailLimits
     }
 
     /**
-     * Quota for a new mailbox: the requested one, else min(remaining storage, package default of at most 5 GB).
+     * Quota for a new mailbox: the requested one, else min(remaining storage, package default of at most 2 GB).
      */
     public function quotaForNewMailbox(ComailDirectory $directory, ?int $requestedMb): int
     {

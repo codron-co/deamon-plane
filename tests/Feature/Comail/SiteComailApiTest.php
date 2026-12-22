@@ -208,7 +208,7 @@ class SiteComailApiTest extends TestCase
         }
     }
 
-    public function test_new_mailbox_defaults_to_five_gigabytes_under_a_larger_package_maximum(): void
+    public function test_new_mailbox_defaults_to_two_gigabytes_under_a_larger_package_maximum(): void
     {
         $site = $this->comailSite();
         $this->comailDomain($site);
@@ -218,7 +218,7 @@ class SiteComailApiTest extends TestCase
 
         $this->signed('POST', '/mailboxes', $site, ['local_part' => 'a', 'domain' => 'acme.test', 'password' => self::PASSWORD])
             ->assertCreated()
-            ->assertJsonPath('quota_mb', 5120);
+            ->assertJsonPath('quota_mb', 2048);
 
         // An explicit quota may still go up to the package maximum.
         $this->signed('POST', '/mailboxes', $site, ['local_part' => 'b', 'domain' => 'acme.test', 'password' => self::PASSWORD, 'quota_mb' => 25600])
