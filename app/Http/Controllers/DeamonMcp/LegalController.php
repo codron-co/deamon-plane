@@ -8,13 +8,13 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\App;
 
 /**
- * Public listing pages of the Deamon ChatGPT plugin (privacy, terms, support) under
+ * Public listing pages of the Deamon ChatGPT plugin (privacy, terms, support, demo) under
  * https://mcp.codron.co/deamon/{page}. English for non-Turkish browsers, Turkish otherwise;
  * `?lang=en|tr` overrides so each language has a stable link.
  */
 class LegalController extends Controller
 {
-    public const PAGES = ['privacy', 'terms', 'support'];
+    public const PAGES = ['privacy', 'terms', 'support', 'demo'];
 
     public function __invoke(Request $request, string $page): Response
     {
