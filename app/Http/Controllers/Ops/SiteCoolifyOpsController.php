@@ -26,6 +26,7 @@ use App\Services\Sites\ChannelSwitchException;
 use App\Services\Sites\ComposePackException;
 use App\Services\Sites\ComposePackMigrator;
 use App\Services\Sites\CoolifyDeploySettings;
+use App\Services\Sites\SiteDomainRedirect;
 use App\Services\Sites\SiteLifecycle;
 use App\Services\Sites\SiteLiveProbe;
 use App\Support\Lists\SiteSavedViews;
@@ -166,6 +167,45 @@ class SiteCoolifyOpsController extends Controller
             $result,
             $enabled ? __('site_ops.auto_deploy.bulk_on') : __('site_ops.auto_deploy.bulk_off'),
         ));
+    }
+
+    /**
+     * Rewrite domains + primary-redirect labels on Coolify for many sites. No deploy;
+     * follow with a bulk deploy so the new labels reach the containers.
+     */
+    public function bulkDomainLabels(BulkSiteIdsRequest $request, SiteDomainRedirect $redirects): RedirectResponse|JsonResponse
+    {
+        $sites = $this->sitesFromBulk($request);
+
+        foreach ($sites as $site) {
+            $this->authorize('update', $site);
+        }
+
+        if ($sites->isEmpty()) {
+            return back()->with('error', __('site_ops.bulk.empty'));
+        }
+
+        if ($request->expectsJson()) {
+            return $this->queueOpsJob($request, 'sites.bulk_domain_labels', __('ops.jobs.bulk_domain_labels'), [
+                'site_ids' => $sites->pluck('id')->all(),
+                'ip' => $request->ip(),
+            ]);
+        }
+
+        $ok = 0;
+        $failed = 0;
+        $errors = [];
+        foreach ($sites->filter(fn (Site $site): bool => $site->canBindCoolifyDomains()) as $site) {
+            try {
+                $redirects->applyLabels($site, $request->user(), $request->ip());
+                $ok++;
+            } catch (Throwable $exception) {
+                $failed++;
+                $errors[] = $site->name.': '.$exception->getMessage();
+            }
+        }
+
+        return back()->with('status', $this->bulkFlash(['ok' => $ok, 'failed' => $failed, 'errors' => $errors], __('site_ops.domain_labels.bulk')));
     }
 
     /**

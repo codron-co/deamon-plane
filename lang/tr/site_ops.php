@@ -185,4 +185,7 @@ return [
         'lookup_failed' => ':channel imaj üreticisi Coolify’dan okunamadı: :error',
         'auto_deploy_blocked' => ':name derlenmiş imajla çalışır: Coolify oto-deploy kapalı kalır (push, imajı olmayan bir commiti başlatır). Deploy’u Plane’den yapın.',
     ],
+    'domain_labels' => [
+        'bulk' => 'Alan adı yönlendirme etiketleri yazıldı (devreye girmesi için deploy)',
+    ],
 ];

@@ -233,6 +233,7 @@ return [
         'catalog_sync' => 'Tema katalog senkronu',
         'bulk_channel' => 'Dal değiştir',
         'bulk_compose' => 'Compose’a geç',
+        'bulk_domain_labels' => 'Alan adı yönlendirme etiketleri',
         'bulk_auto_deploy' => 'Oto deploy',
         'bulk_deploy_gate' => 'Deploy kapısı',
         'bulk_deploy' => 'Tekrar deploy',

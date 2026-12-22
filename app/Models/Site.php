@@ -15,6 +15,7 @@ use App\Services\Agent\AgentHealthStatus;
 use App\Services\Agent\ControlPlaneAgentContract;
 use App\Services\AutomationMarket\AutomationMarket;
 use App\Services\Cloudflare\CloudflareHostname;
+use App\Services\Coolify\CoolifyDomainParser;
 use App\Services\Sites\SiteAppHealthReport;
 use App\Services\Sites\SiteFilterVerdict;
 use App\Support\IdentityMark;
@@ -762,6 +763,55 @@ class Site extends Model
             : $this->operatorHosts();
 
         return implode(',', array_values(array_filter($hosts)));
+    }
+
+    /**
+     * Bound hosts that answer with a 301 to the primary (DockerImageLabels redirect routers).
+     * Every operator host but the primary, unless its row turned the redirect off. Never
+     * redirected: the temporary preview (and every host while the site waits on DNS: the
+     * binding is then the preview alone), a host whose own Cloudflare zone still waits for
+     * nameservers and Coolify's generated wildcard hosts. Plane's site agent keeps working on
+     * a redirected agent_base_url (an old primary until DNS confirm moves it): its paths are
+     * all under `/internal/`, which DockerImageLabels::REDIRECT_EXEMPT_PATHS leaves served.
+     *
+     * @return list<string>
+     */
+    public function primaryRedirectHosts(): array
+    {
+        $primary = CloudflareHostname::normalize((string) $this->primary_domain);
+        if ($primary === '' || $this->isWaitingOnDns()) {
+            return [];
+        }
+
+        // The labels send redirects to the first bound host; only redirect when that is the primary.
+        $operatorHosts = $this->operatorHosts();
+        if (($operatorHosts[0] ?? '') !== $primary) {
+            return [];
+        }
+
+        $rows = $this->relationLoaded('domains') ? $this->domains : $this->domains()->get();
+        $byHost = $rows
+            ->filter(static fn (mixed $row): bool => $row instanceof SiteDomain)
+            ->keyBy(static fn (SiteDomain $row): string => CloudflareHostname::host((string) $row->getAttribute('domain')))
+            ->all();
+
+        $temporary = CloudflareHostname::host((string) $this->temporary_domain);
+
+        $hosts = [];
+        foreach ($operatorHosts as $host) {
+            $row = $byHost[$host] ?? null;
+            if (
+                $host === $primary
+                || $host === $temporary
+                || CoolifyDomainParser::isGeneratedWildcardHost($host)
+                || ($row instanceof SiteDomain && ($row->is_temporary || ! $row->redirectsToPrimary() || $row->zonePending()))
+            ) {
+                continue;
+            }
+            $hosts[] = $host;
+        }
+
+        return $hosts;
     }
 
     /**

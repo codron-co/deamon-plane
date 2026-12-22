@@ -231,6 +231,7 @@ return [
         'catalog_sync' => 'Theme catalog sync',
         'bulk_channel' => 'Change branch',
         'bulk_compose' => 'Switch to Compose',
+        'bulk_domain_labels' => 'Domain redirect labels',
         'bulk_auto_deploy' => 'Auto-deploy',
         'bulk_deploy_gate' => 'Deploy gate',
         'bulk_deploy' => 'Redeploy',

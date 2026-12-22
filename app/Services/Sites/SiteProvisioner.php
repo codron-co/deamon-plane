@@ -783,7 +783,7 @@ class SiteProvisioner
 
         $binding = $site->coolifyDomainBinding();
         if ($binding !== '') {
-            $coolify->setDomains($uuid, $binding, true, $app);
+            $coolify->setDomains($uuid, $binding, true, $app, $site->primaryRedirectHosts());
         }
     }
 

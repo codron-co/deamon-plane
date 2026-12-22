@@ -15,6 +15,15 @@ class SiteDomain extends Model
     use HasFactory;
 
     /**
+     * Same default as the column, so a row created in this request already knows it.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'redirect_to_primary' => true,
+    ];
+
+    /**
      * @var list<string>
      */
     protected $fillable = [
@@ -23,6 +32,7 @@ class SiteDomain extends Model
         'is_primary',
         'is_www',
         'is_temporary',
+        'redirect_to_primary',
         'coolify_domain_id',
         'verified_at',
         'cloudflare_zone_id',
@@ -39,6 +49,7 @@ class SiteDomain extends Model
             'is_primary' => 'boolean',
             'is_www' => 'boolean',
             'is_temporary' => 'boolean',
+            'redirect_to_primary' => 'boolean',
             'verified_at' => 'datetime',
             'cloudflare_nameservers' => 'array',
         ];
@@ -52,6 +63,14 @@ class SiteDomain extends Model
     {
         return filled($this->cloudflare_zone_id)
             && ! CloudflareHostname::zoneIsReady($this->cloudflare_zone_status);
+    }
+
+    /**
+     * New hosts answer with a 301 to the primary unless an operator turns it off.
+     */
+    public function redirectsToPrimary(): bool
+    {
+        return (bool) ($this->redirect_to_primary ?? true);
     }
 
     public function site(): BelongsTo

@@ -171,7 +171,11 @@ class ProvisionDockerImageTest extends TestCase
         $patch = Http::recorded()[$labelPatch][0]->data();
         $this->assertSame($domains, $patch['domains']);
         $this->assertTrue($patch['force_domain_override']);
-        $this->assertSame(DockerImageLabels::for(self::APP, $hosts), base64_decode((string) $patch['custom_labels'], true));
+        // Every host but the primary answers with a 301 to it (here: www).
+        $this->assertSame(
+            DockerImageLabels::for(self::APP, $hosts, redirectHosts: array_slice($hosts, 1)),
+            base64_decode((string) $patch['custom_labels'], true),
+        );
 
         // Pinned by the image tag, never by git_commit_sha.
         Http::assertSent(fn (Request $r): bool => $r->method() === 'PATCH'

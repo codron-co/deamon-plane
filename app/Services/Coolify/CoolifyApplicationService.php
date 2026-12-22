@@ -179,11 +179,14 @@ class CoolifyApplicationService
      * which the compose file used to derive from the domains. Either way Coolify applies
      * it at the next deploy. `$app` is the app when the caller already read it; else
      * one GET first. An unreadable app gets the compose PATCH, as before (on a Docker
-     * Image app that changes nothing, it never breaks one).
+     * Image app that changes nothing, it never breaks one). `$redirectHosts`
+     * (Site::primaryRedirectHosts) get a 301 to the first host in the Docker Image labels;
+     * a compose app has no redirect (Coolify writes its labels).
      *
      * @param  string|array<int|string, mixed>  $fqdn
+     * @param  list<string>  $redirectHosts
      */
-    public function setDomains(string $uuid, string|array $fqdn, bool $forceDomainOverride = false, ?CoolifyApplication $app = null): CoolifyApplication
+    public function setDomains(string $uuid, string|array $fqdn, bool $forceDomainOverride = false, ?CoolifyApplication $app = null, array $redirectHosts = []): CoolifyApplication
     {
         if (! $app instanceof CoolifyApplication) {
             try {
@@ -203,7 +206,7 @@ class CoolifyApplicationService
         }
 
         // Always forced: the site's stopped compose app (kept until deleted) still holds the hosts.
-        $patched = $this->client->setImageDomains($uuid, $hosts, DockerImageLabels::encodedForSite($uuid, $hosts));
+        $patched = $this->client->setImageDomains($uuid, $hosts, DockerImageLabels::encodedForSite($uuid, $hosts, $redirectHosts));
         $this->client->updateEnvs($uuid, self::imageUrlEnv($hosts[0]));
 
         return $patched;

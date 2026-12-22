@@ -634,6 +634,18 @@ final class RouteToolCatalog
                 params: ['site' => 'site', 'domain' => 'site_domain'],
             ),
             new RouteTool(
+                name: 'set_domain_redirect',
+                description: 'Turn "redirect to primary (301)" on or off for one extra hostname of a site (not the primary). On: the host answers with a 301 to the same path on the primary (Traefik labels; ACME and agent paths excepted). Rewrites the Coolify labels and redeploys (paced). New hosts start on. Check with list_domain_redirects probe: true.',
+                route: 'ops.sites.domains.redirect',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $site + [
+                    'domain' => ['type' => 'string'],
+                    'enabled' => ['type' => 'boolean'],
+                ],
+                required: ['site', 'domain', 'enabled'],
+                params: ['site' => 'site', 'domain' => 'site_domain'],
+            ),
+            new RouteTool(
                 name: 'create_cloudflare_zone',
                 description: 'Add a zone (apex domain) to a Cloudflare account, optionally with Plane\'s default DNS records. For a site\'s own domain prefer setup_site_cloudflare.',
                 route: 'ops.cloudflare.zones.store',

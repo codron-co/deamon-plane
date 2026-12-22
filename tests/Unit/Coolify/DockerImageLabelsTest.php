@@ -94,4 +94,56 @@ LABELS;
 
         DockerImageLabels::for(self::UUID, [' ', '']);
     }
+
+    public function test_redirected_hosts_get_a_301_router_per_entry_point_to_the_primary(): void
+    {
+        $labels = DockerImageLabels::for(
+            self::UUID,
+            ['shop.test', 'www.shop.test', 'shop.com.tr', 'keep.test'],
+            redirectHosts: ['www.shop.test', 'https://SHOP.com.tr/'],
+        );
+        $lines = explode("\n", $labels);
+        $u = self::UUID;
+
+        // One middleware per app: replace scheme + host, keep path and query (no `$` for compose).
+        $this->assertContains("traefik.http.middlewares.to-primary-{$u}.redirectregex.permanent=true", $lines);
+        $this->assertContains("traefik.http.middlewares.to-primary-{$u}.redirectregex.regex=^https?://[^/]+", $lines);
+        $this->assertContains("traefik.http.middlewares.to-primary-{$u}.redirectregex.replacement=https://shop.test", $lines);
+        $this->assertStringNotContainsString('$', $labels);
+
+        foreach ([1 => 'www.shop.test', 2 => 'shop.com.tr'] as $i => $host) {
+            $rule = "Host(`{$host}`) && PathPrefix(`/`) && !PathPrefix(`/.well-known/acme-challenge/`) && !PathPrefix(`/internal/`)";
+            foreach (['http', 'https'] as $entry) {
+                $router = "traefik.http.routers.redirect-{$entry}-{$i}-{$u}";
+                $this->assertContains("{$router}.entryPoints={$entry}", $lines);
+                $this->assertContains("{$router}.middlewares=to-primary-{$u}", $lines);
+                $this->assertContains("{$router}.rule={$rule}", $lines);
+                $this->assertContains("{$router}.service={$entry}-{$i}-{$u}", $lines);
+            }
+            $this->assertContains("traefik.http.routers.redirect-https-{$i}-{$u}.tls.certresolver=letsencrypt", $lines);
+            // The normal routers stay: they serve the ACME challenge and the agent paths.
+            $this->assertContains("traefik.http.routers.https-{$i}-{$u}.rule=Host(`{$host}`) && PathPrefix(`/`)", $lines);
+        }
+
+        $this->assertSame(['www.shop.test', 'shop.com.tr'], DockerImageLabels::redirectedHosts($labels));
+        $this->assertStringNotContainsString('redirect-https-0-', $labels);
+        $this->assertStringNotContainsString('redirect-https-3-', $labels);
+    }
+
+    public function test_the_primary_is_never_redirected_and_no_redirect_leaves_the_labels_unchanged(): void
+    {
+        $plain = DockerImageLabels::for(self::UUID, ['shop.test', 'www.shop.test']);
+
+        $this->assertSame($plain, DockerImageLabels::for(self::UUID, ['shop.test', 'www.shop.test'], redirectHosts: ['shop.test', 'unbound.test']));
+        $this->assertStringNotContainsString('to-primary-', $plain);
+        $this->assertSame([], DockerImageLabels::redirectedHosts($plain));
+    }
+
+    public function test_encoded_for_site_passes_the_redirect_hosts(): void
+    {
+        $this->assertSame(
+            DockerImageLabels::for(self::UUID, ['a.test', 'b.test'], redirectHosts: ['b.test']),
+            base64_decode(DockerImageLabels::encoded(self::UUID, ['a.test', 'b.test'], redirectHosts: ['b.test']), true),
+        );
+    }
 }

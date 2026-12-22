@@ -9,6 +9,7 @@ use App\Mcp\Tools\GetSetupOptionsTool;
 use App\Mcp\Tools\GetSiteTool;
 use App\Mcp\Tools\ListDeamonMcpConnectionsTool;
 use App\Mcp\Tools\ListDnsRecordsTool;
+use App\Mcp\Tools\ListDomainRedirectsTool;
 use App\Mcp\Tools\ListJobsTool;
 use App\Mcp\Tools\ListSiteActivityTool;
 use App\Mcp\Tools\ListSiteAdminsTool;
@@ -43,6 +44,7 @@ class McpToolRegistry
             new GetDeploymentTool,
             new ListSiteActivityTool,
             new ListDnsRecordsTool,
+            new ListDomainRedirectsTool,
             new ListSiteAdminsTool,
             new ListDeamonMcpConnectionsTool,
             ...RouteToolCatalog::tools(),

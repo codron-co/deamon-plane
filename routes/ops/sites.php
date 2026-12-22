@@ -36,6 +36,7 @@ Route::post('/sites/bulk/publish-status', [SitePublishStatusController::class, '
 Route::post('/sites/bulk/compose', [SiteCoolifyOpsController::class, 'bulkMigrateCompose'])->name('ops.sites.bulk.compose');
 Route::post('/sites/bulk/auto-deploy', [SiteCoolifyOpsController::class, 'bulkAutoDeploy'])->name('ops.sites.bulk.auto-deploy');
 Route::post('/sites/bulk/deploy-gate', [SiteCoolifyOpsController::class, 'bulkDeployGate'])->name('ops.sites.bulk.deploy-gate');
+Route::post('/sites/bulk/domain-labels', [SiteCoolifyOpsController::class, 'bulkDomainLabels'])->name('ops.sites.bulk.domain-labels');
 Route::post('/sites/bulk/deploy', [SiteCoolifyOpsController::class, 'bulkDeploy'])->name('ops.sites.bulk.deploy');
 Route::post('/sites/bulk/follow-head', [SiteCoolifyOpsController::class, 'bulkFollowHead'])->name('ops.sites.bulk.follow-head');
 Route::post('/sites/bulk/update-head', [SiteCoolifyOpsController::class, 'bulkUpdateHead'])->name('ops.sites.bulk.update-head');
@@ -94,6 +95,9 @@ Route::delete('/sites/{site}/domains/{domain}', [SiteDomainController::class, 'd
 Route::post('/sites/{site}/domains/{domain}/primary', [SiteDomainController::class, 'promote'])
     ->scopeBindings()
     ->name('ops.sites.domains.primary');
+Route::patch('/sites/{site}/domains/{domain}/redirect', [SiteDomainController::class, 'redirect'])
+    ->scopeBindings()
+    ->name('ops.sites.domains.redirect');
 Route::post('/sites/{site}/channel', [SiteController::class, 'switchChannel'])->name('ops.sites.channel');
 Route::post('/sites/{site}/health', [SiteController::class, 'checkHealth'])->name('ops.sites.health');
 Route::post('/sites/{site}/publish-status', [SitePublishStatusController::class, 'update'])->name('ops.sites.publish-status');

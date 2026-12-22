@@ -12,6 +12,14 @@ namespace App\Services\Coolify;
  * and every service: retry on a vanished container and a 1s dial timeout, both defined in
  * Traefik's file provider (tools/ops/proxy/deamon-retry.yaml). With them a rolling deploy
  * has no failed request while the old container goes away.
+ *
+ * Hosts in `$redirectHosts` (Site::primaryRedirectHosts) also get a redirect router per
+ * entry point that answers with a 301 to the same path and query on the primary host
+ * (the first host). Those routers leave the ACME challenge and the signed site-agent paths
+ * (`/internal/`) to the normal routers of the host, which still serve the site. The
+ * redirect needs neither Cloudflare's proxy nor a CMS release, and its regex carries no
+ * `$` (Coolify/compose would read one as a variable): Traefik replaces only the matched
+ * scheme and host, the rest of the URL stays as it was.
  */
 final class DockerImageLabels
 {
@@ -19,10 +27,14 @@ final class DockerImageLabels
 
     public const FAST_TRANSPORT = 'deamon-fast@file';
 
+    /** Paths a redirected host still serves itself (Let's Encrypt HTTP-01, Plane's signed agent calls). */
+    public const REDIRECT_EXEMPT_PATHS = ['/.well-known/acme-challenge/', '/internal/'];
+
     /**
      * @param  list<string>  $domains  hosts or URLs, in binding order (primary first)
+     * @param  list<string>  $redirectHosts  hosts that answer with a 301 to the primary
      */
-    public static function for(string $appUuid, array $domains, int $port = 8080, string $ingressNetwork = 'deamon-db'): string
+    public static function for(string $appUuid, array $domains, int $port = 8080, string $ingressNetwork = 'deamon-db', array $redirectHosts = []): string
     {
         $hosts = self::hosts($domains);
         if (trim($appUuid) === '' || $hosts === []) {
@@ -35,6 +47,18 @@ final class DockerImageLabels
             'traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https',
         ];
         $caddy = [];
+
+        $primary = $hosts[0];
+        $redirect = array_fill_keys(array_diff(self::hosts($redirectHosts), [$primary]), true);
+        $toPrimary = "to-primary-{$appUuid}";
+        if (array_intersect_key($redirect, array_flip($hosts)) !== []) {
+            array_push(
+                $traefik,
+                "traefik.http.middlewares.{$toPrimary}.redirectregex.permanent=true",
+                "traefik.http.middlewares.{$toPrimary}.redirectregex.regex=^https?://[^/]+",
+                "traefik.http.middlewares.{$toPrimary}.redirectregex.replacement=https://{$primary}",
+            );
+        }
 
         foreach ($hosts as $i => $host) {
             $http = "http-{$i}-{$appUuid}";
@@ -54,6 +78,26 @@ final class DockerImageLabels
                 "traefik.http.routers.{$https}.tls.certresolver=letsencrypt",
                 "traefik.http.routers.{$https}.tls=true",
             );
+
+            if (isset($redirect[$host])) {
+                $redirectRule = $rule.implode('', array_map(
+                    static fn (string $path): string => " && !PathPrefix(`{$path}`)",
+                    self::REDIRECT_EXEMPT_PATHS,
+                ));
+                array_push(
+                    $traefik,
+                    "traefik.http.routers.redirect-{$http}.entryPoints=http",
+                    "traefik.http.routers.redirect-{$http}.middlewares={$toPrimary}",
+                    "traefik.http.routers.redirect-{$http}.rule={$redirectRule}",
+                    "traefik.http.routers.redirect-{$http}.service={$http}",
+                    "traefik.http.routers.redirect-{$https}.entryPoints=https",
+                    "traefik.http.routers.redirect-{$https}.middlewares={$toPrimary}",
+                    "traefik.http.routers.redirect-{$https}.rule={$redirectRule}",
+                    "traefik.http.routers.redirect-{$https}.service={$https}",
+                    "traefik.http.routers.redirect-{$https}.tls.certresolver=letsencrypt",
+                    "traefik.http.routers.redirect-{$https}.tls=true",
+                );
+            }
 
             foreach ([$http, $https] as $service) {
                 array_push(
@@ -86,25 +130,40 @@ final class DockerImageLabels
      * The `custom_labels` value Coolify's API takes (base64 of the label text).
      *
      * @param  list<string>  $domains
+     * @param  list<string>  $redirectHosts
      */
-    public static function encoded(string $appUuid, array $domains, int $port = 8080, string $ingressNetwork = 'deamon-db'): string
+    public static function encoded(string $appUuid, array $domains, int $port = 8080, string $ingressNetwork = 'deamon-db', array $redirectHosts = []): string
     {
-        return base64_encode(self::for($appUuid, $domains, $port, $ingressNetwork));
+        return base64_encode(self::for($appUuid, $domains, $port, $ingressNetwork, $redirectHosts));
     }
 
     /**
      * Labels for a Deamon site app from config (port, ingress network).
      *
      * @param  list<string>  $domains
+     * @param  list<string>  $redirectHosts
      */
-    public static function encodedForSite(string $appUuid, array $domains): string
+    public static function encodedForSite(string $appUuid, array $domains, array $redirectHosts = []): string
     {
         return self::encoded(
             $appUuid,
             $domains,
             (int) config('ops.deamon.docker_image.port', 8080),
             (string) config('ops.deamon.docker_image.ingress_network', 'deamon-db'),
+            $redirectHosts,
         );
+    }
+
+    /**
+     * Hosts the labels send to the primary with a 301 (redirect routers present).
+     *
+     * @return list<string>
+     */
+    public static function redirectedHosts(string $labels): array
+    {
+        preg_match_all('/^traefik\.http\.routers\.redirect-https-\d+-[^.]+\.rule=Host\(`([^`]+)`\)/m', $labels, $matches);
+
+        return array_values(array_unique($matches[1]));
     }
 
     /**

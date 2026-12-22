@@ -21,6 +21,7 @@ use App\Services\Sites\CoolifyDeploySettings;
 use App\Services\Sites\SiteAgentSecretSweep;
 use App\Services\Sites\SiteAppHealthFixer;
 use App\Services\Sites\SiteAppHealthReport;
+use App\Services\Sites\SiteDomainRedirect;
 use App\Services\Sites\SiteLifecycle;
 use App\Services\Sites\SiteLiveProbe;
 use App\Services\Sites\SitePublishStateUpdater;
@@ -40,6 +41,7 @@ class OpsJobRunner
             'sites.bulk_channel' => $this->bulkChannel($job),
             'sites.bulk_compose' => $this->bulkCompose($job),
             'sites.bulk_auto_deploy' => $this->bulkAutoDeploy($job),
+            'sites.bulk_domain_labels' => $this->bulkDomainLabels($job),
             'sites.bulk_deploy_gate' => $this->bulkDeployGate($job),
             'sites.bulk_deploy' => $this->bulkDeploy($job),
             'sites.bulk_follow_head' => $this->bulkFollowHead($job),
@@ -190,6 +192,22 @@ class OpsJobRunner
             $enabled ? __('site_ops.auto_deploy.bulk_on') : __('site_ops.auto_deploy.bulk_off'),
             $result,
         );
+    }
+
+    /**
+     * Rewrite each site's Coolify domains + labels (with its primary redirects). No deploy:
+     * the labels apply when the app is next deployed (bulk deploy, paced).
+     */
+    private function bulkDomainLabels(OpsBackgroundJob $job): string
+    {
+        $sites = $this->sites($job)->filter(fn (Site $site): bool => $site->canBindCoolifyDomains());
+        $redirects = app(SiteDomainRedirect::class);
+        $actor = $this->actor($job);
+        $ip = $this->ip($job);
+
+        $result = $this->fanout($job, $sites, fn (Site $site) => $redirects->applyLabels($site, $actor, $ip));
+
+        return $this->summaryFor(__('site_ops.domain_labels.bulk'), $result);
     }
 
     private function bulkDeployGate(OpsBackgroundJob $job): string

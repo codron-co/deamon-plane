@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Ops\StoreSiteDomainRequest;
 use App\Models\Site;
 use App\Models\SiteDomain;
+use App\Services\Sites\SiteDomainRedirect;
 use App\Services\Sites\SiteDomainSync;
 use App\Services\Sites\SiteLanding;
 use App\Services\Sites\SitePrimaryDomain;
@@ -187,6 +188,52 @@ class SiteDomainController extends Controller
         }
 
         return redirect()->route('ops.sites.show', $site)->with('status', $message);
+    }
+
+    /**
+     * "Birincile yönlendir (301)" for one extra host. Rewrites the Docker Image labels and
+     * redeploys (paced) when the setting changes; a repeat of the current value is a no-op.
+     */
+    public function redirect(
+        Request $request,
+        Site $site,
+        SiteDomain $domain,
+        SiteDomainRedirect $redirects,
+    ): RedirectResponse|JsonResponse {
+        $this->authorize('update', $site);
+        $enabled = (bool) $request->validate(['enabled' => ['required', 'boolean']])['enabled'];
+        $host = (string) $domain->domain;
+
+        try {
+            $result = $redirects->set($site, $domain, $enabled, $request->user(), $request->ip());
+        } catch (ValidationException $exception) {
+            return $this->failed($request, $site, (string) collect($exception->errors())->flatten()->first(), 422);
+        }
+
+        $message = $result['changed']
+            ? __($enabled ? 'sites.flash.domain_redirect_on' : 'sites.flash.domain_redirect_off', ['host' => $host])
+                .SiteLanding::bindFlashSuffix($result['outcome'])
+            : __('sites.flash.domain_redirect_unchanged', ['host' => $host]);
+        $type = 'status';
+        if ($result['error'] !== null) {
+            $message .= ' '.__('sites.flash.domain_redirect_partial', ['reason' => $result['error']]);
+            $type = 'warning';
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => $message,
+                'type' => $type,
+                'domain' => $host,
+                'redirect_to_primary' => $result['enabled'],
+                'effective' => $result['effective'],
+                'changed' => $result['changed'],
+                'redeploy' => $result['outcome'],
+            ]);
+        }
+
+        return redirect()->route('ops.sites.show', $site)->with($type, $message);
     }
 
     private function failed(Request $request, Site $site, string $message, int $status = 422): RedirectResponse|JsonResponse

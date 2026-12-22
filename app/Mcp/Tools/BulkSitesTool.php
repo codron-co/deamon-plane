@@ -36,6 +36,7 @@ class BulkSitesTool implements McpTool
         'set_deploy_gate' => ['ops.sites.bulk.deploy-gate', ['gate']],
         'fix_app_health' => ['ops.sites.bulk.app-health-fix', ['fix']],
         'inject_agent_secret' => ['ops.sites.bulk.agent-secret', []],
+        'apply_domain_redirects' => ['ops.sites.bulk.domain-labels', []],
     ];
 
     public function name(): string
@@ -45,7 +46,7 @@ class BulkSitesTool implements McpTool
 
     public function description(): string
     {
-        return 'Run one action on several sites as one background job: deploy, update_to_head (CMS update), follow_head, pin, switch_channel, sync_from_coolify, check_live, set_publish_status, set_auto_deploy, set_deploy_gate, fix_app_health, inject_agent_secret. Pass `sites`, or `all: true` with filters (needs a danger token). Do the `test` site alone first, and deploy in one batch rather than many single deploys (shared host CPU).';
+        return 'Run one action on several sites as one background job: deploy, update_to_head (CMS update), follow_head, pin, switch_channel, sync_from_coolify, check_live, set_publish_status, set_auto_deploy, set_deploy_gate, fix_app_health, inject_agent_secret, apply_domain_redirects (rewrite each site\'s Coolify domains + 301-to-primary labels, no deploy: follow with action deploy). Pass `sites`, or `all: true` with filters (needs a danger token). Do the `test` site alone first, and deploy in one batch rather than many single deploys (shared host CPU).';
     }
 
     public function ability(): string

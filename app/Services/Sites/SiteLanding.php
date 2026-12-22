@@ -209,7 +209,8 @@ class SiteLanding
             return;
         }
 
-        $binding = $site->fresh()?->coolifyDomainBinding() ?: $site->coolifyDomainBinding();
+        $current = $site->fresh() ?? $site;
+        $binding = $current->coolifyDomainBinding() ?: $site->coolifyDomainBinding();
         if ($binding === '') {
             return;
         }
@@ -220,7 +221,7 @@ class SiteLanding
             : $this->coolify;
 
         try {
-            $coolify->setDomains((string) $site->coolify_app_uuid, $binding);
+            $coolify->setDomains((string) $site->coolify_app_uuid, $binding, false, null, $current->primaryRedirectHosts());
         } catch (CoolifyApiException $exception) {
             throw new SiteProvisionException($exception->getMessage(), $exception->status, $exception);
         }

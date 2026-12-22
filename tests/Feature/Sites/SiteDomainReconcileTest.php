@@ -176,7 +176,7 @@ class SiteDomainReconcileTest extends TestCase
             return ! array_key_exists('docker_compose_domains', $body)
                 && $body['domains'] === 'https://shop.example.test,https://www.shop.example.test'
                 && $body['force_domain_override'] === true
-                && base64_decode((string) $body['custom_labels'], true) === DockerImageLabels::for(self::APP, ['shop.example.test', 'www.shop.example.test']);
+                && base64_decode((string) $body['custom_labels'], true) === DockerImageLabels::for(self::APP, ['shop.example.test', 'www.shop.example.test'], redirectHosts: ['www.shop.example.test']);
         });
     }
 

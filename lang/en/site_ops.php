@@ -185,4 +185,7 @@ return [
         'lookup_failed' => 'Could not read the :channel image builder from Coolify: :error',
         'auto_deploy_blocked' => ':name runs built images: Coolify auto-deploy stays off (a push would start a commit with no image). Deploy it from Plane instead.',
     ],
+    'domain_labels' => [
+        'bulk' => 'Domain redirect labels written (redeploy to apply)',
+    ],
 ];
