@@ -15,6 +15,7 @@ use App\Services\Comail\ComailDomainProvisioner;
 use App\Services\Comail\ComailException;
 use App\Services\Comail\ComailLimits;
 use App\Services\Comail\ComailMailboxService;
+use App\Services\Comail\ComailRateLimits;
 use App\Services\Comail\ComailShareGroup;
 use App\Services\Comail\ComailSiteConfigurer;
 use App\Services\Comail\MailcowClient;
@@ -131,6 +132,40 @@ class SiteComailOpsController extends Controller
         $this->audit($site, $request, 'comail.mx_activated', ['domain' => $comailDomain->domain]);
 
         return $this->back($site)->with('status', __('comail.site.flash.activated', ['domain' => $comailDomain->domain]));
+    }
+
+    /**
+     * Hourly send limit of one domain; empty = the package value.
+     */
+    public function rateLimit(Request $request, Site $site, SiteComailDomain $comailDomain): RedirectResponse
+    {
+        $this->authorize('update', $site);
+        $this->assertOwned($site, $comailDomain);
+
+        $validated = $request->validate([
+            'rate_limit_override' => ['nullable', 'integer', 'min:1', 'max:'.MailPackage::RATE_LIMIT_MAX],
+        ], [], ['rate_limit_override' => __('comail.site.rate_limit.label')]);
+
+        $before = $comailDomain->rate_limit_override;
+        $after = isset($validated['rate_limit_override']) ? (int) $validated['rate_limit_override'] : null;
+        if ($before !== $after) {
+            $comailDomain->forceFill(['rate_limit_override' => $after])->save();
+            $this->audit($site, $request, 'comail.rate_limit_changed', [
+                'domain' => $comailDomain->domain,
+                'from' => $before,
+                'to' => $after,
+            ]);
+        }
+
+        // Also without a change: saving again retries a write mailcow refused.
+        if (ComailRateLimits::enforced()) {
+            ApplyComailPackageJob::dispatch((string) $site->id);
+        }
+
+        return $this->back($site)->with('status', __(
+            ComailRateLimits::enforced() ? 'comail.site.flash.rate_limit_saved' : 'comail.site.flash.rate_limit_stored',
+            ['domain' => $comailDomain->domain],
+        ));
     }
 
     public function configure(Request $request, Site $site, ComailSiteConfigurer $configurer): RedirectResponse

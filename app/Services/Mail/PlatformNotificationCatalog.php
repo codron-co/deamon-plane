@@ -38,6 +38,9 @@ final class PlatformNotificationCatalog
     /** Global only (Plane sends it); not a per-site override, ignored by the CMS. */
     public const COMAIL_WELCOME = 'comail_welcome';
 
+    /** A CoMail domain hit its hourly send limit. Operators only, never the site's own recipient. */
+    public const COMAIL_RATE_LIMITED = 'comail_rate_limited';
+
     /**
      * @return array<string, array{label: string, description: string, default: bool, scope: string}>
      */
@@ -126,6 +129,12 @@ final class PlatformNotificationCatalog
                 'label' => 'CoMail welcome mail',
                 'description' => 'Setup guide (webmail, iPhone, Android, Outlook) to every new CoMail mailbox. Not sent for H-Posta migrations.',
                 'default' => false,
+                'scope' => 'comail',
+            ],
+            self::COMAIL_RATE_LIMITED => [
+                'label' => 'CoMail send limit reached',
+                'description' => 'A mail domain ran into its hourly send limit; at most one mail a day per domain, to the operators only.',
+                'default' => true,
                 'scope' => 'comail',
             ],
         ];

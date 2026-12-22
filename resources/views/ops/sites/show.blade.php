@@ -298,5 +298,6 @@
     <script src="{{ asset('js/sites-modules.js') }}?v={{ filemtime(public_path('js/sites-modules.js')) }}" defer></script>
     <script src="{{ asset('js/sites-bot-shield.js') }}?v={{ filemtime(public_path('js/sites-bot-shield.js')) }}" defer></script>
     <script src="{{ asset('js/sites-package.js') }}?v={{ filemtime(public_path('js/sites-package.js')) }}" defer></script>
+    <script src="{{ asset('js/sites-comail.js') }}?v={{ filemtime(public_path('js/sites-comail.js')) }}" defer></script>
     <script src="{{ asset('js/ops-lazy-panels.js') }}?v={{ filemtime(public_path('js/ops-lazy-panels.js')) }}" defer></script>
 @endsection

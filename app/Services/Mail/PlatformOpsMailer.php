@@ -36,8 +36,9 @@ final class PlatformOpsMailer
      * Returns true when at least one delivery was queued. Delivery itself runs
      * in SendOpsNotificationJob, which retries, so a slow or failing SMTP never
      * drops the alert and one bad address never blocks the others.
+     * `operatorsOnly` leaves out the site's own recipient, which may be the customer.
      */
-    public function send(Site $site, string $notificationKey, string $subject, string $body): bool
+    public function send(Site $site, string $notificationKey, string $subject, string $body, bool $operatorsOnly = false): bool
     {
         if (! $this->resolver->notificationEnabled($site, $notificationKey)) {
             return false;
@@ -48,7 +49,7 @@ final class PlatformOpsMailer
             return false;
         }
 
-        $recipients = $this->recipients($site, $notificationKey);
+        $recipients = $this->recipients($site, $notificationKey, $operatorsOnly);
         if ($recipients === []) {
             return false;
         }
@@ -139,10 +140,10 @@ final class PlatformOpsMailer
     /**
      * @return list<array{email: string, user: User|null}>
      */
-    private function recipients(Site $site, string $notificationKey): array
+    private function recipients(Site $site, string $notificationKey, bool $operatorsOnly): array
     {
         $out = [];
-        $primary = $this->resolver->recipientFor($site);
+        $primary = $this->resolver->recipientFor($site, $operatorsOnly);
         if ($primary !== null) {
             $primaryUser = User::query()->where('email', $primary)->first();
             if (! $primaryUser?->hasMailOptOut($notificationKey)) {

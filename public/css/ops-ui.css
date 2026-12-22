@@ -2729,3 +2729,10 @@ a.site-tag:hover {
     .market-actions { width: 100%; }
     .market-actions .market-popover { right: auto; left: 0; }
 }
+
+/* CoMail domain table: the limit form opens inside its cell, the table wrap would clip a popover. */
+.comail-rate-limit .ops-action-menu { display: inline-block; vertical-align: middle; }
+.comail-rate-limit .ops-action-menu[open] { display: block; }
+.comail-rate-limit-form { display: grid; gap: 8px; width: 13rem; padding-block: 4px 8px; }
+.comail-rate-limit-form .field-hint { margin: 0; }
+.comail-rate-limit-form .btn { justify-self: start; }

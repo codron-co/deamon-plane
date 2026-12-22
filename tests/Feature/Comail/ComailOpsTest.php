@@ -92,6 +92,7 @@ class ComailOpsTest extends TestCase
             'mailbox_max_quota_mb' => 20480,
             'alias_limit' => 500,
             'domain_limit' => 3,
+            'rate_limit_per_hour' => 60,
             'price_monthly' => '499.90',
             'currency' => 'try',
             'is_active' => '1',

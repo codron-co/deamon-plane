@@ -20,6 +20,7 @@ class ComailDomainProvisioner
     public function __construct(
         private readonly ComailLimits $limits,
         private readonly DnsResolver $resolver,
+        private readonly ComailRateLimits $rateLimits,
     ) {}
 
     /**
@@ -118,17 +119,20 @@ class ComailDomainProvisioner
             if ($client->domain($domain) === null) {
                 // add/domain also creates the DKIM key (selector dkim, 2048) and
                 // answers with two success elements (dkim_added, domain_added).
-                // Outbound limit per hour from the package (300); edits never touch it.
+                // Hourly send limit: the domain's override, else the package.
+                $rateLimit = $this->rateLimits->effective($row, $this->limits->package($site));
                 $client->addDomain($domain, $attributes + [
                     'description' => mb_substr('Deamon '.$site->slug, 0, 255),
                     'active' => 1,
-                    'rl_value' => (string) $this->limits->package($site)->rateLimitPerHour(),
-                    'rl_frame' => 'h',
+                    'rl_value' => (string) $rateLimit,
+                    'rl_frame' => ComailRateLimits::FRAME,
                     'restart_sogo' => 1,
                 ] + self::routingAttributes($relay));
+                $row->rate_limit_applied = $rateLimit;
             } else {
                 $safe = $this->limits->safeDomainAttributes($this->limits->package($site), $client, $domain);
                 $client->editDomain($domain, $safe + ['active' => 1] + self::routingAttributes($relay));
+                $this->rateLimits->applyIfEnforced($row, $client, $this->limits->package($site));
                 if ($taken) {
                     // The mailcow domain outlived its previous Plane owner: that site's SMTP passwords must not keep sending.
                     $this->revokeForeignSmtp($site, $client, $domain);
@@ -217,7 +221,8 @@ class ComailDomainProvisioner
     }
 
     /**
-     * Re-apply the package limits to every CoMail domain of the site.
+     * Re-apply the package limits to every CoMail domain of the site. The hourly
+     * send limit follows only with ops.comail.rate_limits_enforced on.
      */
     public function applyLimits(Site $site): void
     {
@@ -251,6 +256,7 @@ class ComailDomainProvisioner
                 ]);
                 $row->forceFill(['last_error' => mb_substr($exception->getMessage(), 0, 500)])->save();
             }
+            $this->rateLimits->applyIfEnforced($row, $client, $package);
         }
     }
 

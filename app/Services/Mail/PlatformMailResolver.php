@@ -61,12 +61,12 @@ final class PlatformMailResolver
         return is_array($bag[$key] ?? null) ? $bag[$key] : ['enabled' => false];
     }
 
-    public function recipientFor(Site $site): ?string
+    public function recipientFor(Site $site, bool $operatorsOnly = false): ?string
     {
         $siteRecipient = is_string($site->platform_mail_recipient)
             ? trim($site->platform_mail_recipient)
             : '';
-        if ($siteRecipient !== '' && filter_var($siteRecipient, FILTER_VALIDATE_EMAIL)) {
+        if (! $operatorsOnly && $siteRecipient !== '' && filter_var($siteRecipient, FILTER_VALIDATE_EMAIL)) {
             return $siteRecipient;
         }
 

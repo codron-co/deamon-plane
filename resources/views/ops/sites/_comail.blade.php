@@ -8,6 +8,7 @@
     $availableComail = $comailServer
         ? array_values(array_diff(\App\Services\Comail\ComailDomainProvisioner::eligibleHosts($site), $comailRows->pluck('domain')->all()))
         : [];
+    $comailRateLimits = app(\App\Services\Comail\ComailRateLimits::class);
     $comailState = $site->comailConfigureState();
     $comailReason = (string) ($site->comail_configure_error ?? '');
     $comailReasonKey = str_starts_with($comailReason, 'http_') ? 'http_error' : $comailReason;
@@ -84,6 +85,8 @@
             </form>
         @endif
 
+        @error('rate_limit_override') <p class="field-error" role="alert">{{ $message }}</p> @enderror
+
         @if ($comailRows->isEmpty())
             <p class="muted">{{ __('comail.site.empty') }}</p>
         @else
@@ -95,6 +98,7 @@
                             <th>{{ __('comail.site.columns.status') }}</th>
                             <th>{{ __('comail.site.columns.dns') }}</th>
                             <th>{{ __('comail.site.columns.mx') }}</th>
+                            <th>{{ __('comail.site.columns.rate_limit') }}</th>
                             @if ($canEditComail)
                                 <th>{{ __('comail.site.columns.actions') }}</th>
                             @endif
@@ -123,6 +127,25 @@
                                     @endif
                                 </td>
                                 <td><span class="status-chip" data-comail-mx="{{ $row->mxActive() ? 'active' : 'waiting' }}">{{ $row->mxActive() ? __('comail.site.mx_active') : __('comail.site.mx_waiting') }}</span></td>
+                                <td id="comail-rate-limit-cell-{{ $row->id }}" class="comail-rate-limit" data-comail-rate-limit="{{ $comailRateLimits->effective($row, $currentPackage) }}">
+                                    {{ $comailRateLimits->effective($row, $currentPackage) }}
+                                    <span class="muted">{{ $row->rate_limit_override ? __('comail.site.rate_limit.own') : __('comail.site.rate_limit.package') }}</span>
+                                    @if ($canEditComail)
+                                        <details class="ops-action-menu ops-action-menu-compact" data-ops-action-menu>
+                                            <summary class="ops-icon-btn" aria-label="{{ __('comail.site.rate_limit.edit', ['domain' => $row->domain]) }}" title="{{ __('comail.site.rate_limit.edit', ['domain' => $row->domain]) }}">
+                                                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m10.75 3.25 2 2-7.5 7.5-2.5.5.5-2.5 7.5-7.5Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>
+                                            </summary>
+                                            <form method="POST" action="{{ route('ops.sites.comail.rate-limit', [$site, $row]) }}" class="comail-rate-limit-form" data-ops-pending>
+                                                @csrf
+                                                @method('PUT')
+                                                <label class="field-label" for="comail-rate-limit-{{ $row->id }}">{{ __('comail.site.rate_limit.label') }}</label>
+                                                <p class="field-hint">{{ __('comail.site.rate_limit.hint', ['count' => $currentPackage->rateLimitPerHour()]) }}</p>
+                                                <input id="comail-rate-limit-{{ $row->id }}" class="field-input" type="number" name="rate_limit_override" value="{{ $row->rate_limit_override }}" min="1" max="{{ \App\Models\MailPackage::RATE_LIMIT_MAX }}" placeholder="{{ $currentPackage->rateLimitPerHour() }}">
+                                                <button type="submit" class="btn btn-secondary btn-sm" data-pending-label="{{ __('ops.actions.working') }}">{{ __('ops.actions.save_changes') }}</button>
+                                            </form>
+                                        </details>
+                                    @endif
+                                </td>
                                 @if ($canEditComail)
                                     <td class="site-mail-request-actions">
                                         <form method="POST" action="{{ route('ops.sites.comail.dns.check', [$site, $row]) }}" data-ops-pending>

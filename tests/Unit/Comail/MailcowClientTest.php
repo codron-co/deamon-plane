@@ -45,6 +45,35 @@ class MailcowClientTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request['domain'] === 'acme.test' && $request['mailboxes'] === 1);
     }
 
+    public function test_domain_rate_limit_is_written_and_never_removed(): void
+    {
+        Http::fake([self::BASE.'/edit/rl-domain' => Http::response([['type' => 'success', 'msg' => ['rl_saved', 'acme.test']]])]);
+
+        $this->client()->setDomainRateLimit('acme.test', 10);
+
+        Http::assertSent(fn (Request $request): bool => $request->data() === [
+            'items' => ['acme.test'],
+            'attr' => ['rl_value' => 10, 'rl_frame' => 'h'],
+        ]);
+
+        // mailcow would drop the limit on 0.
+        $this->expectException(\InvalidArgumentException::class);
+        $this->client()->setDomainRateLimit('acme.test', 0);
+    }
+
+    public function test_rate_limit_log_drops_recipient_subject_and_address(): void
+    {
+        Http::fake([self::BASE.'/get/logs/ratelimited/5' => Http::response([[
+            'time' => 1771000000, 'rcpt' => 'victim@example.test', 'from' => 'a@acme.test', 'user' => 'a@acme.test', 'rl_info' => 'x',
+            'rl_name' => 'x', 'rl_hash' => 'RL1', 'qid' => 'Q1', 'ip' => '203.0.113.9', 'message_id' => 'm1',
+            'header_subject' => 'secret', 'header_from' => 'A <a@acme.test>',
+        ]])]);
+
+        $this->assertSame([[
+            'time' => 1771000000, 'from' => 'a@acme.test', 'user' => 'a@acme.test', 'rl_hash' => 'RL1', 'qid' => 'Q1', 'message_id' => 'm1',
+        ]], $this->client()->rateLimitLog(5));
+    }
+
     public function test_new_mailboxes_never_get_sogo_access(): void
     {
         Http::fake([self::BASE.'/add/mailbox' => Http::response([['type' => 'success', 'msg' => ['mailbox_added', 'a@acme.test']]])]);

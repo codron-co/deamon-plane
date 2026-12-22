@@ -67,6 +67,9 @@ class FakeMailcow
     /** @var array<string, array{value: string, frame: string}> */
     public array $rateLimits = [];
 
+    /** @var list<array<string, mixed>> rate-limit log, newest first */
+    public array $rateLimitLog = [];
+
     /** @var array<string, array<string, mixed>> MTA-STS policies by domain */
     public array $mtaSts = [];
 
@@ -188,6 +191,9 @@ class FakeMailcow
         if (preg_match('~^/get/rl-domain/(.+)$~', $path, $m)) {
             return $this->rateLimits[urldecode($m[1])] ?? [];
         }
+        if (preg_match('~^/get/logs/ratelimited/(\d+)$~', $path, $m)) {
+            return array_slice($this->rateLimitLog, 0, (int) $m[1]);
+        }
         if (preg_match('~^/get/spam-score/(.+)$~', $path, $m)) {
             // Live shape (2026-10-26): {"score": "8,15"}, the server default without a custom pair.
             return ['score' => $this->spamScores[urldecode($m[1])] ?? '8,15'];
@@ -265,6 +271,9 @@ class FakeMailcow
                     return [$this->danger('domain_exists', $domain)];
                 }
                 $this->domains[$domain] = ['domain_name' => $domain] + $body;
+                if (! empty($body['rl_value'])) {
+                    $this->rateLimits[$domain] = ['value' => (string) $body['rl_value'], 'frame' => (string) $body['rl_frame']];
+                }
                 $out = [];
                 if ($this->dkimWithDomain) {
                     $this->dkim[$domain] = $this->dkimRow();
@@ -279,6 +288,12 @@ class FakeMailcow
                 }
 
                 return [$this->success('domain_modified', $body['items'][0])];
+            case '/edit/rl-domain':
+                foreach ($body['items'] as $domain) {
+                    $this->rateLimits[$domain] = ['value' => (string) $body['attr']['rl_value'], 'frame' => (string) $body['attr']['rl_frame']];
+                }
+
+                return [$this->success('rl_saved', $body['items'][0])];
             case '/delete/domain':
                 foreach ($body as $domain) {
                     unset($this->domains[$domain], $this->dkim[$domain]);

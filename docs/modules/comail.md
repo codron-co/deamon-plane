@@ -12,7 +12,9 @@ Contract (shared with the CMS repo): `C:\www\tek-seferlik-isler\comail\CONTRACT.
 | `mail_packages` | Limits: `mailbox_limit`, `storage_mb` (total per site, all domains), `mailbox_max_quota_mb`, `alias_limit`, `domain_limit` (null = any own domain), price (`price_monthly`, `currency`), `is_default` (exactly one), `is_active`, `sort`. The migration seeds **Ücretsiz** (`free`, default: 1 box, 1024 MB, 10 aliases) and two inactive examples **Başlangıç** (`starter`) and **İş** (`business`). `MailPackage::default()` recreates a default if every row was removed. |
 | `sites.mail_package_id` | Null = default package. |
 | `sites.comail_configured_at` / `comail_configure_failed_at` / `comail_configure_error` / `comail_configure_message` | Last CMS configure push outcome (same pattern as `mail_configure_*`). |
-| `site_comail_domains` | `domain` (unique across sites), `is_primary`, `status` (pending / active / failed), `mailcow_synced_at`, `dkim_selector`, `dkim_txt`, `mx_active_at`, `dns_checked_at`, `dns_check` (json), `last_error`. |
+| `site_comail_domains` | `domain` (unique across sites), `is_primary`, `status` (pending / active / failed), `mailcow_synced_at`, `dkim_selector`, `dkim_txt`, `mx_active_at`, `dns_checked_at`, `dns_check` (json), `last_error`, `rate_limit_override`, `rate_limit_applied`, `rate_limit_notified_at` (see [Send limits](#send-limits-2026-12-22)). |
+| `mail_packages.rate_limit_per_hour` | Recipients per hour for each domain of the package. |
+| `comail_rate_limit_events` | One row per refused send: domain, time, fingerprint. No address, subject or content. 90 days. |
 
 ## Services (`app/Services/Comail`)
 
@@ -120,7 +122,7 @@ Contract: `C:\www\tek-seferlik-isler\comail\CONTRACT-v3-security.md`. Already li
   - `D._report._dmarc.codron.co` TXT `v=DMARC1` in Plane's codron.co zone (external report authorization; `report_auth_at`). Not needed for codron.co and its subdomains. Removed when the domain leaves CoMail.
 - **Wildcard guard** (same rule as #29): before writing, every hostname-like ancestor below the zone apex (D itself for `mta-sts.D`, `_dmarc.D`, …) gets the parent wildcard's A/AAAA/CNAME pinned (`ComailDns::pinWildcardAddress`). Underscore labels are skipped.
 - **mailcow MTA-STS policy**: `POST /add/mta-sts {domain, version: STSv1, mode: testing, mx: <mail host>, max_age: 86400, active: 1}` once per domain (`mta_sts_id` = Plane's YmdHis). mailcow has no read route; an existing policy answers danger with a duplicate-entry SQL text and counts as present (ops' mode is kept). Also created when a DNS check first sees the MX on CoMail (unmanaged zones).
-- **Rate limit**: `add/domain` sends `rl_value = mail_packages.rate_limit_per_hour` (default 300), `rl_frame = h`. `edit/domain` never sends rate-limit keys (codron.co keeps its manual 1000/h). No ops form field yet.
+- **Rate limit**: `add/domain` sends the domain's send limit (`rl_value`, `rl_frame = h`). `edit/domain` never sends rate-limit keys. See [Send limits](#send-limits-2026-12-22).
 - `GET /security` runs a fresh DNS check per active domain (cached 60 s, `ComailDns::check()` clears the cache). `mta_sts` is `ok` only when both records are right **and** `https://mta-sts.D/.well-known/mta-sts.txt` answers `version: STSv1` over valid TLS.
 
 | Method | Path | Body | Response |
@@ -138,6 +140,25 @@ Audit: `comail.dmarc_policy`, `comail.spam_level`, `comail.spam_list`, `comail.q
 
 mailcow shapes verified live (2026-10-26, version 2026-10): `get/spam-score/{a}` → `{"score":"8,15"}` (server default when none); `get/rl-domain/{d}` → `{"value":"1000","frame":"h"}` or `{}`; `get/policy_*_mailbox/{a}` → `[{object, value, prefid}]` or `{}`; `get/quarantine/all` → `[{id, qid, subject, virus_flag (LOCATE position, 0 = clean), score, rcpt, sender, action, created (unix), notified}]`; no `get/mta-sts` route.
 
+## Send limits (2026-12-22)
+
+The whole server sends about 300 messages an hour, so one domain must not fill the line. The limit of a domain is `site_comail_domains.rate_limit_override ?? mail_packages.rate_limit_per_hour` (`ComailRateLimits::effective()`). The migration changed packages still at the old default of 300: Ücretsiz 10, Başlangıç 20, İş 40, a package with slug or name Kurumsal / corporate / enterprise 60 (it is not created when missing).
+
+**How mailcow counts** (mailcow 2026-12 source, rspamd 4.3.2):
+
+- Per **recipient**, not per message (`ratelimit.lua`: `bincr = nrcpt`). Only mail sent after a login counts.
+- One bucket per envelope-sender domain, shared by all its mailboxes. A limit on a mailbox **replaces** the domain limit for that mailbox (`rspamd.local.lua`, `DYN_RL_CHECK`: the domain is read only when the mailbox has none); the two are not added up.
+- Leaky bucket: up to the limit at once, then it empties at limit per hour. A message with more recipients than the limit is refused every time, so on a package with 10 a message to 11 people normally never leaves.
+- A refused send gets a temporary error (4xx); a mail client may try again and is then counted again.
+
+**Writing.** A new domain always gets its limit with `add/domain`. Existing domains are written (`POST /edit/rl-domain`, `{items:[domain], attr:{rl_value, rl_frame:"h"}}`; value 0 would remove the limit and is refused in `MailcowClient`) only with `COMAIL_RATE_LIMITS_ENFORCED=true` (`ops.comail.rate_limits_enforced`, default off). Then a package edit, a package change of the site and an override apply through `ApplyComailPackageJob`. Off: overrides are stored but not written, and `--apply` refuses.
+
+`php artisan ops:comail-rate-limits [--domain=] [--apply]` compares every active Plane domain with its package. Without `--apply` mailcow is not written. Domains Plane does not know are never touched.
+
+**Hand-set limits.** Without an override a domain is managed when mailcow has no limit, the old 300/h, the package value, or the last value Plane wrote (`rate_limit_applied`). Anything else is "elle ayarlı" and skipped; to take it over, enter an override. A dry run notes domains that already equal their package in `rate_limit_applied`, so a later package change still reaches them: run it once after the deploy, **before** editing a package value.
+
+**Detection.** `CollectComailRateLimitHitsJob` (every 10 minutes, also with the switch off) reads the newest 1000 rows of `GET /get/logs/ratelimited/{n}` (Redis `RL_LOG`, written by mailcow's `pipe_rl.php`). The client drops recipient, subject, IP and From header; only domain, time and a SHA-256 fingerprint are stored, so a row read twice counts once. Operators get at most one mail a day per domain (`comail_rate_limited`: platform mail default recipient + Plane users who did not opt out). The site's own recipient gets nothing and no mailbox is closed.
+
 ## Welcome mail (Hoş geldin e-postası, 2026-11-24)
 
 A new mailbox gets one setup guide, sent to the mailbox itself: "E-posta hesabınız hazır: ad@alan". Webmail button, iPhone/iPad, Android (Gmail), Outlook (desktop and mobile) as numbered steps, the server table (IMAP 993 SSL/TLS, SMTP 465 SSL/TLS or 587 STARTTLS, POP3 995, user name = full address, host = `MailServer::comailHostname()`), troubleshooting and `support@codron.co`. The password is never in the mail ("Şifrenizi hesabı açan yöneticiden alın"); with `force_password_change` it adds one note (log in on the web first and set the new password).
@@ -152,9 +173,9 @@ A new mailbox gets one setup guide, sent to the mailbox itself: "E-posta hesabı
 ## Ops UI
 
 - `/mail-servers`: provider select offers CoMail (mailcow): base URL (`https://`), mail hostname, API key (password input, never rendered). Creating a CoMail server needs `ops.danger`. **Bağlantıyı dene** = `GET /get/status/version`. The show page lists every CoMail domain. The provider of a saved server is fixed. Site mail-server selects and `mail_server_id` validation only offer Hostinger servers.
-- `/mail-packages` (Posta nav group): list, create, edit, delete (`ops.write`; delete `ops.danger`, never the default or a package in use). Editing re-applies limits to every site using it (`ApplyComailPackageJob`).
-- Site detail → Infrastructure → **CoMail (E-posta)** card (`#site-comail`): package select, domain table (status, DNS `ok/total`, MX chip), **DNS’i denetle**, **DNS uygula**, **MX’i CoMail’e geçir** (PlaneConfirm), add domain from the site's eligible hosts, **CMS’e tekrar gönder**. Gate: site `update`.
-- Audit: `mail_package.*`, `mail_server.*`, `comail.package_changed`, `comail.domain_added|removed|enrolled`, `comail.dns_applied`, `comail.mx_activated`, `comail.configure_requeued`, `comail.mailbox_*`, `comail.alias_*`, `comail.catch_all_updated`, `comail.copy_*`, `comail.autoreply_updated`, `comail.migration_*`, `comail.hposta_migrated`, `comail.access_denied`. Never a password or key.
+- `/mail-packages` (Posta nav group): list, create, edit, delete (`ops.write`; delete `ops.danger`, never the default or a package in use). Editing re-applies limits to every site using it (`ApplyComailPackageJob`). **Sınıra takılanlar** (`/mail-packages/limit-hits`) lists the domains that hit their send limit.
+- Site detail → Infrastructure → **CoMail (E-posta)** card (`#site-comail`): package select, domain table (status, DNS `ok/total`, MX chip, send limit with a pencil for the domain's own limit), **DNS’i denetle**, **DNS uygula**, **MX’i CoMail’e geçir** (PlaneConfirm), add domain from the site's eligible hosts, **CMS’e tekrar gönder**. Gate: site `update`.
+- Audit: `mail_package.*`, `mail_server.*`, `comail.package_changed`, `comail.domain_added|removed|enrolled`, `comail.dns_applied`, `comail.mx_activated`, `comail.configure_requeued`, `comail.rate_limit_changed` (override), `comail.rate_limit_applied` (written to mailcow), `comail.mailbox_*`, `comail.alias_*`, `comail.catch_all_updated`, `comail.copy_*`, `comail.autoreply_updated`, `comail.migration_*`, `comail.hposta_migrated`, `comail.access_denied`. Never a password or key.
 - MCP (`RouteToolCatalog::comail()`): `set_site_mail_package`, `add_comail_domain`, `apply_comail_dns`, `check_comail_dns`, `activate_comail_mx`, `create_site_mailbox`, `set_catch_all`, `resend_comail_configure`, `create_mail_package`, `update_mail_package`, `delete_mail_package`. `get_site` carries a `comail` block; see [mcp.md](mcp.md#comail). Outgoing copies have no MCP tool.
 
 ## v2: billing and webmail SSO
@@ -306,8 +327,9 @@ Sites of one company (first case: `makermach` + `makermak`) can see and manage e
 4. New sites enroll by themselves. Existing ones: `php artisan ops:comail-enroll --all --dry-run`, then per site or `--all` (try deamon-test first).
 5. The CMS needs the `comail` module (CMS PR) before the configure push succeeds; until then the hourly reconcile keeps retrying.
 6. Shared mail group (after migrate): `php artisan ops:comail-share <site> <site>` only on the user's instruction.
-7. v2 billing: Posta → Ödeme ayarları (iyzico keys, PayTR merchant id/key/salt, IBAN; start in sandbox/test mode), PayTR panel Bildirim URL = `https://<plane>/pay/callback/paytr`, package yearly prices; webmail SSO secret via `php artisan ops:comail-sso-secret` into the webmail plugin config.
+7. Send limits: run `php artisan ops:comail-rate-limits` (dry run) once. Set `COMAIL_RATE_LIMITS_ENFORCED=true` and run `--apply` only on the user's instruction, one `--domain=` first.
+8. v2 billing: Posta → Ödeme ayarları (iyzico keys, PayTR merchant id/key/salt, IBAN; start in sandbox/test mode), PayTR panel Bildirim URL = `https://<plane>/pay/callback/paytr`, package yearly prices; webmail SSO secret via `php artisan ops:comail-sso-secret` into the webmail plugin config.
 
 ## Tests
 
-`tests/Feature/Comail/*` (API, DNS, enrollment, ops, H-Posta, billing API, checkout, expiry, billing ops, webmail SSO, webmail host, share group, welcome mail, site SMTP app password, Toplayıcı `ComailCollectorApiTest`, launch mailbox `ComailLaunchMailboxTest`) and `tests/Unit/Comail/*`. `Http::fake` only: `Support/FakeMailcow` (stateful mailcow), `Support/FakeCloudflare`, `Support/FakeDnsResolver`, `Support/FakeIyzico`, `Support/FakePaytr`.
+`tests/Feature/Comail/*` (API, DNS, enrollment, ops, H-Posta, billing API, checkout, expiry, billing ops, webmail SSO, webmail host, share group, welcome mail, site SMTP app password, Toplayıcı `ComailCollectorApiTest`, launch mailbox `ComailLaunchMailboxTest`, send limits `ComailRateLimitTest`) and `tests/Unit/Comail/*`. `Http::fake` only: `Support/FakeMailcow` (stateful mailcow), `Support/FakeCloudflare`, `Support/FakeDnsResolver`, `Support/FakeIyzico`, `Support/FakePaytr`.

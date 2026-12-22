@@ -46,6 +46,13 @@
 </div>
 
 <div class="field">
+    <label class="field-label" for="pkg-rate_limit_per_hour">{{ __('comail.packages.fields.rate_limit_per_hour') }}</label>
+    <p class="field-hint">{{ __('comail.packages.fields.rate_limit_per_hour_hint') }}@unless (\App\Services\Comail\ComailRateLimits::enforced()) {{ __('comail.packages.fields.rate_limit_not_enforced') }}@endunless</p>
+    <input id="pkg-rate_limit_per_hour" class="field-input" type="number" name="rate_limit_per_hour" value="{{ old('rate_limit_per_hour', $package->rate_limit_per_hour) }}" min="1" max="{{ \App\Models\MailPackage::RATE_LIMIT_MAX }}" required @disabled(! $canWrite)>
+    @error('rate_limit_per_hour') <p class="field-error" role="alert">{{ $message }}</p> @enderror
+</div>
+
+<div class="field">
     <label class="field-label" for="pkg-price">{{ __('comail.packages.fields.price_monthly') }}</label>
     <p class="field-hint">{{ __('comail.packages.fields.price_hint') }}</p>
     <input id="pkg-price" class="field-input" type="number" step="0.01" min="0" name="price_monthly" value="{{ old('price_monthly', $package->price_monthly) }}" @disabled(! $canWrite)>

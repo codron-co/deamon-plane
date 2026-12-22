@@ -136,6 +136,42 @@ class MailcowClient
     }
 
     /**
+     * Sets the outbound rate limit of a domain. mailcow removes the limit when the
+     * value is 0, so anything below 1 is refused here.
+     *
+     * @param  's'|'m'|'h'|'d'  $frame
+     * @return list<array<string, mixed>>
+     */
+    public function setDomainRateLimit(string $domain, int $value, string $frame = 'h'): array
+    {
+        if ($value < 1) {
+            throw new \InvalidArgumentException('A rate limit must be at least 1.');
+        }
+
+        return $this->write('/edit/rl-domain', ['items' => [$domain], 'attr' => ['rl_value' => $value, 'rl_frame' => $frame]]);
+    }
+
+    /**
+     * Sends refused by a rate limit, newest first. mailcow's rows also carry the
+     * recipients, subject, client address and From header; they are dropped here.
+     *
+     * @return list<array{time: int, from: string, user: string, rl_hash: string, qid: string, message_id: string}>
+     */
+    public function rateLimitLog(int $count): array
+    {
+        $text = static fn (mixed $value): string => is_scalar($value) ? trim((string) $value) : '';
+
+        return array_map(static fn (array $row): array => [
+            'time' => is_numeric($row['time'] ?? null) ? (int) $row['time'] : 0,
+            'from' => $text($row['from'] ?? null),
+            'user' => $text($row['user'] ?? null),
+            'rl_hash' => $text($row['rl_hash'] ?? null),
+            'qid' => $text($row['qid'] ?? null),
+            'message_id' => $text($row['message_id'] ?? null),
+        ], $this->rows($this->get('/get/logs/ratelimited/'.max(1, $count))));
+    }
+
+    /**
      * mailcow has no read route for MTA-STS; an existing policy (primary key = domain)
      * answers danger with the database's duplicate-entry text.
      *

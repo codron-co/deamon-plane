@@ -284,6 +284,10 @@ return [
         'mta_sts_max_age' => 86400,
         'spam_default_score' => '8,15',
         'security_cache_seconds' => 60,
+        // Off: Plane never changes the hourly send limit of an existing mailcow domain
+        // (a new domain still gets its package value). On: package and override changes
+        // are written, and `ops:comail-rate-limits --apply` works.
+        'rate_limits_enforced' => filter_var(env('COMAIL_RATE_LIMITS_ENFORCED', false), FILTER_VALIDATE_BOOL),
     ],
 
     'cloudflare' => [

@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Route;
 // CoMail packages (docs/modules/comail.md).
 Route::get('/mail-packages', [MailPackageOpsController::class, 'index'])->name('ops.mail-packages.index');
 Route::get('/mail-packages/create', [MailPackageOpsController::class, 'create'])->name('ops.mail-packages.create');
+// Before {mailPackage}: domains that ran into their hourly send limit.
+Route::get('/mail-packages/limit-hits', [MailPackageOpsController::class, 'limitHits'])->name('ops.mail-packages.limit-hits');
 Route::post('/mail-packages', [MailPackageOpsController::class, 'store'])->name('ops.mail-packages.store');
 Route::get('/mail-packages/{mailPackage}', [MailPackageOpsController::class, 'edit'])->name('ops.mail-packages.edit');
 Route::put('/mail-packages/{mailPackage}', [MailPackageOpsController::class, 'update'])->name('ops.mail-packages.update');
@@ -19,6 +21,7 @@ Route::post('/sites/{site}/comail/domains', [SiteComailOpsController::class, 'ad
 Route::post('/sites/{site}/comail/domains/{comailDomain}/dns', [SiteComailOpsController::class, 'applyDns'])->name('ops.sites.comail.dns.apply');
 Route::post('/sites/{site}/comail/domains/{comailDomain}/check', [SiteComailOpsController::class, 'checkDns'])->name('ops.sites.comail.dns.check');
 Route::post('/sites/{site}/comail/domains/{comailDomain}/activate', [SiteComailOpsController::class, 'activate'])->name('ops.sites.comail.activate');
+Route::put('/sites/{site}/comail/domains/{comailDomain}/rate-limit', [SiteComailOpsController::class, 'rateLimit'])->name('ops.sites.comail.rate-limit');
 Route::post('/sites/{site}/comail/configure', [SiteComailOpsController::class, 'configure'])->name('ops.sites.comail.configure');
 // Launch steps (MCP create_site_mailbox / set_catch_all; no password is ever returned).
 Route::post('/sites/{site}/comail/mailboxes', [SiteComailOpsController::class, 'storeMailbox'])->name('ops.sites.comail.mailboxes.store');

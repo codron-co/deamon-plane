@@ -3,6 +3,7 @@
 @section('title', __('comail.packages.title'))
 
 @section('actions')
+    <a class="btn btn-ghost btn-sm" href="{{ route('ops.mail-packages.limit-hits') }}">{{ __('comail.limit_hits.title') }}</a>
     @if ($canWrite)
         <a class="btn btn-primary btn-sm" href="{{ route('ops.mail-packages.create') }}">{{ __('comail.packages.add') }}</a>
     @endif
@@ -21,6 +22,7 @@
                     <th>{{ __('comail.packages.columns.max_quota') }}</th>
                     <th>{{ __('comail.packages.columns.aliases') }}</th>
                     <th>{{ __('comail.packages.columns.domains') }}</th>
+                    <th>{{ __('comail.packages.columns.rate_limit') }}</th>
                     <th>{{ __('comail.packages.columns.price') }}</th>
                     <th>{{ __('comail.packages.columns.price_yearly') }}</th>
                     <th>{{ __('comail.packages.columns.sites') }}</th>
@@ -43,6 +45,7 @@
                         <td>{{ number_format($package->mailbox_max_quota_mb / 1024, 1) }} GB</td>
                         <td>{{ $package->alias_limit }}</td>
                         <td>{{ $package->domain_limit ?? __('comail.packages.domain_any') }}</td>
+                        <td>{{ $package->rateLimitPerHour() }}</td>
                         <td class="muted">{{ $package->price_monthly !== null ? number_format((float) $package->price_monthly, 2, ',', '.').' '.$package->currency : __('ops.none') }}</td>
                         <td class="muted">{{ $package->price_yearly !== null ? number_format((float) $package->price_yearly, 2, ',', '.').' '.$package->currency : __('ops.none') }}</td>
                         <td class="muted">{{ $package->sites_count + ($package->is_default ? $defaultSites : 0) }}</td>

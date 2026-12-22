@@ -10,6 +10,7 @@ use App\Mcp\McpModels;
 use App\Models\AutomationMarketListing;
 use App\Models\CoolifyConnection;
 use App\Models\MailOrder;
+use App\Models\MailPackage;
 use App\Models\McpToken;
 use App\Models\Site;
 use App\Models\SiteAddon;
@@ -1089,6 +1090,7 @@ final class RouteToolCatalog
             'is_active' => ['type' => 'boolean'],
             'is_default' => ['type' => 'boolean', 'description' => 'Exactly one default; setting it moves the default here.'],
             'sort' => ['type' => 'integer'],
+            'rate_limit_per_hour' => ['type' => 'integer', 'minimum' => 1, 'maximum' => MailPackage::RATE_LIMIT_MAX, 'description' => 'Recipients per hour for each domain of the package, all its mailboxes together; the whole server sends about 300 an hour.'],
         ];
         $package = ['package' => ['type' => 'string', 'description' => 'Package slug or id.']];
         $order = ['order' => ['type' => 'string', 'description' => 'Order reference (CM-XXXXXX) or id, from list_mail_orders.']];
@@ -1182,7 +1184,7 @@ final class RouteToolCatalog
                 route: 'ops.mail-packages.store',
                 ability: McpToken::ABILITY_WRITE,
                 properties: $limits,
-                required: ['name', 'slug', 'mailbox_limit', 'storage_mb', 'mailbox_max_quota_mb', 'alias_limit'],
+                required: ['name', 'slug', 'mailbox_limit', 'storage_mb', 'mailbox_max_quota_mb', 'alias_limit', 'rate_limit_per_hour'],
                 prepare: static fn (array $body): array => $body + ['currency' => 'TRY'],
             ),
             new RouteTool(
@@ -1196,6 +1198,7 @@ final class RouteToolCatalog
                 prepare: static fn (array $body, array $resolved): array => $body + $resolved['mailPackage']->only([
                     'name', 'slug', 'description', 'mailbox_limit', 'storage_mb', 'mailbox_max_quota_mb', 'alias_limit',
                     'domain_limit', 'price_monthly', 'price_yearly', 'currency', 'is_active', 'is_default', 'sort',
+                    'rate_limit_per_hour',
                 ]),
             ),
             new RouteTool(

@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Jobs\ApplyComailPackageJob;
 use App\Models\MailPackage;
 use App\Models\Site;
+use App\Services\Comail\ComailRateLimitLog;
+use App\Services\Comail\ComailRateLimits;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,6 +28,18 @@ class MailPackageOpsController extends Controller
             'defaultSites' => Site::query()->whereNull('mail_package_id')->whereHas('comailDomains')->count(),
             'canWrite' => $request->user()?->can('ops.write') ?? false,
             'canDanger' => $request->user()?->can('ops.danger') ?? false,
+        ]);
+    }
+
+    /**
+     * Domains whose sends were refused by the hourly limit in the last 7 days.
+     */
+    public function limitHits(ComailRateLimitLog $log, ComailRateLimits $limits): View
+    {
+        return view('ops.mail-packages.limit-hits', [
+            'hits' => $log->summary(),
+            'limits' => $limits,
+            'lastReadAt' => ComailRateLimitLog::lastReadAt(),
         ]);
     }
 
@@ -152,6 +166,8 @@ class MailPackageOpsController extends Controller
             'is_default' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
             'sort' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            // A new package must say it: the column default is as much as the whole server sends.
+            'rate_limit_per_hour' => [$package === null ? 'required' : 'sometimes', 'integer', 'min:1', 'max:'.MailPackage::RATE_LIMIT_MAX],
         ]);
 
         if ((bool) ($validated['is_default'] ?? false) && ! (bool) ($validated['is_active'] ?? true)) {
@@ -181,6 +197,7 @@ class MailPackageOpsController extends Controller
             'is_default' => (bool) ($validated['is_default'] ?? $package->is_default ?? false),
             'is_active' => (bool) ($validated['is_active'] ?? $package->is_active ?? true),
             'sort' => (int) ($validated['sort'] ?? $package->sort ?? 0),
+            'rate_limit_per_hour' => (int) ($validated['rate_limit_per_hour'] ?? $package->rate_limit_per_hour),
         ]);
     }
 
@@ -192,6 +209,7 @@ class MailPackageOpsController extends Controller
         return $package->only([
             'name', 'slug', 'mailbox_limit', 'storage_mb', 'mailbox_max_quota_mb', 'alias_limit',
             'domain_limit', 'price_monthly', 'price_yearly', 'currency', 'is_default', 'is_active', 'sort',
+            'rate_limit_per_hour',
         ]);
     }
 

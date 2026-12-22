@@ -75,11 +75,12 @@ HMAC same as Hostinger configure. Body includes `enabled`, `site_id`, `plane_bas
 - `SiteHealthMailNotifier` after agent health (down/up + version)
 - `CoolifyDeploymentSync` when a deployment becomes failed
 - `ComailWelcome` / `SendComailWelcomeMailJob`: setup guide to each new CoMail mailbox, key `comail_welcome` (scope `comail`, default off, global only: not in the per-site override panel, ignored by the CMS). See [comail.md](comail.md) "Welcome mail".
+- `ComailRateLimitLog`: a CoMail domain hit its hourly send limit, key `comail_rate_limited` (scope `comail`, default on, global only), at most one a day per domain. Sent with `operatorsOnly`: the site's own recipient is left out. See [comail.md](comail.md#send-limits-2026-12-22).
 - `PlatformOpsMailer` — respects Plane user opt-outs (see below); adds unsubscribe footer and `List-Unsubscribe` for preference-based ops keys
 
 ## Ops mail unsubscribe (Plane host)
 
-Plane-sent preference mails (`site_down`, `site_up`, `site_version_update`, `deploy_failed`) include a signed one-click unsubscribe link. **Unsubscribe URLs are on the Plane app** (not customer sites), per locked design.
+Plane-sent preference mails (`site_down`, `site_up`, `site_version_update`, `deploy_failed`, `comail_rate_limited`) include a signed one-click unsubscribe link. **Unsubscribe URLs are on the Plane app** (not customer sites), per locked design.
 
 - Public routes (no login): `GET` and `POST` `/platform-mail/unsubscribe` — Laravel temporary signed URL (`user` + `key`, 60-day expiry).
 - Valid click sets `users.mail_notification_opt_outs[key] = true` for that Plane user; confirmation view `ops.platform-mail.unsubscribed`.

@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\CollectComailRateLimitHitsJob;
 use App\Jobs\DispatchSiteHealthChecksJob;
 use App\Jobs\ExpireMailSubscriptionsJob;
 use App\Jobs\KickStalledFleetRolloutsJob;
@@ -12,6 +13,7 @@ use App\Jobs\ReconcileSiteSearchIntegrationsJob;
 use App\Jobs\ReconcileSiteTurnstileJob;
 use App\Jobs\ReconcileTrustedIpsPushJob;
 use App\Jobs\StartWaitingDeploysJob;
+use App\Models\ComailRateLimitEvent;
 use App\Models\OpsNotification;
 use App\Models\SitePackageRequestReceipt;
 use Illuminate\Foundation\Inspiring;
@@ -88,6 +90,13 @@ Schedule::job(new ReconcileComailPushJob)
     ->name('ops-comail-push-reconcile')
     ->withoutOverlapping();
 
+// CoMail: sends refused by the hourly limit, from mailcow's log (read only). Finds the
+// domains that send in bulk; the log is short, so it is read often.
+Schedule::job(new CollectComailRateLimitHitsJob)
+    ->everyTenMinutes()
+    ->name('ops-comail-rate-limit-hits')
+    ->withoutOverlapping();
+
 // Platform SMTP (password reset, invites, reports, bulletins) and the site's own
 // SMTP: re-push to active sites that never accepted them (CMS not up yet at
 // provision, older code, container down) or whose last push failed.
@@ -135,6 +144,13 @@ Schedule::command('model:prune', ['--model' => [OpsNotification::class]])
     ->dailyAt('03:10')
     ->timezone(config('app.timezone'))
     ->name('ops-prune-notifications')
+    ->withoutOverlapping();
+
+// Refused CoMail sends are kept for 90 days.
+Schedule::command('model:prune', ['--model' => [ComailRateLimitEvent::class]])
+    ->dailyAt('03:15')
+    ->timezone(config('app.timezone'))
+    ->name('ops-prune-comail-rate-limit-events')
     ->withoutOverlapping();
 
 // Bank receipts of decided package requests: approved 1 year, declined 30 days

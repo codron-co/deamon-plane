@@ -335,7 +335,7 @@ class ComailSecurityApiTest extends TestCase
         $site = $this->comailSite();
 
         EnsureComailDomainJob::dispatchSync((string) $site->id, 'acme.test', true);
-        $this->assertSame('300', $this->mailcow->domains['acme.test']['rl_value']);
+        $this->assertSame('10', $this->mailcow->domains['acme.test']['rl_value']);
         $this->assertSame('h', $this->mailcow->domains['acme.test']['rl_frame']);
 
         $package = MailPackage::query()->where('slug', 'business')->firstOrFail();

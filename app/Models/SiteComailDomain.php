@@ -36,6 +36,7 @@ class SiteComailDomain extends Model
         'dmarc_policy',
         'mta_sts_id',
         'report_auth_at',
+        'rate_limit_override',
         'mx_active_at',
         'dns_checked_at',
         'dns_check',
@@ -52,6 +53,9 @@ class SiteComailDomain extends Model
             'mailcow_synced_at' => 'datetime',
             'mx_active_at' => 'datetime',
             'report_auth_at' => 'datetime',
+            'rate_limit_override' => 'integer',
+            'rate_limit_applied' => 'integer',
+            'rate_limit_notified_at' => 'datetime',
             'dns_checked_at' => 'datetime',
             'dns_check' => 'array',
         ];

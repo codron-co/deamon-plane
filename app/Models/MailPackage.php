@@ -16,6 +16,9 @@ class MailPackage extends Model
 {
     use HasUlids;
 
+    /** Highest hourly send limit a package or a domain may get; the whole server sends about 300 an hour. */
+    public const RATE_LIMIT_MAX = 5000;
+
     /**
      * @var list<string>
      */
@@ -116,6 +119,7 @@ class MailPackage extends Model
             'is_default' => true,
             'is_active' => true,
             'sort' => 0,
+            'rate_limit_per_hour' => 10,
         ]);
     }
 
@@ -149,7 +153,7 @@ class MailPackage extends Model
     }
 
     /**
-     * Outbound messages per hour for each mailcow domain of the package (default 300).
+     * Recipients per hour for each mailcow domain of the package, all its mailboxes together.
      */
     public function rateLimitPerHour(): int
     {
