@@ -19,6 +19,9 @@ class MailPackage extends Model
     /** Highest hourly send limit a package or a domain may get; the whole server sends about 300 an hour. */
     public const RATE_LIMIT_MAX = 5000;
 
+    /** Quota of a new mailbox when none is given; the package maximum still caps it. */
+    public const DEFAULT_MAILBOX_QUOTA_MB = 5120;
+
     /**
      * @var list<string>
      */
@@ -162,7 +165,7 @@ class MailPackage extends Model
 
     public function defaultMailboxQuotaMb(): int
     {
-        return max(1, min(1024, $this->mailbox_max_quota_mb));
+        return max(1, min(self::DEFAULT_MAILBOX_QUOTA_MB, (int) $this->mailbox_max_quota_mb));
     }
 
     /**

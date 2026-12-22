@@ -208,6 +208,24 @@ class SiteComailApiTest extends TestCase
         }
     }
 
+    public function test_new_mailbox_defaults_to_five_gigabytes_under_a_larger_package_maximum(): void
+    {
+        $site = $this->comailSite();
+        $this->comailDomain($site);
+        $package = MailPackage::query()->where('slug', 'business')->firstOrFail();
+        $package->forceFill(['storage_mb' => 153600, 'mailbox_max_quota_mb' => 25600])->save();
+        $site->forceFill(['mail_package_id' => $package->id])->save();
+
+        $this->signed('POST', '/mailboxes', $site, ['local_part' => 'a', 'domain' => 'acme.test', 'password' => self::PASSWORD])
+            ->assertCreated()
+            ->assertJsonPath('quota_mb', 5120);
+
+        // An explicit quota may still go up to the package maximum.
+        $this->signed('POST', '/mailboxes', $site, ['local_part' => 'b', 'domain' => 'acme.test', 'password' => self::PASSWORD, 'quota_mb' => 25600])
+            ->assertCreated()
+            ->assertJsonPath('quota_mb', 25600);
+    }
+
     public function test_mailbox_validation_and_storage_defaults(): void
     {
         $site = $this->comailSite();

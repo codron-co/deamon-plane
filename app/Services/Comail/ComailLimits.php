@@ -139,7 +139,7 @@ class ComailLimits
     }
 
     /**
-     * Quota for a new mailbox: the requested one, else min(remaining storage, per-mailbox max).
+     * Quota for a new mailbox: the requested one, else min(remaining storage, package default of at most 5 GB).
      */
     public function quotaForNewMailbox(ComailDirectory $directory, ?int $requestedMb): int
     {
@@ -155,7 +155,7 @@ class ComailLimits
         }
 
         $remaining = $package->storage_mb - $usage['storage_allocated_mb'];
-        $quota = $requestedMb ?? min($remaining, $package->mailbox_max_quota_mb);
+        $quota = $requestedMb ?? min($remaining, $package->defaultMailboxQuotaMb());
 
         $this->assertQuotaFits($package, $quota, $remaining);
 
