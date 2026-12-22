@@ -76,7 +76,31 @@ class SiteDomainRedirectToggleTest extends TestCase
             ->getContent();
 
         $this->assertSame([], $site->fresh()->primaryRedirectHosts());
-        $this->assertMatchesRegularExpression('/data-domain-redirect-hint\s*>/', $html);
+        $this->assertStringContainsString(e(__('sites.detail.domain_redirect_reasons.site_waiting_on_dns')).'</span>', $html);
+    }
+
+    public function test_alias_off_with_its_www_twin_on_is_spelled_out_on_both_rows(): void
+    {
+        $site = $this->site();
+        $site->update(['temporary_domain' => null, 'cms_canonical_host' => 'izyem.test']);
+        $site->domains()->where('is_temporary', true)->delete();
+        $site->domains()->create(['domain' => 'www.shop.izyem.test', 'is_www' => true]);
+        $site->domains()->where('domain', 'shop.izyem.test')->update(['redirect_to_primary' => false]);
+
+        $html = (string) $this->actingAs($this->user(OpsRole::Operator))
+            ->get(route('ops.sites.show', $site))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertSame(['www.izyem.test', 'www.shop.izyem.test'], $site->fresh()->primaryRedirectHosts());
+        $this->assertStringContainsString(e(__('sites.detail.domain_redirect_twin_on', ['host' => 'www.shop.izyem.test'])), $html);
+        $this->assertStringContainsString(e(__('sites.detail.domain_redirect_apex_off', ['host' => 'shop.izyem.test'])), $html);
+
+        $this->actingAs($this->user(OpsRole::Operator))
+            ->patchJson(route('ops.sites.domains.redirect', [$site, $site->domains()->where('domain', 'shop.izyem.test')->sole()]), ['enabled' => false])
+            ->assertJsonPath('changed', false)
+            ->assertJsonPath('reason', 'off')
+            ->assertJsonPath('twin_redirected', true);
     }
 
     public function test_patch_json_turns_the_redirect_off_and_on(): void

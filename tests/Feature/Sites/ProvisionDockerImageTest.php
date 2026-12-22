@@ -171,9 +171,9 @@ class ProvisionDockerImageTest extends TestCase
         $patch = Http::recorded()[$labelPatch][0]->data();
         $this->assertSame($domains, $patch['domains']);
         $this->assertTrue($patch['force_domain_override']);
-        // Every host but the primary answers with a 301 to it (here: www).
+        // A new site: the CMS canonical is not known yet, so its www twin is left to the CMS.
         $this->assertSame(
-            DockerImageLabels::for(self::APP, $hosts, redirectHosts: array_slice($hosts, 1)),
+            DockerImageLabels::for(self::APP, $hosts),
             base64_decode((string) $patch['custom_labels'], true),
         );
 

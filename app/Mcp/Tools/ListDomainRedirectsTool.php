@@ -7,6 +7,7 @@ use App\Mcp\McpModels;
 use App\Models\Site;
 use App\Models\SiteDomain;
 use App\Services\Cloudflare\CloudflareHostname;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -16,8 +17,14 @@ use Throwable;
  */
 class ListDomainRedirectsTool extends ReadTool
 {
-    /** At most this many live probes per call (one request per host, no redirect follow). */
+    /** At most this many live probes for one site (one request per host, no redirect follow). */
     public const PROBE_LIMIT = 40;
+
+    /** At most this many live probes when every site is listed. */
+    public const FLEET_PROBE_LIMIT = 10;
+
+    /** Whole-request budget per probed host. */
+    public const PROBE_TIMEOUT_SECONDS = 5;
 
     public function name(): string
     {
@@ -26,7 +33,7 @@ class ListDomainRedirectsTool extends ReadTool
 
     public function description(): string
     {
-        return 'Extra domains of one site (or every site) with their "redirect to primary (301)" setting. `effective` is false when the host is not redirected even though the setting is on (site waiting on DNS, the host\'s own zone pending). `probe: true` requests https://<host>/ once per host (no redirect follow, at most '.self::PROBE_LIMIT.' hosts) and reports status + Location: `redirect_ok` (301/308 to the primary), `duplicate` (200: the site is served twice), `other`, `error`. Change one with set_domain_redirect; roll out with bulk_sites apply_domain_redirects then deploy.';
+        return 'Extra domains of one site (or every site) with their "redirect to primary (301)" setting. `note` says why a host is not redirected: off, kill_switch, site_waiting_on_dns, canonical_mismatch (the CMS sends the primary to another host: no redirect is written for the site), canonical_unknown (www twin left to the CMS until its canonical is read), zone_pending, temporary. `probe: true` requests https://<host>/ once per host (no redirect follow, 5 s, at most '.self::PROBE_LIMIT.' hosts for one site, '.self::FLEET_PROBE_LIMIT.' without `site`) and reports status, Location, `source` (traefik | cms | unknown: who answered) and `verdict`: `redirect_ok` (301/308 to the primary), `duplicate` (200: the site is served twice), `other`, `error`. Change one with set_domain_redirect; roll out with bulk_sites apply_domain_redirects then deploy.';
     }
 
     public function inputSchema(): array
@@ -44,13 +51,14 @@ class ListDomainRedirectsTool extends ReadTool
             ? collect([McpModels::site($arguments['site'])])
             : Site::query()->whereHas('domains', fn ($query) => $query->where('is_primary', false)->where('is_temporary', false))->orderBy('slug')->get();
         $probe = (bool) ($arguments['probe'] ?? false);
+        $limit = $single ? self::PROBE_LIMIT : self::FLEET_PROBE_LIMIT;
         $probed = 0;
         $truncated = false;
 
         $rows = [];
         foreach ($sites as $site) {
             $primary = CloudflareHostname::normalize((string) $site->primary_domain);
-            $effective = $site->primaryRedirectHosts();
+            $states = $site->primaryRedirectStates();
             $hosts = [];
 
             foreach ($site->domains()->get() as $row) {
@@ -62,15 +70,16 @@ class ListDomainRedirectsTool extends ReadTool
                     continue;
                 }
 
+                $reason = array_key_exists($host, $states) ? $states[$host] : 'not_bound';
                 $entry = [
                     'domain' => $host,
                     'redirect_to_primary' => $row->redirectsToPrimary(),
-                    'effective' => in_array($host, $effective, true),
-                    'note' => self::note($site, $row, in_array($host, $effective, true)),
+                    'effective' => $reason === null,
+                    'note' => $reason,
                 ];
 
                 if ($probe) {
-                    if ($probed >= self::PROBE_LIMIT) {
+                    if ($probed >= $limit) {
                         $truncated = true;
                     } else {
                         $entry['probe'] = self::probe($host, $primary);
@@ -84,6 +93,7 @@ class ListDomainRedirectsTool extends ReadTool
             $rows[] = [
                 'site' => $site->slug,
                 'primary_domain' => $primary,
+                'cms_canonical_host' => $site->cms_canonical_host,
                 'waiting_on_dns' => $site->isWaitingOnDns(),
                 'domains' => $hosts,
             ];
@@ -91,41 +101,26 @@ class ListDomainRedirectsTool extends ReadTool
 
         return array_filter([
             'sites' => $rows,
-            'probe_truncated' => $truncated ? 'Probed the first '.self::PROBE_LIMIT.' hosts; pass `site` for the rest.' : null,
+            'probe_truncated' => $truncated ? 'Probed the first '.$limit.' hosts; pass `site` for the rest.' : null,
         ], static fn (mixed $value): bool => $value !== null);
     }
 
-    private static function note(Site $site, SiteDomain $row, bool $effective): ?string
-    {
-        if ($effective) {
-            return null;
-        }
-        if (! $row->redirectsToPrimary()) {
-            return 'off';
-        }
-        if ($site->isWaitingOnDns()) {
-            return 'site_waiting_on_dns';
-        }
-        if ($row->zonePending()) {
-            return 'zone_pending';
-        }
-
-        return 'not_bound';
-    }
-
     /**
-     * @return array{status: int|null, location: string|null, verdict: string, error?: string}
+     * `source`: a Traefik redirect answers text/plain with no cookie; the CMS (Laravel)
+     * sets cookies / `Cache-Control: private` and its redirect body says "Redirecting to".
+     *
+     * @return array{status: int|null, location: string|null, source: string, verdict: string, error?: string}
      */
     public static function probe(string $host, string $primary): array
     {
         try {
-            $response = Http::timeout(10)
-                ->connectTimeout(5)
+            $response = Http::timeout(self::PROBE_TIMEOUT_SECONDS)
+                ->connectTimeout(3)
                 ->withOptions(['allow_redirects' => false])
                 ->withHeaders(['User-Agent' => 'DeamonPlane-RedirectProbe/1.0'])
                 ->get('https://'.$host.'/');
         } catch (Throwable $exception) {
-            return ['status' => null, 'location' => null, 'verdict' => 'error', 'error' => mb_substr($exception->getMessage(), 0, 160)];
+            return ['status' => null, 'location' => null, 'source' => 'unknown', 'verdict' => 'error', 'error' => mb_substr($exception->getMessage(), 0, 160)];
         }
 
         $status = $response->status();
@@ -138,6 +133,19 @@ class ListDomainRedirectsTool extends ReadTool
             default => 'other',
         };
 
-        return ['status' => $status, 'location' => $location, 'verdict' => $verdict];
+        return ['status' => $status, 'location' => $location, 'source' => self::source($response), 'verdict' => $verdict];
+    }
+
+    private static function source(Response $response): string
+    {
+        $cacheControl = strtolower($response->header('Cache-Control'));
+        if ($response->header('Set-Cookie') !== '' || str_contains($cacheControl, 'private') || str_contains($response->body(), 'Redirecting to')) {
+            return 'cms';
+        }
+        if ($response->status() >= 300 && $response->status() < 400 && str_starts_with(strtolower($response->header('Content-Type')), 'text/plain')) {
+            return 'traefik';
+        }
+
+        return 'unknown';
     }
 }

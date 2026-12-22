@@ -164,7 +164,8 @@ domains and labels itself (`DockerImageLabels`), and APP_ENV is `production` on 
   site's first deploy runs without them; the next deploy has them). Coolify's API cannot change
   the read-only setting.
 - Extra domains answer with a 301 to the primary through redirect routers in the same labels
-  (`to-primary-<uuid>` redirectregex; ACME and `/internal/` exempt). See
+  (`to-primary-<uuid>` redirectregex, GET/HEAD; ACME, `/internal/` and the CMS bypass paths exempt;
+  kill switch `DEAMON_DOMAIN_REDIRECTS=off`). See
   `docs/modules/domain-redirects.md` for the rollout and rollback.
 - Healthcheck: the image's own `HEALTHCHECK` (`custom_healthcheck_found=true`); Coolify polls it
   every 5 s, 36 tries. Env: same as the compose app minus `SERVICE_*`/`COOLIFY_*`, plus explicit

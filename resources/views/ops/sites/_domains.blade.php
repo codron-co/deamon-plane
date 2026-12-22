@@ -3,7 +3,9 @@
     $canEditDomains = $canEdit ?? false;
     $rows = $site->relationLoaded('domains') ? $site->domains : $site->domains()->get();
     $rows = $rows->sortBy(fn ($row) => $row->is_primary ? 0 : ($row->is_temporary ? 2 : 1))->values();
-    $redirectHosts = $site->primaryRedirectHosts();
+    $redirectStates = $site->primaryRedirectStates();
+    $redirectOffHosts = $rows->filter(fn ($row) => ! $row->is_primary && ! $row->redirectsToPrimary())
+        ->map(fn ($row) => strtolower((string) $row->domain))->values()->all();
 @endphp
 
 <article class="site-card site-operation" id="site-domains" aria-labelledby="site-domains-heading" data-domains-panel>
@@ -11,7 +13,14 @@
         <h3 id="site-domains-heading">{{ __('sites.detail.domains') }} @include('ops.dashboard._hint', ['text' => __('sites.detail.domains_hint')])</h3>
     </div>
 
-    <ul class="ops-ns-list" data-domain-list data-redirect-error-label="{{ __('sites.detail.domain_redirect_failed') }}">
+    <ul
+        class="ops-ns-list"
+        data-domain-list
+        data-redirect-error-label="{{ __('sites.detail.domain_redirect_failed') }}"
+        data-redirect-reasons="{{ json_encode(__('sites.detail.domain_redirect_reasons'), JSON_UNESCAPED_UNICODE) }}"
+        data-redirect-twin-on="{{ __('sites.detail.domain_redirect_twin_on') }}"
+        data-redirect-apex-off="{{ __('sites.detail.domain_redirect_apex_off') }}"
+    >
         @forelse ($rows as $row)
             <li class="ops-ns-row">
                 <span class="ops-host-copy">
@@ -48,11 +57,26 @@
                     @php
                         $redirectOn = $row->redirectsToPrimary();
                         $redirectLabelId = 'site-domain-redirect-'.$row->id;
+                        $redirectHost = strtolower((string) $row->domain);
+                        $redirectReason = array_key_exists($redirectHost, $redirectStates) ? $redirectStates[$redirectHost] : 'not_bound';
+                        $ownHint = $redirectOn && $redirectReason !== null && $redirectReason !== 'off'
+                            ? __('sites.detail.domain_redirect_reasons.'.$redirectReason)
+                            : '';
+                        $twinHost = str_starts_with($redirectHost, 'www.') ? '' : 'www.'.$redirectHost;
+                        $apexHost = str_starts_with($redirectHost, 'www.') ? substr($redirectHost, 4) : '';
+                        $redirectHint = $ownHint;
+                        if ($redirectHint === '' && ! $redirectOn && $twinHost !== '' && array_key_exists($twinHost, $redirectStates) && $redirectStates[$twinHost] === null) {
+                            // x off, www.x on: say so, or the operator thinks the whole apex stopped redirecting.
+                            $redirectHint = __('sites.detail.domain_redirect_twin_on', ['host' => $twinHost]);
+                        }
+                        if ($redirectHint === '' && $redirectReason === null && $apexHost !== '' && in_array($apexHost, $redirectOffHosts, true)) {
+                            $redirectHint = __('sites.detail.domain_redirect_apex_off', ['host' => $apexHost]);
+                        }
                     @endphp
                     <span class="site-domain-redirect" data-domain-redirect-row>
                         <span class="site-domain-redirect-text">
                             <span id="{{ $redirectLabelId }}">{{ __('sites.detail.domain_redirect_label') }}</span>
-                            <span class="site-domain-redirect-hint" data-domain-redirect-hint @if (! $redirectOn || in_array($row->domain, $redirectHosts, true)) hidden @endif>{{ __('sites.detail.domain_redirect_pending_hint') }}</span>
+                            <span class="site-domain-redirect-hint" data-domain-redirect-hint data-own-hint="{{ $ownHint }}" @if ($redirectHint === '') hidden @endif>{{ $redirectHint }}</span>
                         </span>
                         <button
                             type="button"

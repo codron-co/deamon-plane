@@ -228,6 +228,8 @@ class SiteDomainController extends Controller
                 'domain' => $host,
                 'redirect_to_primary' => $result['enabled'],
                 'effective' => $result['effective'],
+                'reason' => $result['reason'],
+                'twin_redirected' => $result['twin_redirected'],
                 'changed' => $result['changed'],
                 'redeploy' => $result['outcome'],
             ]);

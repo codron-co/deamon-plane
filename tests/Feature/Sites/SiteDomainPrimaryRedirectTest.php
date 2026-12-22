@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Coolify\DockerImageLabels;
 use App\Services\Ops\DeployRequestOutcome;
 use App\Services\Ops\WaitingDeployQueue;
+use App\Services\Sites\SiteCanonicalCheck;
 use App\Services\Sites\SiteDomainRedirect;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -69,6 +70,63 @@ class SiteDomainPrimaryRedirectTest extends TestCase
         // While the site waits on DNS Coolify only serves the preview: nothing redirects.
         $site->update(['temporary_domain' => 'gecici.sitedemo.tr']);
         $this->assertSame([], $site->fresh()->primaryRedirectHosts());
+    }
+
+    public function test_a_cms_canonical_other_than_the_primary_blocks_every_redirect_and_unknown_leaves_the_www_twin_to_the_cms(): void
+    {
+        $site = $this->site();
+
+        $site->update(['cms_canonical_host' => 'www.beyaz.test']);
+        $this->assertSame([], $site->fresh()->primaryRedirectHosts());
+        $this->assertSame('canonical_mismatch', $site->fresh()->primaryRedirectStates()['beyaz.com.tr']);
+
+        $site->update(['cms_canonical_host' => null]);
+        $this->assertSame(['beyaz.com.tr', 'www.beyaz.com.tr'], $site->fresh()->primaryRedirectHosts());
+        $this->assertSame('canonical_unknown', $site->fresh()->primaryRedirectStates()['www.beyaz.test']);
+    }
+
+    public function test_the_canonical_check_reads_where_the_cms_sends_the_primary(): void
+    {
+        $site = $this->site();
+        $site->update(['cms_canonical_host' => null]);
+        Http::preventStrayRequests();
+        Http::fakeSequence('https://beyaz.test/')
+            ->push('', 301, ['Location' => 'https://www.beyaz.test/'])
+            ->push('<html>', 200)
+            ->push('', 500);
+
+        $check = app(SiteCanonicalCheck::class);
+        $this->assertSame('www.beyaz.test', $check->refresh($site));
+        $this->assertSame([], $site->fresh()->primaryRedirectHosts());
+        $this->assertSame('beyaz.test', $check->refresh($site));
+        // An error keeps what was known.
+        $this->assertSame('beyaz.test', $check->refresh($site));
+        $this->assertSame('beyaz.test', $site->fresh()->cms_canonical_host);
+    }
+
+    public function test_the_kill_switch_empties_every_redirect(): void
+    {
+        $site = $this->site();
+        config(['ops.deamon.domain_redirects' => 'off']);
+
+        $this->assertSame([], $site->fresh()->primaryRedirectHosts());
+        $this->assertSame('kill_switch', $site->fresh()->primaryRedirectStates()['beyaz.com.tr']);
+    }
+
+    public function test_the_migration_turns_existing_non_www_extra_hosts_off(): void
+    {
+        $site = $this->site();
+        $migration = require database_path('migrations/2026_12_22_120000_add_redirect_to_primary_to_site_domains_table.php');
+        $migration->down();
+        $migration->up();
+
+        $values = $site->domains()->pluck('redirect_to_primary', 'domain')->map(fn ($v) => (bool) $v)->sortKeys()->all();
+        $this->assertSame([
+            'beyaz.com.tr' => false,
+            'beyaz.test' => true,
+            'www.beyaz.com.tr' => true,
+            'www.beyaz.test' => true,
+        ], $values);
     }
 
     public function test_toggle_rewrites_the_labels_redeploys_and_audits(): void
@@ -153,7 +211,7 @@ class SiteDomainPrimaryRedirectTest extends TestCase
         $site->domains()->where('domain', 'www.beyaz.com.tr')->update(['redirect_to_primary' => false]);
         Http::preventStrayRequests();
         Http::fake([
-            'https://www.beyaz.test/' => Http::response('', 301, ['Location' => 'https://beyaz.test/']),
+            'https://www.beyaz.test/' => Http::response('Moved Permanently', 301, ['Location' => 'https://beyaz.test/', 'Content-Type' => 'text/plain; charset=utf-8']),
             'https://beyaz.com.tr/' => Http::response('<html>', 200),
             'https://www.beyaz.com.tr/' => Http::response('<html>', 200),
         ]);
@@ -164,6 +222,7 @@ class SiteDomainPrimaryRedirectTest extends TestCase
         $this->assertSame('beyaz.test', $result['structuredContent']['sites'][0]['primary_domain']);
         $this->assertFalse($rows->has('beyaz.test'));
         $this->assertSame('redirect_ok', $rows['www.beyaz.test']['probe']['verdict']);
+        $this->assertSame('traefik', $rows['www.beyaz.test']['probe']['source']);
         $this->assertTrue($rows['beyaz.com.tr']['effective']);
         $this->assertSame('duplicate', $rows['beyaz.com.tr']['probe']['verdict']);
         $this->assertFalse($rows['www.beyaz.com.tr']['redirect_to_primary']);
@@ -202,6 +261,8 @@ class SiteDomainPrimaryRedirectTest extends TestCase
             'slug' => 'beyaz',
             'status' => SiteStatus::Active,
             'primary_domain' => 'beyaz.test',
+            // The CMS answered 200 on the primary: its canonical is the primary.
+            'cms_canonical_host' => 'beyaz.test',
         ];
         if ($withApp) {
             $connection = CoolifyConnection::factory()->create([

@@ -210,6 +210,8 @@ class SiteLanding
         }
 
         $current = $site->fresh() ?? $site;
+        // Before any redirect label: where does the CMS itself send the primary?
+        app(SiteCanonicalCheck::class)->refresh($current);
         $binding = $current->coolifyDomainBinding() ?: $site->coolifyDomainBinding();
         if ($binding === '') {
             return;

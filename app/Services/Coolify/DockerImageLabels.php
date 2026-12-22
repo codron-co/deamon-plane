@@ -14,9 +14,10 @@ namespace App\Services\Coolify;
  * has no failed request while the old container goes away.
  *
  * Hosts in `$redirectHosts` (Site::primaryRedirectHosts) also get a redirect router per
- * entry point that answers with a 301 to the same path and query on the primary host
- * (the first host). Those routers leave the ACME challenge and the signed site-agent paths
- * (`/internal/`) to the normal routers of the host, which still serve the site. The
+ * entry point that answers GET/HEAD with a 301 to the same path and query on the primary
+ * host (the first host). Those routers leave other methods, the ACME challenge, the signed
+ * site-agent paths (`/internal/`) and the CMS's bypass paths to the normal routers of the
+ * host, which still serve the site. The
  * redirect needs neither Cloudflare's proxy nor a CMS release, and its regex carries no
  * `$` (Coolify/compose would read one as a variable): Traefik replaces only the matched
  * scheme and host, the rest of the URL stays as it was.
@@ -27,8 +28,15 @@ final class DockerImageLabels
 
     public const FAST_TRANSPORT = 'deamon-fast@file';
 
-    /** Paths a redirected host still serves itself (Let's Encrypt HTTP-01, Plane's signed agent calls). */
-    public const REDIRECT_EXEMPT_PATHS = ['/.well-known/acme-challenge/', '/internal/'];
+    /**
+     * Path prefixes a redirected host still serves itself: Let's Encrypt HTTP-01, Plane's
+     * signed agent calls, and the CMS's own bypass list (RedirectToCanonicalHost): webhooks,
+     * payment callbacks, analytics.
+     */
+    public const REDIRECT_EXEMPT_PREFIXES = ['/.well-known/acme-challenge/', '/internal/', '/webhooks/', '/payments/', '/analytics/'];
+
+    /** Exact paths a redirected host still serves itself (health, CSP reports). */
+    public const REDIRECT_EXEMPT_PATHS = ['/up', '/csp-report'];
 
     /**
      * @param  list<string>  $domains  hosts or URLs, in binding order (primary first)
@@ -80,10 +88,10 @@ final class DockerImageLabels
             );
 
             if (isset($redirect[$host])) {
-                $redirectRule = $rule.implode('', array_map(
-                    static fn (string $path): string => " && !PathPrefix(`{$path}`)",
-                    self::REDIRECT_EXEMPT_PATHS,
-                ));
+                // GET and HEAD only (like the CMS): a POST to an extra host is served, not bounced.
+                $redirectRule = $rule.' && (Method(`GET`) || Method(`HEAD`))'
+                    .implode('', array_map(static fn (string $path): string => " && !PathPrefix(`{$path}`)", self::REDIRECT_EXEMPT_PREFIXES))
+                    .implode('', array_map(static fn (string $path): string => " && !Path(`{$path}`)", self::REDIRECT_EXEMPT_PATHS));
                 array_push(
                     $traefik,
                     "traefik.http.routers.redirect-{$http}.entryPoints=http",

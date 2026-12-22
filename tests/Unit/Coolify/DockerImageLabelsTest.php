@@ -112,7 +112,9 @@ LABELS;
         $this->assertStringNotContainsString('$', $labels);
 
         foreach ([1 => 'www.shop.test', 2 => 'shop.com.tr'] as $i => $host) {
-            $rule = "Host(`{$host}`) && PathPrefix(`/`) && !PathPrefix(`/.well-known/acme-challenge/`) && !PathPrefix(`/internal/`)";
+            $rule = "Host(`{$host}`) && PathPrefix(`/`) && (Method(`GET`) || Method(`HEAD`))"
+                .' && !PathPrefix(`/.well-known/acme-challenge/`) && !PathPrefix(`/internal/`) && !PathPrefix(`/webhooks/`)'
+                .' && !PathPrefix(`/payments/`) && !PathPrefix(`/analytics/`) && !Path(`/up`) && !Path(`/csp-report`)';
             foreach (['http', 'https'] as $entry) {
                 $router = "traefik.http.routers.redirect-{$entry}-{$i}-{$u}";
                 $this->assertContains("{$router}.entryPoints={$entry}", $lines);

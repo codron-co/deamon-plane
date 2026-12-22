@@ -19,7 +19,7 @@ class SiteDomainRedirect
     public function __construct(private readonly SiteLanding $landing) {}
 
     /**
-     * @return array{changed: bool, enabled: bool, effective: bool, outcome: string, error: ?string}
+     * @return array{changed: bool, enabled: bool, effective: bool, reason: ?string, twin_redirected: bool, outcome: string, error: ?string}
      *
      * @throws ValidationException when the host is the primary or the temporary preview
      */
@@ -34,13 +34,7 @@ class SiteDomainRedirect
 
         $before = $domain->redirectsToPrimary();
         if ($before === $enabled) {
-            return [
-                'changed' => false,
-                'enabled' => $enabled,
-                'effective' => in_array($host, $site->primaryRedirectHosts(), true),
-                'outcome' => SiteLanding::BIND_NO_APP,
-                'error' => null,
-            ];
+            return ['changed' => false, 'enabled' => $enabled, ...self::state($site, $host), 'outcome' => SiteLanding::BIND_NO_APP, 'error' => null];
         }
 
         $domain->redirect_to_primary = $enabled;
@@ -69,12 +63,25 @@ class SiteDomainRedirect
             'ip' => $ip,
         ]);
 
+        return ['changed' => true, 'enabled' => $enabled, ...self::state($site->refresh(), $host), 'outcome' => $outcome, 'error' => $error];
+    }
+
+    /**
+     * The host's redirect state, and whether its www twin still goes to the primary
+     * (so the panel can say "www.x keeps redirecting while x is off").
+     *
+     * @return array{effective: bool, reason: ?string, twin_redirected: bool}
+     */
+    public static function state(Site $site, string $host): array
+    {
+        $states = $site->primaryRedirectStates();
+        $reason = array_key_exists($host, $states) ? $states[$host] : 'not_bound';
+        $twin = str_starts_with($host, 'www.') ? '' : 'www.'.$host;
+
         return [
-            'changed' => true,
-            'enabled' => $enabled,
-            'effective' => in_array($host, $site->primaryRedirectHosts(), true),
-            'outcome' => $outcome,
-            'error' => $error,
+            'effective' => $reason === null,
+            'reason' => $reason,
+            'twin_redirected' => $twin !== '' && array_key_exists($twin, $states) && $states[$twin] === null,
         ];
     }
 

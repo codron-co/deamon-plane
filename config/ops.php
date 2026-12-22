@@ -32,6 +32,13 @@ return [
         'compose_file' => env('DEAMON_COMPOSE_FILE', '/docker-compose.coolify.yml'),
 
         /*
+        | Kill switch for "extra domain → primary (301)" (docs/modules/domain-redirects.md).
+        | `off`: Site::primaryRedirectHosts() is empty, so the next label write (any domain
+        | change, bulk_sites apply_domain_redirects) drops every redirect router.
+        */
+        'domain_redirects' => env('DEAMON_DOMAIN_REDIRECTS', 'on'),
+
+        /*
         | Build once, run many (CMS 1.2.85, docs/modules/ops-sites.md). These Coolify
         | apps build `deamon-cms:<sha>` once per commit of their branch; a site never
         | builds. Every Plane deploy of a site pins it to a commit its channel's builder

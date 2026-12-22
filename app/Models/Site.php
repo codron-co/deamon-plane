@@ -75,6 +75,8 @@ class Site extends Model
         'last_live_http_status',
         'last_live_checked_at',
         'last_live_favicon_url',
+        'cms_canonical_host',
+        'cms_canonical_checked_at',
         'last_app_health_at',
         'last_app_health_payload',
         'cloudflare_zone_id',
@@ -163,6 +165,7 @@ class Site extends Model
             'health_verdict_at' => 'datetime',
             'last_live_http_status' => 'integer',
             'last_live_checked_at' => 'datetime',
+            'cms_canonical_checked_at' => 'datetime',
             'last_app_health_at' => 'datetime',
             'last_app_health_payload' => 'array',
             'app_has_issues' => 'boolean',
@@ -770,48 +773,89 @@ class Site extends Model
      * Every operator host but the primary, unless its row turned the redirect off. Never
      * redirected: the temporary preview (and every host while the site waits on DNS: the
      * binding is then the preview alone), a host whose own Cloudflare zone still waits for
-     * nameservers and Coolify's generated wildcard hosts. Plane's site agent keeps working on
-     * a redirected agent_base_url (an old primary until DNS confirm moves it): its paths are
-     * all under `/internal/`, which DockerImageLabels::REDIRECT_EXEMPT_PATHS leaves served.
+     * nameservers and Coolify's generated wildcard hosts. Nothing at all with the kill switch
+     * (`ops.deamon.domain_redirects` off) or when the CMS sends the primary elsewhere
+     * (canonical_host ≠ primary: Traefik and the CMS would bounce a request between them).
+     * While the CMS canonical is not known yet, the www twin of the primary is left to the
+     * CMS (its own twin 301). Plane's site agent keeps working on a redirected
+     * agent_base_url: its paths are under `/internal/`, which the labels leave served.
      *
      * @return list<string>
      */
     public function primaryRedirectHosts(): array
     {
+        return array_keys(array_filter(
+            $this->primaryRedirectStates(),
+            static fn (?string $reason): bool => $reason === null,
+        ));
+    }
+
+    public static function domainRedirectsEnabled(): bool
+    {
+        return ! in_array(strtolower(trim((string) config('ops.deamon.domain_redirects', 'on'))), ['off', 'false', '0', 'no'], true);
+    }
+
+    /**
+     * The CMS sends the primary to another host (its canonical_host), so no host may redirect.
+     */
+    public function canonicalMismatch(): bool
+    {
+        $canonical = CloudflareHostname::host((string) $this->cms_canonical_host);
         $primary = CloudflareHostname::normalize((string) $this->primary_domain);
-        if ($primary === '' || $this->isWaitingOnDns()) {
+
+        return $canonical !== '' && $primary !== '' && $canonical !== $primary;
+    }
+
+    /**
+     * Every non-primary operator host => null when it is redirected, else the reason:
+     * off | kill_switch | site_waiting_on_dns | canonical_mismatch | canonical_unknown |
+     * zone_pending | temporary | generated | primary_not_first.
+     *
+     * @return array<string, string|null>
+     */
+    public function primaryRedirectStates(): array
+    {
+        $primary = CloudflareHostname::normalize((string) $this->primary_domain);
+        if ($primary === '') {
             return [];
         }
 
-        // The labels send redirects to the first bound host; only redirect when that is the primary.
         $operatorHosts = $this->operatorHosts();
-        if (($operatorHosts[0] ?? '') !== $primary) {
-            return [];
-        }
-
         $rows = $this->relationLoaded('domains') ? $this->domains : $this->domains()->get();
         $byHost = $rows
             ->filter(static fn (mixed $row): bool => $row instanceof SiteDomain)
             ->keyBy(static fn (SiteDomain $row): string => CloudflareHostname::host((string) $row->getAttribute('domain')))
             ->all();
-
         $temporary = CloudflareHostname::host((string) $this->temporary_domain);
 
-        $hosts = [];
+        $siteReason = match (true) {
+            ! self::domainRedirectsEnabled() => 'kill_switch',
+            $this->isWaitingOnDns() => 'site_waiting_on_dns',
+            // The labels send redirects to the first bound host; only redirect when that is the primary.
+            ($operatorHosts[0] ?? '') !== $primary => 'primary_not_first',
+            $this->canonicalMismatch() => 'canonical_mismatch',
+            default => null,
+        };
+        $canonicalKnown = CloudflareHostname::host((string) $this->cms_canonical_host) !== '';
+
+        $states = [];
         foreach ($operatorHosts as $host) {
-            $row = $byHost[$host] ?? null;
-            if (
-                $host === $primary
-                || $host === $temporary
-                || CoolifyDomainParser::isGeneratedWildcardHost($host)
-                || ($row instanceof SiteDomain && ($row->is_temporary || ! $row->redirectsToPrimary() || $row->zonePending()))
-            ) {
+            if ($host === $primary) {
                 continue;
             }
-            $hosts[] = $host;
+            $row = $byHost[$host] ?? null;
+            $states[$host] = match (true) {
+                $row instanceof SiteDomain && ! $row->redirectsToPrimary() => 'off',
+                $host === $temporary, $row instanceof SiteDomain && $row->is_temporary => 'temporary',
+                CoolifyDomainParser::isGeneratedWildcardHost($host) => 'generated',
+                $siteReason !== null => $siteReason,
+                $row instanceof SiteDomain && $row->zonePending() => 'zone_pending',
+                ! $canonicalKnown && $host === 'www.'.$primary => 'canonical_unknown',
+                default => null,
+            };
         }
 
-        return $hosts;
+        return $states;
     }
 
     /**
