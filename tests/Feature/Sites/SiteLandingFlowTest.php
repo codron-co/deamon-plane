@@ -664,9 +664,10 @@ class SiteLandingFlowTest extends TestCase
         $primary = $site->domains()->where('domain', 'izyem.test')->firstOrFail();
         $www = $site->domains()->where('domain', 'www.izyem.test')->firstOrFail();
 
-        $this->assertStringContainsString(route('ops.sites.domains.destroy', [$site, $shop]), $html);
-        $this->assertStringNotContainsString(route('ops.sites.domains.destroy', [$site, $primary]), $html);
-        $this->assertStringNotContainsString(route('ops.sites.domains.destroy', [$site, $www]), $html);
+        // Quoted: the redirect switch URL (/domains/{id}/redirect) starts with the destroy URL.
+        $this->assertStringContainsString('"'.route('ops.sites.domains.destroy', [$site, $shop]).'"', $html);
+        $this->assertStringNotContainsString('"'.route('ops.sites.domains.destroy', [$site, $primary]).'"', $html);
+        $this->assertStringNotContainsString('"'.route('ops.sites.domains.destroy', [$site, $www]).'"', $html);
     }
 
     public function test_make_primary_keeps_old_primary_as_alias_rebinds_redeploys_and_moves_the_agent(): void

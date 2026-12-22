@@ -3,6 +3,7 @@
     $canEditDomains = $canEdit ?? false;
     $rows = $site->relationLoaded('domains') ? $site->domains : $site->domains()->get();
     $rows = $rows->sortBy(fn ($row) => $row->is_primary ? 0 : ($row->is_temporary ? 2 : 1))->values();
+    $redirectHosts = $site->primaryRedirectHosts();
 @endphp
 
 <article class="site-card site-operation" id="site-domains" aria-labelledby="site-domains-heading" data-domains-panel>
@@ -10,7 +11,7 @@
         <h3 id="site-domains-heading">{{ __('sites.detail.domains') }} @include('ops.dashboard._hint', ['text' => __('sites.detail.domains_hint')])</h3>
     </div>
 
-    <ul class="ops-ns-list" data-domain-list>
+    <ul class="ops-ns-list" data-domain-list data-redirect-error-label="{{ __('sites.detail.domain_redirect_failed') }}">
         @forelse ($rows as $row)
             <li class="ops-ns-row">
                 <span class="ops-host-copy">
@@ -43,6 +44,30 @@
                         · <span class="status-chip">{{ __('sites.detail.domain_zone_pending') }}</span>
                     @endif
                 </span>
+                @if (! $row->is_primary && ! $row->is_temporary)
+                    @php
+                        $redirectOn = $row->redirectsToPrimary();
+                        $redirectLabelId = 'site-domain-redirect-'.$row->id;
+                    @endphp
+                    <span class="site-domain-redirect" data-domain-redirect-row>
+                        <span class="site-domain-redirect-text">
+                            <span id="{{ $redirectLabelId }}">{{ __('sites.detail.domain_redirect_label') }}</span>
+                            <span class="site-domain-redirect-hint" data-domain-redirect-hint @if (! $redirectOn || in_array($row->domain, $redirectHosts, true)) hidden @endif>{{ __('sites.detail.domain_redirect_pending_hint') }}</span>
+                        </span>
+                        <button
+                            type="button"
+                            class="site-switch"
+                            role="switch"
+                            aria-checked="{{ $redirectOn ? 'true' : 'false' }}"
+                            aria-label="{{ __('sites.detail.domain_redirect_toggle', ['host' => $row->domain]) }}"
+                            title="{{ $canEditDomains ? __('sites.detail.domain_redirect_toggle', ['host' => $row->domain]) : __('sites.detail.domain_redirect_readonly') }}"
+                            data-domain-redirect-toggle
+                            data-domain-redirect-url="{{ route('ops.sites.domains.redirect', [$site, $row]) }}"
+                            data-domain-host="{{ $row->domain }}"
+                            @disabled(! $canEditDomains)
+                        ><span class="site-switch-thumb" aria-hidden="true"></span></button>
+                    </span>
+                @endif
                 @if ($canEditDomains && ! $row->is_primary && ! $row->is_temporary && ! $row->is_www && ! str_starts_with((string) $row->domain, 'www.'))
                     <form
                         method="POST"

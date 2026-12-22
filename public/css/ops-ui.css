@@ -2504,6 +2504,13 @@ a.site-tag:hover {
     .site-switch-thumb { transition: none; }
 }
 
+/* Domain list: per-host "redirect to primary (301)" switch */
+[data-domain-list] .ops-ns-row { flex-wrap: wrap; }
+.site-domain-redirect { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.site-domain-redirect-text { display: inline-flex; flex-direction: column; align-items: flex-end; font-size: 12px; line-height: 1.4; color: var(--text-muted); text-align: right; }
+.site-domain-redirect-hint { font-size: 11px; color: var(--text-muted); }
+.site-domain-redirect.is-busy { opacity: .7; }
+
 /* ------------------------------------------ Site packages */
 .site-package { margin-top: 10px; }
 .site-package-tools { display: flex; align-items: center; gap: 4px; }

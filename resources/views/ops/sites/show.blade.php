@@ -296,6 +296,7 @@
     <script src="{{ asset('js/sites-landing.js') }}?v={{ filemtime(public_path('js/sites-landing.js')) }}" defer></script>
     <script src="{{ asset('js/sites-admins.js') }}?v={{ filemtime(public_path('js/sites-admins.js')) }}" defer></script>
     <script src="{{ asset('js/sites-modules.js') }}?v={{ filemtime(public_path('js/sites-modules.js')) }}" defer></script>
+    <script src="{{ asset('js/sites-domain-redirect.js') }}?v={{ filemtime(public_path('js/sites-domain-redirect.js')) }}" defer></script>
     <script src="{{ asset('js/sites-bot-shield.js') }}?v={{ filemtime(public_path('js/sites-bot-shield.js')) }}" defer></script>
     <script src="{{ asset('js/sites-package.js') }}?v={{ filemtime(public_path('js/sites-package.js')) }}" defer></script>
     <script src="{{ asset('js/sites-comail.js') }}?v={{ filemtime(public_path('js/sites-comail.js')) }}" defer></script>
