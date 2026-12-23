@@ -16,7 +16,7 @@ return [
     ],
     'state_hint' => [
         'unconfigured' => 'Software mail is off or the SMTP fields are incomplete. Sites cannot send password resets or notifications.',
-        'push_failed' => ':count sites did not accept the last settings push, so they are still running on the previous configuration.',
+        'push_failed' => ':count sites did not accept the last settings push, so they are still running on the previous configuration. Sites: :sites',
         'not_pushed' => 'Settings are saved but have never been pushed to a site. Use "Re-push to sites".',
         'active' => 'SMTP is ready and every site accepted the last push.',
     ],

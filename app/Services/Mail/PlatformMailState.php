@@ -2,6 +2,7 @@
 
 namespace App\Services\Mail;
 
+use App\Enums\SiteStatus;
 use App\Models\PlatformMailSetting;
 use App\Models\Site;
 use Illuminate\Support\Carbon;
@@ -20,10 +21,13 @@ final class PlatformMailState
 
     public const ACTIVE = 'active';
 
+    private const NAMED_SITES = 5;
+
     private function __construct(
         public readonly string $key,
         public readonly int $failedSites,
         public readonly ?Carbon $lastPushedAt,
+        private readonly string $failedNames = '',
     ) {}
 
     public static function current(?PlatformMailSetting $settings = null): self
@@ -35,9 +39,17 @@ final class PlatformMailState
             return new self(self::UNCONFIGURED, 0, $lastPushedAt);
         }
 
-        $failed = Site::query()->whereNotNull('platform_mail_push_failed_at')->count();
-        if ($failed > 0) {
-            return new self(self::PUSH_FAILED, $failed, $lastPushedAt);
+        // An archived site has no container left to accept a push. Its failure stays on the row, so the
+        // site is pushed again should it come back, but it is not a site running with old settings.
+        $failed = Site::query()
+            ->whereNotNull('platform_mail_push_failed_at')
+            ->where('status', '!=', SiteStatus::Archived->value)
+            ->orderBy('name')
+            ->pluck('name');
+        if ($failed->isNotEmpty()) {
+            $names = $failed->take(self::NAMED_SITES)->implode(', ').($failed->count() > self::NAMED_SITES ? '…' : '');
+
+            return new self(self::PUSH_FAILED, $failed->count(), $lastPushedAt, $names);
         }
 
         if ($lastPushedAt === null) {
@@ -54,7 +66,7 @@ final class PlatformMailState
 
     public function hint(): string
     {
-        return (string) __('platform_mail.state_hint.'.$this->key, ['count' => $this->failedSites]);
+        return (string) __('platform_mail.state_hint.'.$this->key, ['count' => $this->failedSites, 'sites' => $this->failedNames]);
     }
 
     public function chipClass(): string

@@ -16,7 +16,7 @@ return [
     ],
     'state_hint' => [
         'unconfigured' => 'Yazılım maili kapalı veya SMTP alanları eksik. Sitelerden şifre sıfırlama ve bildirim maili çıkmaz.',
-        'push_failed' => ':count sitenin agent’ı son ayar gönderimini kabul etmedi. Bu sitelerde yazılım maili hâlâ eski ayarla çalışıyor.',
+        'push_failed' => ':count sitenin agent’ı son ayar gönderimini kabul etmedi. Bu sitelerde yazılım maili hâlâ eski ayarla çalışıyor. Siteler: :sites',
         'not_pushed' => 'Ayarlar kayıtlı ama henüz hiçbir siteye aktarılmadı. “Sitelere yeniden aktar” ile gönderin.',
         'active' => 'SMTP hazır ve son gönderimi tüm siteler kabul etti.',
     ],
