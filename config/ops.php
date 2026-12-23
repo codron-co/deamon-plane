@@ -346,6 +346,12 @@ return [
         'site_api_ip_per_minute' => 1200,
     ],
 
+    // Instagram live state of the sites (docs/modules/instagram-live.md). A site asks every two minutes. Not an env setting.
+    'instagram_live' => [
+        'site_per_minute' => 30,
+        'ip_per_minute' => 1200,
+    ],
+
     // Push gateway (docs/modules/push-gateway.md). A send call carries up to 100 devices.
     'push' => [
         'site_per_minute' => 120,

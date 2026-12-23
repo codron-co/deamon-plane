@@ -65,7 +65,8 @@ final class InstagramConnectLink
         return ['site' => $site, 'return' => $return];
     }
 
-    private function assertReturnBelongsToSite(Site $site, string $return): void
+    /** @throws RuntimeException */
+    public function assertReturnBelongsToSite(Site $site, string $return): void
     {
         $parts = parse_url($return);
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
