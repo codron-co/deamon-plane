@@ -2,6 +2,35 @@
 
 Customers who buy only e-mail: a `Site` of kind `mail` without a CMS, server application or theme.
 
+## Plane screens
+
+`/mail-customers` (Posta > Mail müşterileri; the command palette finds customers by name, slug and domain). Routes: `routes/ops/mail-customers.php`, controller `Ops\MailCustomerController`. The `{mailCustomer}` binding goes through `Site::mailOnly()`, archived customers included, so a Deamon site is 404 here and a mail customer is 404 under `/sites`.
+
+**Roles.** Every role reads. Creating, package, opening, domains, DNS check and managers need `ops.write`. Closing, archiving, restoring, and in the panel deleting and opening a mailbox in webmail need `ops.danger` (Super Admin).
+
+**List.** Reads stored values only and never calls mailcow. Views: *DNS eksik* (checked, with missing or different records), *Alanı dolan* (90 % of the package storage used), *Kapalı* (a domain off in mailcow, closed, or archived). Something never measured says "Ölçülmedi", never 0.
+
+**Usage.** `sites.comail_mailbox_count`, `comail_used_bytes`, `comail_allocated_mb`, `comail_usage_at`. Written from the overview the page loads, after every successful write made from Plane, and hourly at :20. The round queues one `RefreshMailCustomerUsageJob` per customer, 3 seconds apart. When mailcow does not answer, the last measurement stays. What a manager changes on the customer screen shows up with the next round or when the customer page is opened.
+
+**Creation** (`MailCustomerSetup`). Name, domain and package are required; no package is preselected. A domain mailcow already has is adopted as it is: a closed one stays closed, existing mailboxes are listed and never touched, and the package limits are written only when the package is saved on the customer page. First mailboxes are created without a known password: each gets a password link. The answer page lists what worked and what did not; `complete: false` means the customer exists but a mailbox or the invitation failed. The page is the answer to the POST, is not cached, and is the only place the links appear.
+
+**Customer page.** The mail panel (`public/js/mail-panel.js`) with `/mail-customers/{id}/api` as its base. That is `routes/comail-endpoints.php` behind `StaffMailCustomerApi`, which checks the role, names the staff member for the audit and refuses billing writes. Beside it: state, package, domains with their DNS summary, managers. "Müşteri ekranını gör" only opens the customer host; there is no signing in as the customer.
+
+**State** (`MailCustomerState`).
+
+| State | `sites.status` | mailcow | Managers |
+|---|---|---|---|
+| Open | active | domains on | can sign in |
+| Mail off | active | at least one domain off | can sign in |
+| Closed | stopped | domains off | cannot sign in |
+| Archived | stopped, soft-deleted | domains off | cannot sign in |
+
+- Closing sets every domain inactive. Senders get a temporary error; nothing is deleted. If one domain cannot be closed the customer stays open and the answer names it.
+- Opening refuses a domain without an active mailbox (`domain_without_mailboxes`): its mail would be rejected for good. Other domains still open and the answer names the refused one.
+- Archiving needs a closed customer and only hides the row in Plane. The domain stays taken. Restoring brings the customer back closed.
+
+**MCP.** `list_mail_customers`, `get_mail_customer`, `create_mail_customer`, `set_mail_customer_package`, `open_mail_customer`, `close_mail_customer`, `invite_mail_manager`: see [mcp.md](mcp.md#mail-only-customers). Archiving and restoring are panel only.
+
 ## Customer screen
 
 `https://posta.codron.co` lets the customer's own people manage the mail: the CMS mail screen without a CMS. Routes: `routes/mail-portal.php`. The panel (`public/js/mail-panel.js`) talks to `/api/*`, which is `routes/comail-endpoints.php`, the same file the signed site API mounts. An endpoint added there appears in both; only `/smtp-*` is missing here.

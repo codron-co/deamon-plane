@@ -4,6 +4,8 @@ CoMail is the customer-facing name ("E-posta" in Turkish UI) of the shared mailc
 
 Contract (shared with the CMS repo): `C:\www\tek-seferlik-isler\comail\CONTRACT.md` (v1, 2026-10-26) and `CONTRACT-v2.md` (billing + webmail SSO, see [v2](#v2-billing-and-webmail-sso)). Hostinger mail ([mail-servers.md](mail-servers.md)) keeps working unchanged next to it.
 
+Customers without a Deamon site use the same packages, domains and endpoints: [mail-customers.md](mail-customers.md). Their domain rows carry `mail_active` (false = the domain is off in mailcow) like every other site's.
+
 ## Data
 
 | Table / column | Meaning |

@@ -32,6 +32,7 @@
 - [Automation market](modules/automation-market.md) — automations sites share: publish check, badges, site API, operator review
 - [Scraping credits](modules/scraper-credits.md) — per-site wallet, worker ledger API, site token push
 - [Database servers](modules/database-servers.md) — shared MySQL for sites, SQL console, moving a site, watch list
+- [Mail-only customers](modules/mail-customers.md) — customers without a Deamon site: Plane screens, customer host posta.codron.co, password links
 - [Software mail](modules/platform-mail.md) — Deamon product SMTP + notification toggles (global + per-site)
 - [Deployment (Coolify Compose)](modules/deployment.md)
 - [Coolify HTTP adapter](modules/coolify-client.md) — N connections, allowlists, site dropdowns

@@ -2,6 +2,8 @@
 
 Draft CRUD for Coolify-hosted Deamon sites. Create/edit still write desired state only. **Provision** (`POST /sites/{site}/provision`) is the Coolify orchestration path (Task 4). **Channel switch** (`POST /sites/{site}/channel`) is Task 5.
 
+Mail-only customers are `Site` rows of kind `mail`, but not part of these screens: [mail-customers.md](mail-customers.md).
+
 ## Routes
 
 | Method | Path | Name | Who |

@@ -79,6 +79,15 @@ Agents of the operator get stuck on Cloudflare Turnstile on CMS forms. Two ways 
   - MCP: `get_trusted_agent_ips` (read), `set_trusted_agent_ips` (`ips`: strings or `{ip, label}`; token ability `danger` and Super Admin role), `sync_trusted_agent_ips` (`site` optional: one site now, otherwise queued for all). `get_site.trusted_ips` shows the site's state.
 - **Agent pass** (per site, for agents on other networks): `issue_agent_pass` (`site`, `ttl_minutes` 5–720 default 480, `label`) → `pass.url`, a single-use link valid 10 minutes that opens a Turnstile-free session in the browser that opens it; the session ends at `expires_at` = issuance + ttl (not redemption + ttl). Issuing needs a Super Admin user (`ops.danger`; token ability stays `write`) and is refused with 409 `too_many_active_passes` when the site already has 5 unexpired passes. The returned url must be https on the site's primary or attached domain, otherwise the pass is revoked at once and `invalid_pass_url` is returned without the url. Audit: `site.agent_pass.requested` (before the CMS call), `site.agent_pass.issued` (after; if that write fails the pass is revoked and `audit_failed` returned). `list_agent_passes` (token read, user `ops.write`), `revoke_agent_pass` (`id` or `all: true`, anyone who may update the site). Synchronous signed calls to `/internal/control/v1/agent-pass[/revoke]`; health key `agent_pass` is the capability. The url is never logged, stored or audited: routes answer JSON only (no flash), audit rows carry site, ttl, label and pass id.
 
+## Mail-only customers
+
+Rules in [mail-customers.md](mail-customers.md#plane-screens). `customer` takes an id, slug or domain; these customers are not in `list_sites`, and the site tools do not find them.
+
+- `list_mail_customers` (`read`): `q`, `view` (`dns`, `full`, `closed`), plus `packages` that can be sold. `get_mail_customer` (`read`): package, stored usage, domains, managers.
+- `create_mail_customer` (`write`): `name`, `domain`, `mail_package_id` (slug or id), optional `mailboxes[{local_part, quota_mb}]`, `manager_email`, `manager_name`. `complete: false` is a partial failure: report the message of each failed mailbox or of the manager.
+- `set_mail_customer_package`, `open_mail_customer`, `invite_mail_manager` (`write`); `close_mail_customer` (`danger`, Super Admin, `confirmed: true`).
+- One-time links come only in `once` (`password_links[]`, `manager_invite_url`) and once: hand them to the user, never store them. They are not in the audit.
+
 ## Automation market
 
 `list_automation_market`, `get_automation_market_listing` (read); `verify_`, `unverify_`, `hide_`, `unhide_automation_market_listing`
@@ -96,4 +105,4 @@ Details: [automation-market.md](automation-market.md).
 
 ## Adding a tool
 
-A new panel action usually needs only a `RouteTool` entry in `RouteToolCatalog`: route name, ability, JSON Schema properties, and `params` mapping route parameters to resolvers (`site`, `installation`, `site_domain`, `deployment`, `theme`, `cloudflare_account`, `zone`, `record`, `admin`, `rollout`). `McpEndpointTest::test_every_route_tool_points_at_a_registered_route` fails if a route is renamed. Write a `ReadTool` subclass only for data the panel has no JSON route for.
+A new panel action usually needs only a `RouteTool` entry in `RouteToolCatalog`: route name, ability, JSON Schema properties, and `params` mapping route parameters to resolvers (`site`, `installation`, `site_domain`, `deployment`, `theme`, `cloudflare_account`, `zone`, `record`, `admin`, `rollout`, `mail_customer`). `McpEndpointTest::test_every_route_tool_points_at_a_registered_route` fails if a route is renamed. Write a `ReadTool` subclass only for data the panel has no JSON route for.
