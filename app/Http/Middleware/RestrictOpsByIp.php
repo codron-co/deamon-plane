@@ -21,6 +21,11 @@ class RestrictOpsByIp
             // Meta App Review and app users read these from anywhere.
             'instagram.privacy',
             'instagram.terms',
+            // Facebook Login of the live check: admins of CMS sites, from any network.
+            'instagram-live.connect',
+            'instagram-live.callback',
+            'instagram-live.select',
+            'instagram-live.store',
         ])) {
             return $next($request);
         }

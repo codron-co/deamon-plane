@@ -52,6 +52,9 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::prefix('internal/site/v1/push')
                 ->group(base_path('routes/internal-site-push.php'));
 
+            Route::prefix('internal/site/v1/instagram-live')
+                ->group(base_path('routes/internal-site-instagram-live.php'));
+
             Route::prefix('internal/comail/v1')
                 ->group(base_path('routes/internal-comail.php'));
 

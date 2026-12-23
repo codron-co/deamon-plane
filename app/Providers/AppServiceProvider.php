@@ -133,6 +133,18 @@ class AppServiceProvider extends ServiceProvider
             ->by('site-push-ip:'.$request->ip())
             ->response($tooManyPush));
 
+        // Instagram live state of a site (docs/modules/instagram-live.md): the same two ceilings.
+        RateLimiter::for('site-instagram-live', static function (Request $request) use ($tooManyPush): Limit {
+            $site = $request->attributes->get('mailSite');
+
+            return Limit::perMinute((int) config('ops.instagram_live.site_per_minute', 30))
+                ->by('site-instagram-live:'.($site instanceof Site ? (string) $site->id : 'ip:'.$request->ip()))
+                ->response($tooManyPush);
+        });
+        RateLimiter::for('site-instagram-live-ip', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.instagram_live.ip_per_minute', 1200))
+            ->by('site-instagram-live-ip:'.$request->ip())
+            ->response($tooManyPush));
+
         // Scraping credit ledger (deamon-scraper worker): per-IP ceiling before the token check.
         RateLimiter::for('scraper-api', static fn (Request $request): Limit => Limit::perMinute((int) config('scraper.api_per_minute', 600))
             ->by('scraper-api:'.$request->ip()));

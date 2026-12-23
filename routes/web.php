@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\InstagramLiveLoginController;
 use App\Http\Controllers\InstagramOAuthController;
 use App\Http\Controllers\Ops\AccountController;
 use App\Http\Controllers\Ops\ActivityController;
@@ -27,6 +28,16 @@ Route::get('/instagram/connect', [InstagramOAuthController::class, 'connect'])
 Route::get('/instagram/callback', [InstagramOAuthController::class, 'callback'])
     ->middleware('throttle:30,1')
     ->name('instagram.oauth.callback');
+
+// Facebook Login of the Instagram live check, same browsers (docs/modules/instagram-live.md).
+Route::middleware('throttle:30,1')->group(function (): void {
+    Route::get('/instagram-live/connect/{ticket}', [InstagramLiveLoginController::class, 'connect'])
+        ->where('ticket', '[0-9a-f]{48}')->name('instagram-live.connect');
+    Route::get('/instagram-live/callback', [InstagramLiveLoginController::class, 'callback'])->name('instagram-live.callback');
+    Route::get('/instagram-live/select', [InstagramLiveLoginController::class, 'select'])->name('instagram-live.select');
+    Route::post('/instagram-live/select', [InstagramLiveLoginController::class, 'store'])->name('instagram-live.store');
+});
+
 Route::get('/instagram/veri-silme', [InstagramOAuthController::class, 'dataDeletion'])
     ->name('instagram.data-deletion');
 Route::get('/instagram/veri-silme/durum/{code}', [InstagramOAuthController::class, 'deletionStatus'])
@@ -72,6 +83,7 @@ Route::middleware('auth')->group(function () {
     require __DIR__.'/ops/trusted-ips.php';
     require __DIR__.'/ops/bot-shield.php';
     require __DIR__.'/ops/instagram.php';
+    require __DIR__.'/ops/instagram-live.php';
     require __DIR__.'/ops/search-console.php';
     require __DIR__.'/ops/push-gateway.php';
     require __DIR__.'/ops/deamon-mcp.php';

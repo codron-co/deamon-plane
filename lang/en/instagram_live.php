@@ -1,0 +1,62 @@
+<?php
+
+return [
+    'title' => 'Instagram live',
+    'lede' => 'When a customer\'s Instagram account goes live, the admin of their site gets a ready notification draft.',
+    'state_label' => 'State',
+    'state' => ['ready' => 'Ready', 'missing' => 'Not ready'],
+    'state_hint' => [
+        'open' => 'Every site can connect.',
+        'limited' => 'Only allowed sites can connect.',
+        'missing' => 'The Facebook app id and secret are needed.',
+    ],
+    'app' => [
+        'title' => 'Meta app',
+        'hint' => 'The Facebook app id and secret from App settings → Basic in the Meta dashboard. Not the ids on the Instagram page.',
+    ],
+    'fields' => [
+        'app_id' => 'Facebook app id',
+        'app_secret' => 'Facebook app secret',
+        'secret_saved' => 'Saved. Leave empty to keep it.',
+        'secret_hint' => 'Stored encrypted and never shown here again.',
+        'open_to_all' => 'Open to every site',
+        'open_hint' => 'Not before Meta approved the permissions: until then only people with a role on the Meta app can log in.',
+        'site' => 'Site',
+        'allowed' => 'Permission',
+    ],
+    'meta' => [
+        'title' => 'Addresses for the Meta dashboard',
+        'redirect' => 'Valid OAuth redirect URI (Facebook Login → Settings)',
+        'deauthorize' => 'Deauthorize callback URL (Facebook Login → Settings)',
+        'deletion' => 'Data deletion request URL (Facebook Login → Settings)',
+        'privacy' => 'Privacy policy URL (App settings → Basic)',
+        'terms' => 'Terms of Service URL (App settings → Basic)',
+        'scopes' => 'Permissions: :scopes',
+    ],
+    'sites' => [
+        'title' => 'Sites',
+        'empty' => 'No site is allowed yet.',
+        'allow' => 'Allow',
+        'pick' => 'Pick a site',
+        'remove' => 'Remove permission',
+        'remove_confirm' => 'Remove the permission and the Instagram connection of :site?',
+        'state' => ['none' => 'Not connected', 'connected' => 'Connected', 'lost' => 'Connection lost'],
+    ],
+    'errors' => ['site' => 'This site was not found.'],
+    'save' => 'Save',
+    'flash' => [
+        'saved' => 'Instagram live settings saved.',
+        'allowed' => ':site can now connect its Instagram account.',
+        'removed' => 'Permission and connection of :site removed.',
+    ],
+    'public' => [
+        'select_title' => 'Choose the Instagram account',
+        'select_lede' => 'When the account you choose goes live, the admin of :site is told. The app never posts anything on your account.',
+        'page' => 'Facebook page: :page',
+        'connect' => 'Connect account',
+        'cancel' => 'Cancel',
+        'pick' => 'Choose an account from the list.',
+        'error_title' => 'The Instagram account was not connected',
+        'error_lede' => 'The link has expired or was already used. Go back to the App Notifications settings in your site admin and connect again.',
+    ],
+];

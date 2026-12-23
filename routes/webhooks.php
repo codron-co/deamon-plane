@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Webhooks\CoolifyWebhookController;
 use App\Http\Controllers\Webhooks\GitHubWebhookController;
+use App\Http\Controllers\Webhooks\InstagramLiveMetaController;
 use App\Http\Controllers\Webhooks\InstagramMetaController;
 use App\Http\Middleware\VerifyCoolifyWebhook;
 use App\Http\Middleware\VerifyGitHubWebhook;
@@ -23,3 +24,11 @@ Route::post('/instagram/deauthorize', [InstagramMetaController::class, 'deauthor
 Route::post('/instagram/data-deletion', [InstagramMetaController::class, 'dataDeletion'])
     ->middleware('throttle:60,1')
     ->name('instagram.data-deletion');
+
+// Meta (Facebook Login of the Instagram live check): signed_request, verified in the controller.
+Route::post('/instagram-live/deauthorize', [InstagramLiveMetaController::class, 'deauthorize'])
+    ->middleware('throttle:60,1')
+    ->name('instagram-live.deauthorize');
+Route::post('/instagram-live/data-deletion', [InstagramLiveMetaController::class, 'dataDeletion'])
+    ->middleware('throttle:60,1')
+    ->name('instagram-live.data-deletion');

@@ -1,0 +1,62 @@
+<?php
+
+return [
+    'title' => 'Instagram canlı yayın',
+    'lede' => 'Müşterinin Instagram hesabı canlı yayına geçince sitesinin yöneticisine hazır bildirim taslağı düşer.',
+    'state_label' => 'Durum',
+    'state' => ['ready' => 'Hazır', 'missing' => 'Hazır değil'],
+    'state_hint' => [
+        'open' => 'Bütün siteler bağlanabilir.',
+        'limited' => 'Yalnız izin verilen siteler bağlanabilir.',
+        'missing' => 'Facebook uygulama kimliği ve sırrı gerekli.',
+    ],
+    'app' => [
+        'title' => 'Meta uygulaması',
+        'hint' => 'Meta panelinde Uygulama ayarları → Temel sayfasındaki Facebook uygulama kimliği ve sırrı. Instagram sayfasındaki kimlikten farklıdır.',
+    ],
+    'fields' => [
+        'app_id' => 'Facebook uygulama kimliği',
+        'app_secret' => 'Facebook uygulama sırrı',
+        'secret_saved' => 'Kayıtlı. Boş bırakırsanız değişmez.',
+        'secret_hint' => 'Şifreli saklanır, burada bir daha gösterilmez.',
+        'open_to_all' => 'Bütün sitelere aç',
+        'open_hint' => 'Meta izinleri onaylanmadan açmayın: onaydan önce yalnız Meta uygulamasında rolü olan kişiler giriş yapabilir.',
+        'site' => 'Site',
+        'allowed' => 'İzin',
+    ],
+    'meta' => [
+        'title' => 'Meta panelinde girilecek adresler',
+        'redirect' => 'Geçerli OAuth yönlendirme URI\'si (Facebook ile Giriş → Ayarlar)',
+        'deauthorize' => 'Yetki kaldırma callback URL\'si (Facebook ile Giriş → Ayarlar)',
+        'deletion' => 'Veri silme isteği URL\'si (Facebook ile Giriş → Ayarlar)',
+        'privacy' => 'Gizlilik politikası URL\'si (Uygulama ayarları → Temel)',
+        'terms' => 'Hizmet koşulları URL\'si (Uygulama ayarları → Temel)',
+        'scopes' => 'İzinler: :scopes',
+    ],
+    'sites' => [
+        'title' => 'Siteler',
+        'empty' => 'Henüz izin verilen site yok.',
+        'allow' => 'İzin ver',
+        'pick' => 'Site seçin',
+        'remove' => 'İzni kaldır',
+        'remove_confirm' => ':site sitesinin izni ve Instagram bağlantısı kaldırılsın mı?',
+        'state' => ['none' => 'Bağlı değil', 'connected' => 'Bağlı', 'lost' => 'Bağlantı koptu'],
+    ],
+    'errors' => ['site' => 'Bu site bulunamadı.'],
+    'save' => 'Kaydet',
+    'flash' => [
+        'saved' => 'Instagram canlı yayın ayarları kaydedildi.',
+        'allowed' => ':site artık Instagram hesabını bağlayabilir.',
+        'removed' => ':site sitesinin izni ve bağlantısı kaldırıldı.',
+    ],
+    'public' => [
+        'select_title' => 'Instagram hesabını seçin',
+        'select_lede' => 'Seçtiğiniz hesap canlı yayına geçince :site sitesinin yöneticisine haber verilir. Uygulama hesabınızda hiçbir şey paylaşmaz.',
+        'page' => 'Facebook sayfası: :page',
+        'connect' => 'Hesabı bağla',
+        'cancel' => 'Vazgeç',
+        'pick' => 'Listeden bir hesap seçin.',
+        'error_title' => 'Instagram hesabı bağlanamadı',
+        'error_lede' => 'Bağlantının süresi dolmuş ya da bağlantı daha önce kullanılmış. Sitenizin yönetim panelinde Uygulama Bildirimleri ayarlarına dönüp yeniden bağlayın.',
+    ],
+];
