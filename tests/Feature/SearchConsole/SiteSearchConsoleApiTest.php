@@ -208,12 +208,12 @@ class SiteSearchConsoleApiTest extends SearchConsoleTestCase
         $this->assertError($this->cms('POST', '/query', $site, $this->ask()), 404, 'property_missing');
 
         $this->travel(10)->minutes();
-        $this->google['https://baskasi.com.tr/internal/control/v1/health'] = fn () => Http::response('<html></html>');
+        $this->hostAnswers['baskasi.com.tr'] = fn () => Http::response('<html></html>');
         $this->assertError($this->cms('POST', '/inspect', $site, ['url' => 'https://baskasi.com.tr/']), 404, 'property_missing');
 
         // A redirect to the site is not the site.
         $this->travel(10)->minutes();
-        $this->google['https://baskasi.com.tr/internal/control/v1/health'] = fn () => Http::response(['deamon_version' => '2.0.4'], 301, ['Location' => 'https://firma.com.tr/']);
+        $this->hostAnswers['baskasi.com.tr'] = fn () => Http::response([], 301, ['Location' => 'https://firma.com.tr/']);
         $this->assertError($this->cms('GET', '/sitemaps', $site), 404, 'property_missing');
 
         $this->assertSame([], $this->sent($this->queryUrl('sc-domain:baskasi.com.tr')));

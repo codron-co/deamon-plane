@@ -49,9 +49,9 @@ Success is `{"ok": true, ...}`, an error `{"ok": false, "error": code, "message"
 | 404 | `property_missing` | No verified property covers the domain, or the domain is not proven to be this site's |
 | 422 | `validation_failed` | Bad or unknown field, range above 490 days, end in the future, foreign URL, a query string |
 | 429 | `rate_limited` | Quota of the site, daily inspections, or Google's quota |
-| 502 | `google_error` | Google did not answer, or refused the call |
+| 502 | `google_error` | Google did not answer or refused the call, or the site's host could not be checked just now |
 
-A wrong signature is 401 `unauthorized`, as on the other site APIs. `status` stays 200 when Google does not answer: `connected: true`, `property: null`, `reason: null`.
+A wrong signature is 401 `unauthorized`, as on the other site APIs. `status` stays 200 when Google or the site's host does not answer: `connected: true`, `property: null`, `reason: null`.
 
 Equal questions are answered from the cache for an hour (site + connection + property + hosts + body), the list of properties for 10 minutes. Errors are not cached.
 
@@ -62,23 +62,36 @@ Equal questions are answered from the cache for an hour (site + connection + pro
 One domain property may cover the subdomains of several customers, so this is the part to be careful with.
 
 1. **Host.** The primary domain of the site; when that is a platform host (`*.testdomain.tr`, `*.sitedemo.tr`, a generated Coolify host), its first customer domain. One host and its `www` twin, nothing else. A host that another site holds (an archived one too) gives nothing; a `www` twin that another site holds is left out.
-2. **Proof.** A row in `site_domains` is only what somebody typed, and `verified_at` only says that Plane wrote it to Coolify. The host must therefore answer the agent's health call signed with **this site's own secret**, without a redirect. Another Deamon site, a parked page or a domain that forwards here cannot. A proof is kept for 24 hours, a missing one for 5 minutes.
+2. **Proof.** A row in `site_domains` is only what somebody typed, and `verified_at` only says that Plane wrote it to Coolify. The host itself must therefore prove that it holds **this site's agent secret** (see [Host proof](#host-proof)). Another Deamon site, a parked page or a domain that forwards here cannot.
 3. **Property.** Only verified ones of our account, in this order: `sc-domain:host`; `https://host/` or `https://www.host/` (the CMS's canonical host first); `sc-domain:` of a parent domain. Never a public suffix.
 4. **Filter.** Every query carries an anchored regular expression on `page` with exactly those hosts, totals included. Rows with a page and sitemaps are checked again before they leave Plane. An inspected URL must be on those hosts.
 
 The site never names a property: an unknown body field or a query string is refused.
+
+### Host proof
+
+`GET https://{host}/.well-known/deamon-host-proof?challenge={64 lowercase hex, random}`. The CMS answers 200 `{"proof": "<hex>"}` with `hash_hmac('sha256', 'deamon-host-proof|{host}|{challenge}', agent secret)`; host in lowercase without a port. The host may be a stranger's, so Plane sends no signature, site id or other secret, follows no redirect, waits 4 seconds at most and reads at most about 4 KB. One of host and `www` twin is enough.
+
+| Outcome | When | Effect |
+|---------|------|--------|
+| proven | Valid proof | Data flows. Asked again after 24 hours |
+| refused | Any other 2xx, 3xx or 4xx answer, or the name does not exist in DNS | An earlier proof is dropped at once, `property_missing`; kept for 5 minutes |
+| unknown | Timeout, connection or certificate error, 429, 5xx, or Plane's own resolver is down | The last proof counts for up to 7 days. Without one: `google_error` with its own message, kept for 20 seconds, and `status` says `connected: true`, `property: null`, `reason: null` |
+
+`RefreshSearchHostProofsJob` (hourly) queues `CheckSiteSearchHostJob`, 10 seconds apart, for live sites whose agreement has `seo-plus` and whose proof is missing or older than 20 hours, only while Google is connected. So requests normally find a fresh proof. The proofs are in the cache; clearing it only means one new check.
 
 Limits to know:
 
 - Data of further alias domains and subdomains of the same site is not returned.
 - With a filter on `page`, Google counts by page and not by property, so totals can differ a little from the Search Console overview.
 - With only an `https://host/` property the data of `www` is missing, because that property does not have it. A domain property is better.
-- After a domain leaves a site, Plane stops at once when the row is gone. When only DNS moved away, the proof can live on for up to 24 hours.
+- After a domain leaves a site, Plane stops at once when the row is gone. When only DNS moved away, the proof ends with the next check, within 24 hours; when the new address cannot be asked at all, after 7 days at the latest.
 
 ## Files
 
-- `app/Services/SearchConsole/`: `GoogleOAuth` (tokens), `SearchConsoleClient` (Google calls), `SiteSearchHosts` (host and proof), `SearchScope` (property, filter), `SearchConsoleInput` (validation), `SiteSearchConsole` (add-on, cache, daily limit)
+- `app/Services/SearchConsole/`: `GoogleOAuth` (tokens), `SearchConsoleClient` (Google calls), `SiteSearchHosts` (host, kept proofs), `HostProofProbe` (asks the host), `SearchScope` (property, filter), `SearchConsoleInput` (validation), `SiteSearchConsole` (add-on, cache, daily limit)
 - `app/Http/Controllers/Internal/SiteSearchConsoleController.php`, `routes/internal-site-search-console.php`
 - `app/Http/Controllers/Ops/SearchConsoleSettingsController.php`, `routes/ops/search-console.php`, `resources/views/ops/search-console/edit.blade.php`
+- `app/Jobs/RefreshSearchHostProofsJob.php`, `app/Jobs/CheckSiteSearchHostJob.php`
 - `lang/{tr,en}/search_console.php`
 - Tests: `tests/Feature/SearchConsole/*`

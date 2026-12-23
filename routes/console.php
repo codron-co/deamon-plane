@@ -12,6 +12,7 @@ use App\Jobs\ReconcileSiteEntitlementsJob;
 use App\Jobs\ReconcileSiteSearchIntegrationsJob;
 use App\Jobs\ReconcileSiteTurnstileJob;
 use App\Jobs\ReconcileTrustedIpsPushJob;
+use App\Jobs\RefreshSearchHostProofsJob;
 use App\Jobs\StartWaitingDeploysJob;
 use App\Models\ComailRateLimitEvent;
 use App\Models\OpsNotification;
@@ -81,6 +82,12 @@ Schedule::job(new ReconcileTrustedIpsPushJob)
 Schedule::job(new ReconcileSiteEntitlementsJob)
     ->hourlyAt(50)
     ->name('ops-site-entitlements-reconcile')
+    ->withoutOverlapping();
+
+// Search Console: renew the host proofs of the sites with SEO+ before a request needs them.
+Schedule::job(new RefreshSearchHostProofsJob)
+    ->hourlyAt(40)
+    ->name('ops-search-host-proofs')
     ->withoutOverlapping();
 
 // CoMail: re-push the configure to CMSes with a CoMail domain whose last push

@@ -4,28 +4,35 @@ namespace App\Services\SearchConsole;
 
 use App\Models\Site;
 use App\Models\SiteDomain;
-use App\Services\Agent\ControlPlaneAgentContract;
 use App\Services\Cloudflare\CloudflareHostname;
 use App\Services\Cloudflare\SharedDnsZones;
 use App\Services\Coolify\CoolifyDomainParser;
-use App\Support\ControlPlaneAgentSignature;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 
 /**
  * Which hosts' search data belongs to a site: one customer domain and its www twin.
  *
  * A domain row alone proves nothing (an operator typed it, and `verified_at` only says that
- * Plane wrote it to Coolify), so the host itself has to answer the health call signed with
- * this site's own secret. A domain that still points elsewhere, or at another Deamon site,
- * cannot do that.
+ * Plane wrote it to Coolify), so the host itself has to prove
+ * that it holds this site's agent secret (HostProofProbe). A domain that still points
+ * elsewhere, or at another Deamon site, cannot do that.
  */
 final class SiteSearchHosts
 {
-    private const PROVEN_SECONDS = 86400;
+    /** A proof is asked for again after a day ... */
+    private const RECHECK_SECONDS = 86400;
 
-    private const UNPROVEN_SECONDS = 300;
+    /** ... or a little earlier by the hourly job, before a request has to wait for it. */
+    private const RENEW_SECONDS = 72000;
+
+    /** How long the last proof stands in while the site cannot be asked. */
+    private const FALLBACK_SECONDS = 604800;
+
+    private const REFUSED_SECONDS = 300;
+
+    private const UNKNOWN_SECONDS = 20;
+
+    public function __construct(private readonly HostProofProbe $probe) {}
 
     /** The customer domain without www; null when the site only has platform hosts. */
     public function host(Site $site): ?string
@@ -60,49 +67,87 @@ final class SiteSearchHosts
     }
 
     /**
+     * A failure to ask is never taken for a "no": the last proof stands in for it, and without
+     * one the caller gets a temporary error.
+     *
      * @param  list<string>  $hosts
+     *
+     * @throws SearchConsoleException
      */
     public function isServedBy(Site $site, array $hosts): bool
     {
-        $key = 'search-console:host-proof:'.$site->id.':'.hash('sha256', implode('|', $hosts));
-        $known = Cache::get($key);
-        if (is_bool($known)) {
-            return $known;
+        $provenAt = $this->provenAt($site, $hosts);
+        if ($provenAt !== null && $provenAt > now()->subSeconds(self::RECHECK_SECONDS)->getTimestamp()) {
+            return true;
         }
 
-        $proven = false;
-        foreach ($hosts as $host) {
-            if ($this->answersFor($site, $host)) {
-                $proven = true;
-                break;
-            }
-        }
-        Cache::put($key, $proven, $proven ? self::PROVEN_SECONDS : self::UNPROVEN_SECONDS);
+        $answer = match (Cache::get(self::key('answer', $site, $hosts))) {
+            'refused' => HostProof::Refused,
+            'unknown' => HostProof::Unknown,
+            default => $this->probe($site, $hosts),
+        };
 
-        return $proven;
+        return match ($answer) {
+            HostProof::Proven => true,
+            HostProof::Refused => false,
+            HostProof::Unknown => $provenAt !== null ? true : throw SearchConsoleException::siteUnreachable(),
+        };
     }
 
-    private function answersFor(Site $site, string $host): bool
+    /** No proof, or one that a request would soon have to renew itself. */
+    public function isDue(Site $site): bool
     {
-        if (! $site->hasAgentSecret()) {
+        $host = $this->host($site);
+        if ($host === null) {
             return false;
         }
+        $provenAt = $this->provenAt($site, $this->hosts($site, $host));
 
-        $signed = ControlPlaneAgentSignature::headers((string) $site->agent_secret_encrypted, '');
-        try {
-            // No redirects: a foreign domain that forwards to this site is not this site.
-            $response = Http::timeout(5)->connectTimeout(3)
-                ->acceptJson()
-                ->withHeaders($signed['headers'])
-                ->withOptions(['allow_redirects' => false])
-                ->get('https://'.$host.ControlPlaneAgentContract::healthPath());
-        } catch (ConnectionException) {
-            return false;
+        return $provenAt === null || $provenAt <= now()->subSeconds(self::RENEW_SECONDS)->getTimestamp();
+    }
+
+    public function refresh(Site $site): void
+    {
+        $host = $this->host($site);
+        if ($host !== null) {
+            $this->probe($site, $this->hosts($site, $host));
         }
+    }
 
-        $version = $response->status() === 200 ? $response->json('deamon_version') : null;
+    /**
+     * @param  list<string>  $hosts
+     */
+    private function probe(Site $site, array $hosts): HostProof
+    {
+        $answer = $this->probe->check($site, $hosts);
+        $proof = self::key('proof', $site, $hosts);
+        $short = self::key('answer', $site, $hosts);
 
-        return is_string($version) && $version !== '';
+        match ($answer) {
+            HostProof::Proven => Cache::put($proof, now()->getTimestamp(), self::FALLBACK_SECONDS) && Cache::forget($short),
+            HostProof::Refused => Cache::put($short, 'refused', self::REFUSED_SECONDS) && Cache::forget($proof),
+            HostProof::Unknown => Cache::put($short, 'unknown', self::UNKNOWN_SECONDS),
+        };
+
+        return $answer;
+    }
+
+    /**
+     * @param  list<string>  $hosts
+     */
+    private function provenAt(Site $site, array $hosts): ?int
+    {
+        $at = Cache::get(self::key('proof', $site, $hosts));
+
+        return is_numeric($at) ? (int) $at : null;
+    }
+
+    /**
+     * @param  list<string>  $hosts
+     */
+    private static function key(string $kind, Site $site, array $hosts): string
+    {
+        return 'search-console:host-'.$kind.':'.$site->id.':'.hash('sha256', implode('|', $hosts));
     }
 
     private static function isCustomerHost(string $host): bool

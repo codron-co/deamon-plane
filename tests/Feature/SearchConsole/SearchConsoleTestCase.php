@@ -4,6 +4,7 @@ namespace Tests\Feature\SearchConsole;
 
 use App\Models\SearchConsoleSetting;
 use App\Models\Site;
+use App\Services\SearchConsole\HostProofProbe;
 use App\Support\ControlPlaneAgentSignature;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -25,6 +26,14 @@ abstract class SearchConsoleTestCase extends SitePackageTestCase
     /** @var array<string, string> host => the agent secret of the site that answers there */
     protected array $served = [];
 
+    /** @var array<string, \Closure> host => answer to the proof request instead of a valid proof */
+    protected array $hostAnswers = [];
+
+    /** @var list<Request> proof requests that reached a host */
+    protected array $probes = [];
+
+    protected bool $resolverWorks = true;
+
     /** @var array<string, mixed> url (without the method) => answer or callback */
     protected array $google = [];
 
@@ -35,6 +44,16 @@ abstract class SearchConsoleTestCase extends SitePackageTestCase
     {
         parent::setUp();
 
+        // The real check asks DNS.
+        $this->app->bind(HostProofProbe::class, fn (): HostProofProbe => new class($this->resolverWorks) extends HostProofProbe
+        {
+            public function __construct(private readonly bool $works) {}
+
+            protected function resolverWorks(): bool
+            {
+                return $this->works;
+            }
+        });
         Http::fake(function (Request $request) {
             $url = $request->url();
             foreach ($this->google as $prefix => $answer) {
@@ -50,23 +69,19 @@ abstract class SearchConsoleTestCase extends SitePackageTestCase
         });
     }
 
-    /** The CMS behind a host accepts only calls signed with its own secret. */
+    /** The CMS behind a host proves itself with its own secret; a host nobody serves does not exist. */
     private function agent(Request $request): mixed
     {
         $host = (string) parse_url($request->url(), PHP_URL_HOST);
-        if (! str_ends_with($request->url(), '/internal/control/v1/health') || ! isset($this->served[$host])) {
-            throw new ConnectionException('Could not resolve host');
+        if (parse_url($request->url(), PHP_URL_PATH) !== HostProofProbe::PATH || ! isset($this->served[$host])) {
+            throw new ConnectionException('cURL error 6: Could not resolve host: '.$host);
+        }
+        $this->probes[] = $request;
+        if (isset($this->hostAnswers[$host])) {
+            return ($this->hostAnswers[$host])($request);
         }
 
-        $valid = ControlPlaneAgentSignature::matches(
-            $this->served[$host],
-            $request->header('X-Deamon-Timestamp')[0] ?? '',
-            $request->header('X-Deamon-Nonce')[0] ?? '',
-            '',
-            $request->header('X-Deamon-Signature')[0] ?? null,
-        );
-
-        return $valid ? Http::response(['deamon_version' => '2.0.4']) : Http::response(['ok' => false], 401);
+        return Http::response(['proof' => hash_hmac('sha256', 'deamon-host-proof|'.$host.'|'.$request->data()['challenge'], $this->served[$host])]);
     }
 
     /** A site whose domain really is served by it. */

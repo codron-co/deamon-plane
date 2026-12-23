@@ -53,7 +53,7 @@ final class SiteSearchConsole
             return match ($exception->error) {
                 'not_connected' => $answer(false, null, 'not_connected'),
                 'property_missing' => $answer(true, null, 'property_missing'),
-                // Google did not answer: connected, the property is not known right now.
+                // Google or the site did not answer: connected, the property is not known right now.
                 default => $answer(true, null, null),
             };
         }

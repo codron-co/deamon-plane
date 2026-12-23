@@ -37,6 +37,12 @@ final class SearchConsoleException extends RuntimeException
         return new self('rate_limited', $message, 429);
     }
 
+    /** Plane could not check the site's host; the same temporary code as a silent Google. */
+    public static function siteUnreachable(): self
+    {
+        return new self('google_error', 'Sitenize şu anda ulaşılamadığı için alan adı doğrulanamadı. Biraz sonra yeniden deneyin.', 502);
+    }
+
     public static function google(): self
     {
         return new self('google_error', 'Google şu anda yanıt vermedi. Biraz sonra yeniden deneyin.', 502);
