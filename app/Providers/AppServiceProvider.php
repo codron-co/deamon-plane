@@ -31,6 +31,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -53,6 +54,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('ops.danger', static fn (User $user): bool => $user->canRunDangerousOps());
         // Site packages and add-ons (docs/modules/site-packages.md); also who may pick an internal package.
         Gate::define('ops.packages', static fn (User $user): bool => $user->hasRole(OpsRole::SuperAdmin->value));
+        // `{mailCustomer}`: mail-only customers alone, archived ones included (their page restores them).
+        Route::bind('mailCustomer', static fn (string $value): Site => Site::mailOnly()->withTrashed()->whereKey($value)->firstOrFail());
         Gate::policy(Site::class, SitePolicy::class);
         Gate::policy(Theme::class, ThemePolicy::class);
         Gate::policy(ThemeGitConnection::class, ThemeGitConnectionPolicy::class);

@@ -24,6 +24,7 @@ use App\Services\Agent\SiteAgentPassAgent;
 use App\Services\BotShield\BotShieldMode;
 use App\Services\Cloudflare\CloudflareAccounts;
 use App\Services\Cloudflare\CloudflareDnsRecord;
+use App\Services\MailCustomers\MailCustomerList;
 use App\Services\SitePackages\Money;
 use App\Services\SitePackages\SiteLimits;
 use App\Services\Sites\SiteAppHealthFixer;
@@ -52,6 +53,7 @@ final class RouteToolCatalog
             ...self::sitePackages(),
             ...self::admins(),
             ...self::comail(),
+            ...self::mailCustomers(),
             ...self::trustedAgentIps(),
             ...self::botShield(),
             ...self::automationMarket(),
@@ -1249,6 +1251,105 @@ final class RouteToolCatalog
                 properties: $package,
                 required: ['package'],
                 params: ['mailPackage' => 'mail_package'],
+            ),
+        ];
+    }
+
+    /**
+     * Customers who only buy corporate mail (docs/modules/mail-customers.md).
+     *
+     * @return list<RouteTool>
+     */
+    private static function mailCustomers(): array
+    {
+        $customer = ['customer' => ['type' => 'string', 'description' => 'Mail customer: id, slug or one of its domains (list_mail_customers).']];
+        $package = ['mail_package_id' => ['type' => 'string', 'description' => 'Mail package slug or id (list_mail_customers.packages; a null price is no price set, never invent one).']];
+        $withPackage = static fn (array $body): array => ['mail_package_id' => (string) McpModels::mailPackage($body['mail_package_id'])->id] + $body;
+
+        return [
+            new RouteTool(
+                name: 'list_mail_customers',
+                description: 'Customers without a Deamon site who only buy corporate mail: name, domains, package, state (open, mail_closed = a domain is off in mailcow, closed, archived), stored mailbox count and storage (`usage` null = never measured), DNS counts. `view`: dns (records missing), full (storage 90% used), closed (mail off, closed or archived). `packages` lists what can be sold. They are not in list_sites.',
+                route: 'ops.mail-customers.index',
+                ability: McpToken::ABILITY_READ,
+                properties: [
+                    'q' => ['type' => 'string', 'description' => 'Name, domain or a mailbox address.'],
+                    'view' => ['type' => 'string', 'enum' => MailCustomerList::VIEWS],
+                    'page' => ['type' => 'integer', 'minimum' => 1],
+                ],
+            ),
+            new RouteTool(
+                name: 'get_mail_customer',
+                description: 'One mail-only customer: package, stored usage, domains with mail_active / mx_active / DNS counts, and its managers (email, status active | invited | invite_expired).',
+                route: 'ops.mail-customers.show',
+                ability: McpToken::ABILITY_READ,
+                properties: $customer,
+                required: ['customer'],
+                params: ['mailCustomer' => 'mail_customer'],
+            ),
+            new RouteTool(
+                name: 'create_mail_customer',
+                description: 'Create a mail-only customer. Ask the user which package; there is no default. A domain mailcow already has is adopted as it is (`adopted`, `found`): nothing is deleted, a closed domain stays closed. First mailboxes get a one-time password link each and the manager an invitation link, once in `once.password_links` / `once.manager_invite_url`: hand them to the user, never store them. `complete: false` = the customer exists but a mailbox or the invitation failed; read `mailboxes[].message` and `manager.message` and report it. No DNS record is written.',
+                route: 'ops.mail-customers.store',
+                ability: McpToken::ABILITY_WRITE,
+                properties: [
+                    'name' => ['type' => 'string'],
+                    'domain' => ['type' => 'string', 'description' => 'example.com, without www.'],
+                ] + $package + [
+                    'mailboxes' => ['type' => 'array', 'maxItems' => 50, 'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'local_part' => ['type' => 'string', 'description' => 'Part before @.'],
+                            'quota_mb' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Default: the package default.'],
+                        ],
+                        'required' => ['local_part'],
+                        'additionalProperties' => false,
+                    ]],
+                    'manager_email' => ['type' => 'string', 'format' => 'email', 'description' => 'Who manages the mailboxes on the customer screen; an address outside this domain.'],
+                    'manager_name' => ['type' => 'string'],
+                ],
+                required: ['name', 'domain', 'mail_package_id'],
+                prepare: $withPackage,
+            ),
+            new RouteTool(
+                name: 'set_mail_customer_package',
+                description: 'Set the mail package of a mail-only customer; its limits are written to the customer\'s mailcow domains (also when the package stays the same: an adopted domain keeps its old limits until then).',
+                route: 'ops.mail-customers.package',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $customer + $package,
+                required: ['customer', 'mail_package_id'],
+                params: ['mailCustomer' => 'mail_customer'],
+                prepare: $withPackage,
+            ),
+            new RouteTool(
+                name: 'open_mail_customer',
+                description: 'Switch mail on for a mail-only customer: every closed domain, or only `domain`. Refused with domain_without_mailboxes while a domain has no active mailbox, because its mail would be rejected for good. Only when the user asks for it.',
+                route: 'ops.mail-customers.open',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $customer + ['domain' => ['type' => 'string', 'description' => 'Only this domain of the customer.']],
+                required: ['customer'],
+                params: ['mailCustomer' => 'mail_customer'],
+            ),
+            new RouteTool(
+                name: 'close_mail_customer',
+                description: 'Close a mail-only customer: its domains go off in mailcow (senders get a temporary error), its managers cannot sign in. Nothing is deleted; open_mail_customer reverses it. Super Admin only.',
+                route: 'ops.mail-customers.close',
+                ability: McpToken::ABILITY_DANGER,
+                properties: $customer + ['confirmed' => self::CONFIRMED],
+                required: ['customer', 'confirmed'],
+                params: ['mailCustomer' => 'mail_customer'],
+            ),
+            new RouteTool(
+                name: 'invite_mail_manager',
+                description: 'Invite a person to manage a mail-only customer\'s mailboxes on the customer screen, or make a new link for an open invitation (the earlier one stops working). The link is returned once in `once.manager_invite_url`, valid 7 days: hand it to the user, never store it. `mailed: false` = Plane could not send it by e-mail.',
+                route: 'ops.mail-customers.managers.store',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $customer + [
+                    'email' => ['type' => 'string', 'format' => 'email', 'description' => 'An address outside the customer\'s domains.'],
+                    'name' => ['type' => 'string'],
+                ],
+                required: ['customer', 'email'],
+                params: ['mailCustomer' => 'mail_customer'],
             ),
         ];
     }

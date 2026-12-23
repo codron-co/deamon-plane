@@ -1,0 +1,1 @@
+<span class="status-chip {{ ['open' => 'status-active', 'mail_closed' => 'status-warning', 'closed' => 'status-stopped', 'archived' => 'status-archived'][$state] }}">{{ __('mail_customers.states.'.$state) }}</span>

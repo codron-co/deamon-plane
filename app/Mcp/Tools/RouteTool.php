@@ -12,6 +12,7 @@ use App\Models\CloudflareSetting;
 use App\Models\Site;
 use App\Services\Cloudflare\CloudflareApiException;
 use App\Services\Cloudflare\CloudflareClient;
+use App\Services\MailCustomers\MailCustomerList;
 use Closure;
 
 /**
@@ -42,6 +43,7 @@ final class RouteTool implements McpTool
         'site_addon' => ['addon'],
         'automation_listing' => ['listing'],
         'package_request' => ['request'],
+        'mail_customer' => ['customer'],
     ];
 
     /**
@@ -158,6 +160,11 @@ final class RouteTool implements McpTool
         }
 
         foreach ($resolved as $model) {
+            // A mail-only customer has none of a site's fields; its own answer or this one describes it.
+            if ($model instanceof Site && $model->isMailOnly()) {
+                $output['customer'] ??= MailCustomerList::row(Site::mailOnly()->withTrashed()->findOrFail($model->id));
+                break;
+            }
             if ($model instanceof Site) {
                 $fresh = Site::withTrashed()->find($model->id);
                 $output['site'] = $fresh instanceof Site ? McpPresenter::siteSummary($fresh) : ['id' => $model->id, 'slug' => $model->slug, 'deleted' => true];
@@ -199,6 +206,7 @@ final class RouteTool implements McpTool
             'site_addon' => McpModels::siteAddon($arguments['addon'] ?? ''),
             'automation_listing' => McpModels::automationListing($arguments['listing'] ?? ''),
             'package_request' => McpModels::packageRequest($arguments['request'] ?? ''),
+            'mail_customer' => McpModels::mailCustomer($arguments['customer'] ?? ''),
             default => throw new \LogicException("Unknown resolver [{$resolver}]."),
         };
     }

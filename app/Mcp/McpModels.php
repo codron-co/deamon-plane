@@ -47,6 +47,27 @@ final class McpModels
         return $site;
     }
 
+    /**
+     * A mail-only customer by id, slug or any of its domains; archived ones too.
+     */
+    public static function mailCustomer(mixed $ref): Site
+    {
+        $ref = strtolower(trim((string) $ref));
+        $host = self::host($ref);
+        $customer = $ref === '' ? null : (
+            (Str::isUlid($ref) ? Site::mailOnly()->withTrashed()->whereKey([$ref, strtoupper($ref)])->first() : null)
+            ?? Site::mailOnly()->withTrashed()->where('slug', $ref)->first()
+            ?? Site::mailOnly()->withTrashed()->where('primary_domain', $host)->first()
+            ?? Site::mailOnly()->withTrashed()->whereHas('comailDomains', static fn ($domains) => $domains->where('domain', $host))->first()
+        );
+
+        if (! $customer instanceof Site) {
+            throw new McpException("No mail customer matches `{$ref}`. Use list_mail_customers; Deamon sites are in list_sites.", 'not_found');
+        }
+
+        return $customer;
+    }
+
     public static function installation(Site $site, mixed $themeId): SiteThemeInstallation
     {
         // installations.theme_id is the theme row's ULID; agents pass the catalog code.

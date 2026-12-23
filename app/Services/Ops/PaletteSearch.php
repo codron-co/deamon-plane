@@ -9,6 +9,7 @@ use App\Models\Site;
 use App\Models\SiteDomain;
 use App\Models\Theme;
 use App\Models\User;
+use App\Services\MailCustomers\MailCustomerList;
 use App\Support\Ops\PaletteFilters;
 use App\Support\Ops\SettingsJump;
 
@@ -59,6 +60,11 @@ class PaletteSearch
             $domains = $this->domains($q);
             if ($domains !== []) {
                 $groups[] = $this->group('domains', $domains);
+            }
+
+            $customers = $this->mailCustomers($q);
+            if ($customers !== []) {
+                $groups[] = $this->group('mail_customers', $customers);
             }
         }
 
@@ -114,6 +120,7 @@ class PaletteSearch
             ['key' => 'domains', 'route' => 'ops.domains', 'needles' => ['domains', 'domainler']],
             ['key' => 'coolify', 'route' => 'ops.coolify.index', 'needles' => ['coolify']],
             ['key' => 'cloudflare', 'route' => 'ops.cloudflare.index', 'needles' => ['cloudflare', 'cf', 'dns']],
+            ['key' => 'mail_customers', 'route' => 'ops.mail-customers.index', 'needles' => ['mail', 'posta', 'müşteri', 'musteri', 'customer', 'comail']],
             ['key' => 'mail_servers', 'route' => 'ops.mail-servers.index', 'needles' => ['mail', 'posta', 'smtp', 'hostinger']],
             ['key' => 'platform_mail', 'route' => 'ops.platform-mail.edit', 'needles' => ['mail', 'posta', 'smtp', 'yazılım', 'yazilim', 'bildirim']],
             ['key' => 'themes', 'route' => 'ops.themes', 'needles' => ['themes', 'temalar', 'tema']],
@@ -240,6 +247,19 @@ class PaletteSearch
                     : route('ops.domains', ['q' => $domain->domain]),
             ];
         })->all();
+    }
+
+    /**
+     * @return list<array{id: string, label: string, hint: ?string, url: string}>
+     */
+    private function mailCustomers(string $q): array
+    {
+        return MailCustomerList::search($q)->limit(self::LIMIT)->get()->map(static fn (Site $site): array => [
+            'id' => 'mail-customer-'.$site->id,
+            'label' => (string) $site->name,
+            'hint' => (string) $site->primary_domain,
+            'url' => route('ops.mail-customers.show', $site),
+        ])->all();
     }
 
     /**

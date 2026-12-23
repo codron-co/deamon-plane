@@ -112,6 +112,10 @@
                 </a>
                 <div class="ops-nav-group" role="group" aria-labelledby="ops-nav-mail-label">
                     <span class="ops-nav-group-label" id="ops-nav-mail-label">{{ __('ops.nav.mail') }}</span>
+                    <a class="ops-nav-item is-sub {{ request()->routeIs('ops.mail-customers*') ? 'is-active' : '' }}" href="{{ route('ops.mail-customers.index') }}">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13c.4-2.3 2-3.5 4-3.5s3.6 1.2 4 3.5M6.5 7.5a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4ZM10.5 3.3a2.2 2.2 0 0 1 0 4M12 9.8c.9.6 1.4 1.7 1.6 3.2" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        {{ __('ops.nav.mail_customers') }}
+                    </a>
                     <a class="ops-nav-item is-sub {{ request()->routeIs('ops.mail-servers*') ? 'is-active' : '' }}" href="{{ route('ops.mail-servers.index') }}">
                         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11v7h-11v-7Zm0 0 5.5 4 5.5-4" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>
                         {{ __('ops.nav.mail_servers') }}

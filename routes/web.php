@@ -64,6 +64,7 @@ Route::middleware('auth')->group(function () {
     require __DIR__.'/ops/domains.php';
     require __DIR__.'/ops/coolify.php';
     require __DIR__.'/ops/cloudflare.php';
+    require __DIR__.'/ops/mail-customers.php';
     require __DIR__.'/ops/mail-servers.php';
     require __DIR__.'/ops/mail-packages.php';
     require __DIR__.'/ops/billing.php';

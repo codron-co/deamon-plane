@@ -355,7 +355,7 @@
     }
 
     function enhanceSelect(select) {
-        if (!select || select.dataset.opsSelectEnhanced === "true" || select.multiple || select.size > 1 || select.hasAttribute("data-native-select")) {
+        if (!select || select.dataset.opsSelectEnhanced === "true" || select.multiple || select.size > 1 || select.hasAttribute("data-native-select") || select.closest(".mail-panel")) {
             return;
         }
 
