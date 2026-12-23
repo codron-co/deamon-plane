@@ -355,9 +355,11 @@ return [
     // Push gateway (docs/modules/push-gateway.md). A send call carries up to 100 devices.
     'push' => [
         'site_per_minute' => 120,
-        'ip_per_minute' => 1200,
+        // Requests with a wrong signature, per IP. Correctly signed ones are never counted here.
+        'forged_per_minute' => 60,
         // Of the 10 PHP processes; a send call can wait some 20 seconds for Apple or Google.
         'concurrent_sends' => 4,
+        'concurrent_sends_per_site' => 2,
     ],
 
     // Days a bank receipt is kept after the decision on its package request; the request itself

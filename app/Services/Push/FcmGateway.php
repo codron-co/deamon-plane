@@ -99,7 +99,9 @@ final class FcmGateway
             $reason === 'UNAUTHENTICATED' => new PushResult(PushOutcome::Retry, $reason),
             $status === 429, $status >= 500 => new PushResult(PushOutcome::Retry, $reason, retryAfter: ApnsGateway::retryAfter($response, 1)),
             $status === 400 => $this->invalid($error, $details, $reason, $proven),
-            // SENDER_ID_MISMATCH, PERMISSION_DENIED, unknown project. When others got through it is only this device.
+            // The token was made for another Firebase project: only this device.
+            $reason === 'SENDER_ID_MISMATCH' => new PushResult(PushOutcome::Failed, $reason),
+            // PERMISSION_DENIED, unknown project. When others got through it is only this device.
             in_array($status, [401, 403, 404], true) => new PushResult($proven ? PushOutcome::Failed : PushOutcome::Misconfigured, $reason),
             default => new PushResult(PushOutcome::Failed, $reason),
         };
@@ -126,8 +128,8 @@ final class FcmGateway
         return match (true) {
             $reason !== 'INVALID_ARGUMENT' => new PushResult(PushOutcome::Failed, $reason),
             $proven => new PushResult(PushOutcome::Gone, 'InvalidRegistration'),
-            // The record names another package than the app: no device would get anything.
-            stripos($text, 'package') !== false => new PushResult(PushOutcome::Misconfigured, 'PackageMismatch'),
+            // The token belongs to an app with another package.
+            stripos($text, 'package') !== false => new PushResult(PushOutcome::Failed, 'PackageMismatch'),
             preg_match('/not a valid FCM registration token|invalid registration/i', $text) === 1 => new PushResult(PushOutcome::Gone, 'InvalidRegistration'),
             default => new PushResult(PushOutcome::Failed, $reason),
         };

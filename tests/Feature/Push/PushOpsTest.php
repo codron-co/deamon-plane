@@ -174,6 +174,37 @@ class PushOpsTest extends PushTestCase
         Http::fake([self::CONFIGURE => Http::response(['ok' => true])]);
         $this->put(route('ops.sites.app.update', $site), ['ios_bundle_id' => self::BUNDLE, 'allow_shared' => 1])->assertSessionHasNoErrors();
         $this->assertTrue(SiteMobileApp::forSite($site)->exists);
+        $after = AuditLog::query()->where('action', 'site.app.updated')->latest('id')->firstOrFail()->after;
+        $this->assertSame([true, ['other']], [$after['allow_shared'], $after['shared_with']]);
+
+        // Another field of the shared record asks nothing again; a new shared app does.
+        $this->put(route('ops.sites.app.update', $site), ['ios_bundle_id' => self::BUNDLE, 'push_enabled' => 1])->assertSessionHasNoErrors();
+        $this->assertFalse(AuditLog::query()->where('action', 'site.app.updated')->latest('id')->firstOrFail()->after['allow_shared']);
+        $this->put(route('ops.sites.app.update', $site), ['android_package' => 'tr.example.android'])->assertSessionHasErrorsIn('site_app', 'android_package');
+    }
+
+    public function test_mcp_shares_an_app_only_with_danger_and_confirmation(): void
+    {
+        $this->fakePush();
+        $site = $this->site();
+        $other = $this->site(['slug' => 'other', 'primary_domain' => 'other.example.test']);
+        $this->register($other);
+        $admin = $this->user(OpsRole::SuperAdmin);
+        $share = ['site' => 'shop', 'ios_bundle_id' => self::BUNDLE];
+        $danger = ['read', 'write', 'danger'];
+
+        $this->assertTrue($this->mcp($admin, 'set_site_app', $share + ['allow_shared' => true], $danger)['isError']);
+        $this->assertTrue($this->mcp($admin, 'set_site_app', $share, $danger)['isError']);
+        $this->assertTrue($this->mcp($admin, 'share_site_app', $share + ['confirmed' => true])['isError'] ?? true);
+        $this->assertTrue($this->mcp($admin, 'share_site_app', $share, $danger)['isError']);
+        $this->assertTrue($this->mcp($admin, 'share_site_app', $share + ['confirmed' => false], $danger)['isError']);
+        $this->assertTrue($this->mcp($this->user(OpsRole::Operator), 'share_site_app', $share + ['confirmed' => true], $danger)['isError'] ?? true);
+        $this->assertFalse(SiteMobileApp::forSite($site)->exists);
+
+        $this->assertFalse($this->mcp($admin, 'share_site_app', $share + ['confirmed' => true], $danger)['isError']);
+        $this->assertSame(self::BUNDLE, SiteMobileApp::forSite($site)->ios_bundle_id);
+        $after = AuditLog::query()->where('action', 'site.app.updated')->latest('id')->firstOrFail()->after;
+        $this->assertSame([true, ['other']], [$after['allow_shared'], $after['shared_with']]);
     }
 
     public function test_an_older_cms_is_named_and_gets_the_record_after_its_update(): void

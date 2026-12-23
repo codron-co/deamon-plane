@@ -6,6 +6,7 @@ use App\Enums\CmsPublishStatus;
 use App\Enums\DeployGate;
 use App\Enums\SiteImportance;
 use App\Enums\ThemeVisibility;
+use App\Mcp\McpException;
 use App\Mcp\McpModels;
 use App\Models\AutomationMarketListing;
 use App\Models\CoolifyConnection;
@@ -952,7 +953,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'set_site_app',
-                description: 'Save the mobile app record of a site and send its identity to the CMS. Fields left out stay as they are, null clears one. The site can only notify the app recorded here. Push keys are picked by id from get_push_gateway; a key itself can only be uploaded in the panel. `type: warning` = saved, but the CMS did not accept it (the message says why; an older CMS gets it after its next update). Super Admin only.',
+                description: 'Save the mobile app record of a site and send its identity to the CMS. Fields left out stay as they are, null clears one. The site can only notify the app recorded here. Push keys are picked by id from get_push_gateway; a key itself can only be uploaded in the panel. `type: warning` = saved, but the CMS did not accept it (the message says why; an older CMS gets it after its next update). An app that another site already has is refused: see share_site_app. Super Admin only.',
                 route: 'ops.sites.app.update',
                 ability: McpToken::ABILITY_WRITE,
                 properties: $site + [
@@ -965,10 +966,33 @@ final class RouteToolCatalog
                     'apns_production_key' => ['type' => ['string', 'null'], 'description' => 'Key id from get_push_gateway.'],
                     'apns_sandbox_key' => ['type' => ['string', 'null'], 'description' => 'Key id from get_push_gateway.'],
                     'fcm_key' => ['type' => ['string', 'null'], 'description' => 'Key id from get_push_gateway.'],
-                    'allow_shared' => ['type' => 'boolean', 'description' => 'Needed when another site has the same app: both sites can then notify its users. Only after the user agreed.'],
                 ],
                 required: ['site'],
                 params: ['site' => 'site'],
+            ),
+            new RouteTool(
+                name: 'share_site_app',
+                description: 'Give a site an app that is already on record for another site (a test site). BOTH sites can then notify all users of that app. Needs a Super Admin user, a token with the `danger` ability and `confirmed: true` after the user agreed. The other fields are set with set_site_app.',
+                route: 'ops.sites.app.update',
+                ability: McpToken::ABILITY_DANGER,
+                properties: $site + [
+                    'ios_bundle_id' => ['type' => 'string', 'maxLength' => 155],
+                    'android_package' => ['type' => 'string', 'maxLength' => 155],
+                    'confirmed' => self::CONFIRMED,
+                ],
+                required: ['site', 'confirmed'],
+                params: ['site' => 'site'],
+                prepare: static function (array $body): array {
+                    if (($body['confirmed'] ?? null) !== true) {
+                        throw new McpException('Both sites could notify all users of this app. Ask the user, then call again with confirmed: true.', 'validation_error');
+                    }
+                    unset($body['confirmed']);
+                    if (blank($body['ios_bundle_id'] ?? null) && blank($body['android_package'] ?? null)) {
+                        throw new McpException('`ios_bundle_id` or `android_package` is required.', 'validation_error');
+                    }
+
+                    return $body + ['allow_shared' => true];
+                },
             ),
             new RouteTool(
                 name: 'push_site_app',

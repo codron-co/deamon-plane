@@ -60,7 +60,7 @@ Cursor / other clients (`mcp.json`):
 
 `get_scraper_wallet` (read), `set_scraper_package`, `grant_scraper_credits` (reason required; both Super Admin only), `push_scraper_settings` (write). See [scraper-credits.md](scraper-credits.md).
 
-Mobile app: `get_site_app`, `get_push_gateway` (read), `set_site_app`, `push_site_app` (write; Super Admin only). Push keys are picked by id; a key is uploaded in the panel only, and so is stopping the gateway. See [push-gateway.md](push-gateway.md).
+Mobile app: `get_site_app`, `get_push_gateway` (read), `set_site_app`, `push_site_app` (write; Super Admin only), `share_site_app` (danger, `confirmed: true`: an app that another site already has). Push keys are picked by id; a key is uploaded in the panel only, and so is stopping the gateway. See [push-gateway.md](push-gateway.md).
 
 Instagram live check: `get_instagram_live` (read), `set_instagram_live_site` (write; Super Admin only). The Meta app is set in the panel only. See [instagram-live.md](instagram-live.md).
 
