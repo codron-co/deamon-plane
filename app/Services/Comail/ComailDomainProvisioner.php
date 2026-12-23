@@ -83,9 +83,15 @@ class ComailDomainProvisioner
 
     /**
      * Create (or re-sync) the mailcow domain and DKIM; returns the stored row.
+     *
+     * With `$adopt` (always for a mail-only customer) a domain mailcow already has is
+     * taken over as it is: Plane reads its state and DKIM key and sends no active flag,
+     * limits, rate limit, routing or DKIM key. A missing DKIM key is reported in
+     * `last_error`. Limits follow when the operator applies the package.
      */
-    public function ensure(Site $site, string $domain, bool $primary): SiteComailDomain
+    public function ensure(Site $site, string $domain, bool $primary, bool $adopt = false): SiteComailDomain
     {
+        $adopt = $adopt || $site->isMailOnly();
         $domain = strtolower(trim($domain));
         $server = MailServer::comail();
         if (! $server instanceof MailServer) {
@@ -113,10 +119,12 @@ class ComailDomainProvisioner
 
         $client = MailcowClient::forServer($server);
 
+        $adopted = false;
+
         try {
-            $attributes = $this->limits->domainAttributes($this->limits->package($site));
-            $relay = $this->relayFor($row);
-            if ($client->domain($domain) === null) {
+            $existing = $client->domain($domain);
+            if ($existing === null) {
+                $attributes = $this->limits->domainAttributes($this->limits->package($site));
                 // add/domain also creates the DKIM key (selector dkim, 2048) and
                 // answers with two success elements (dkim_added, domain_added).
                 // Hourly send limit: the domain's override, else the package.
@@ -127,19 +135,26 @@ class ComailDomainProvisioner
                     'rl_value' => (string) $rateLimit,
                     'rl_frame' => ComailRateLimits::FRAME,
                     'restart_sogo' => 1,
-                ] + self::routingAttributes($relay));
+                ] + self::routingAttributes($this->relayFor($row)));
                 $row->rate_limit_applied = $rateLimit;
+                $row->mailcow_active = true;
+            } elseif ($adopt) {
+                $adopted = true;
+                $row->mailcow_active = (int) ($existing['active_int'] ?? $existing['active'] ?? 0) === 1;
             } else {
                 $safe = $this->limits->safeDomainAttributes($this->limits->package($site), $client, $domain);
-                $client->editDomain($domain, $safe + ['active' => 1] + self::routingAttributes($relay));
+                // A domain adopted or closed as inactive stays so until setActive().
+                $active = $row->isMailcowActive() ? ['active' => 1] : [];
+                $client->editDomain($domain, $safe + $active + self::routingAttributes($this->relayFor($row)));
                 $this->rateLimits->applyIfEnforced($row, $client, $this->limits->package($site));
-                if ($taken) {
-                    // The mailcow domain outlived its previous Plane owner: that site's SMTP passwords must not keep sending.
-                    $this->revokeForeignSmtp($site, $client, $domain);
-                }
             }
 
-            $dkim = $this->ensureDkim($client, $domain);
+            if ($existing !== null && $taken) {
+                // The mailcow domain outlived its previous Plane owner: that site's SMTP passwords must not keep sending.
+                $this->revokeForeignSmtp($site, $client, $domain);
+            }
+
+            $dkim = $adopted ? ($client->dkim($domain) ?? []) : $this->ensureDkim($client, $domain);
         } catch (MailcowException $exception) {
             $row->forceFill([
                 'status' => $row->mailcow_synced_at !== null ? $row->status : SiteComailDomain::STATUS_FAILED,
@@ -147,6 +162,18 @@ class ComailDomainProvisioner
             ])->save();
 
             throw $exception;
+        }
+
+        if ($adopted && $dkim === []) {
+            $row->forceFill([
+                'status' => SiteComailDomain::STATUS_ACTIVE,
+                'mailcow_synced_at' => now(),
+                'dkim_selector' => null,
+                'dkim_txt' => null,
+                'last_error' => 'Alan adının posta sunucusunda DKIM anahtarı yok; anahtar oluşturulmadı.',
+            ])->save();
+
+            return $row;
         }
 
         $row->forceFill([
@@ -160,6 +187,33 @@ class ComailDomainProvisioner
         ])->save();
 
         return $row;
+    }
+
+    /**
+     * Switch the domain on or off in mailcow: the only place that turns on an adopted or
+     * closed domain. An inactive domain answers senders with a temporary error; an active
+     * one without an active mailbox would reject their mail for good, so that is refused.
+     *
+     * @throws ComailException|MailcowException
+     */
+    public function setActive(SiteComailDomain $row, bool $active): void
+    {
+        $server = MailServer::comail();
+        if (! $server instanceof MailServer) {
+            throw ComailException::notConfigured();
+        }
+
+        $client = MailcowClient::forServer($server);
+        $attributes = ['active' => 0];
+        if ($active) {
+            if (array_filter($client->mailboxes($row->domain), ComailDirectory::isActive(...)) === []) {
+                throw new ComailException('domain_without_mailboxes', 'Bu alan adında açık posta kutusu yok; önce posta kutusu açın.');
+            }
+            $attributes = ['active' => 1] + self::routingAttributes($this->relayFor($row));
+        }
+
+        $client->editDomain($row->domain, $attributes);
+        $row->forceFill(['mailcow_active' => $active])->save();
     }
 
     /**

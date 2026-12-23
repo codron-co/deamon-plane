@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\Log;
  * written by ComailSecurity. Relay-mode domains keep exactly the v1 set.
  *
  * Apply never touches a customer's mail routing: MX and SPF are only written
- * when D has no MX at all. Activate is the explicit switch. Zones outside
+ * when D has no MX at all (and D is switched on in mailcow). Activate is the explicit switch. Zones outside
  * Plane's Cloudflare are never written; the plan is returned for manual entry.
  */
 class ComailDns
@@ -227,6 +227,11 @@ class ComailDns
      */
     public function activate(SiteComailDomain $row): array
     {
+        if (! $row->isMailcowActive()) {
+            // Moving the MX to a switched-off domain would hold back the customer's mail.
+            throw new ComailException('domain_inactive', 'Bu alan adı posta sunucusunda kapalı; önce alan adını açın.');
+        }
+
         $zone = $this->requireZone($row);
         $this->write($row, $zone, activate: true);
 
@@ -469,7 +474,7 @@ class ComailDns
                 foreach (['cname_autodiscover', 'cname_autoconfig'] as $key) {
                     $this->pointCname($client, $zoneId, $plan[$key], $host);
                 }
-            } elseif ($mx === []) {
+            } elseif ($mx === [] && $row->isMailcowActive()) {
                 // Fresh domain: no mail anywhere yet, CoMail takes it.
                 $this->createMx($client, $zoneId, $plan['mx']);
                 $this->mergeSpf($client, $zoneId, $plan['spf'], $spf, $host);
@@ -484,7 +489,7 @@ class ComailDns
             // Client auto-setup records only once CoMail actually receives the mail: while
             // the MX is still at another provider they would send Outlook / phones to CoMail
             // with a password that only works at the old provider.
-            $comailReceives = $activate || $mx === [] || $mxIsOurs;
+            $comailReceives = $activate || ($mx === [] && $row->isMailcowActive()) || $mxIsOurs;
             $discovery = $comailReceives ? ['cname_mail', 'cname_autodiscover', 'cname_autoconfig'] : ['cname_mail'];
             foreach ($discovery as $key) {
                 if ($this->rowsAt($client, $zoneId, $plan[$key]['name']) === []) {

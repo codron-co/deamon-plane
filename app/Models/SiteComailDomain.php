@@ -32,6 +32,7 @@ class SiteComailDomain extends Model
         'is_primary',
         'status',
         'mailcow_synced_at',
+        'mailcow_active',
         'dkim_selector',
         'dkim_txt',
         'dmarc_policy',
@@ -52,6 +53,7 @@ class SiteComailDomain extends Model
         return [
             'is_primary' => 'boolean',
             'mailcow_synced_at' => 'datetime',
+            'mailcow_active' => 'boolean',
             'mx_active_at' => 'datetime',
             'report_auth_at' => 'datetime',
             'rate_limit_override' => 'integer',
@@ -70,6 +72,14 @@ class SiteComailDomain extends Model
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;
+    }
+
+    /**
+     * Switched on in mailcow; false only for an adopted or closed domain.
+     */
+    public function isMailcowActive(): bool
+    {
+        return $this->mailcow_active !== false;
     }
 
     public function mxActive(): bool
