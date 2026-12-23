@@ -45,6 +45,7 @@ return [
         'redirects' => ['name' => 'Yönlendirmeler (301)', 'category' => 'seo', 'core' => false, 'requires' => []],
         'search-integrations' => ['name' => 'Arama Motoru Entegrasyonları', 'category' => 'seo', 'core' => false, 'requires' => []],
         'local-seo' => ['name' => 'Yerel SEO', 'category' => 'seo', 'core' => false, 'requires' => []],
+        'seo-plus' => ['name' => 'Deamon SEO+', 'category' => 'seo', 'core' => false, 'requires' => []],
         'whatsapp-widget' => ['name' => 'WhatsApp Widget', 'category' => 'marketing', 'core' => false, 'requires' => []],
         'contact-widget' => ['name' => 'İletişim Widget', 'category' => 'marketing', 'core' => false, 'requires' => []],
         'otocore' => ['name' => 'OtoCore', 'category' => 'integrations', 'core' => false, 'requires' => []],

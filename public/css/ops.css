@@ -1720,3 +1720,37 @@ button.status-chip {
         transition: none !important;
     }
 }
+
+/* Settings card with room between its fields. */
+.form-card {
+    display: grid;
+    gap: 16px;
+}
+
+.form-card > * {
+    margin: 0;
+    min-width: 0;
+}
+
+.form-card > h2 {
+    font-size: 16px;
+    line-height: 1.4;
+}
+
+.form-card-copy dt {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.form-card-copy dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 0;
+}
+
+.form-card-copy code {
+    overflow-wrap: anywhere;
+}

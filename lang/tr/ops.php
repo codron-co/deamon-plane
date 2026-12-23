@@ -23,6 +23,7 @@ return [
         'deskron' => 'DeskRon destek',
         'trusted_ips' => 'Güvenilir ajan IP\'leri',
         'instagram' => 'Instagram',
+        'search_console' => 'Search Console',
         'deamon_mcp' => 'Deamon MCP',
         'themes' => 'Temalar',
         'settings' => 'Sistem',
@@ -438,6 +439,13 @@ return [
                 'run_head_unknown' => 'CI yeşil ama push kaydı yok',
                 'run_paused' => 'CI yeşil ama otomatik güncelleme durduruldu',
                 'gate_mode_updated' => 'CI kapısı modu değişti',
+            ],
+            'search_console' => [
+                'settings_updated' => 'Search Console ayarları güncellendi',
+                'connected' => 'Search Console bağlandı',
+                'disconnected' => 'Search Console bağlantısı kesildi',
+                'connect_failed' => 'Search Console bağlanamadı',
+                'connection_failed' => 'Search Console bağlantısı koptu',
             ],
             'theme' => [
                 'ci_promoted' => 'Tema CI yeşil: katalog ilerledi',

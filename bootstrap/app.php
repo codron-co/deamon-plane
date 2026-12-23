@@ -37,6 +37,9 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::prefix('internal/site/v1/package')
                 ->group(base_path('routes/internal-site-package.php'));
 
+            Route::prefix('internal/site/v1/search-console')
+                ->group(base_path('routes/internal-site-search-console.php'));
+
             Route::prefix('internal/comail/v1')
                 ->group(base_path('routes/internal-comail.php'));
 

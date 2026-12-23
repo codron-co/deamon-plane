@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Enums\OpsRole;
 use App\Http\Controllers\Internal\SiteAutomationMarketController;
 use App\Http\Controllers\Internal\SitePackageRequestController;
+use App\Http\Controllers\Internal\SiteSearchConsoleController;
 use App\Models\AutomationMarketListing;
 use App\Models\CoolifyConnection;
 use App\Models\Site;
@@ -101,6 +102,17 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('site-package-ip', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.entitlements.site_api_ip_per_minute', 1200))
             ->by('site-package-ip:'.$request->ip())
             ->response($tooManyPackage));
+
+        // Search data of a site (docs/modules/search-console.md): the same two ceilings.
+        $tooManySearch = static fn (): JsonResponse => SiteSearchConsoleController::error('rate_limited', 'Çok fazla istek gönderildi. Biraz sonra yeniden deneyin.', 429);
+        RateLimiter::for('site-search-console', static function (Request $request) use ($tooManySearch): Limit {
+            $site = $request->attributes->get('mailSite');
+
+            return Limit::perMinute(60)->by('site-search-console:'.($site instanceof Site ? (string) $site->id : 'ip:'.$request->ip()))->response($tooManySearch);
+        });
+        RateLimiter::for('site-search-console-ip', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.search_console.site_api_ip_per_minute', 1200))
+            ->by('site-search-console-ip:'.$request->ip())
+            ->response($tooManySearch));
 
         // Scraping credit ledger (deamon-scraper worker): per-IP ceiling before the token check.
         RateLimiter::for('scraper-api', static fn (Request $request): Limit => Limit::perMinute((int) config('scraper.api_per_minute', 600))

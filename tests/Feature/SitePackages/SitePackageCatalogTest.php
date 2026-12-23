@@ -20,9 +20,10 @@ class SitePackageCatalogTest extends SitePackageTestCase
             ['tek-sayfa', 'kurumsal', 'kurumsal-plus', 'e-ticaret', 'gelistirici', 'demo'],
             SitePackage::query()->orderBy('sort')->pluck('slug')->all(),
         );
-        $this->assertSame(16, SiteAddon::query()->count());
+        $this->assertSame(17, SiteAddon::query()->count());
         $this->assertSame(0, SitePackage::query()->where(fn ($query) => $query->whereNotNull('price_monthly')->orWhereNotNull('price_yearly'))->count());
-        $this->assertSame(0, SiteAddon::query()->where(fn ($query) => $query->whereNotNull('price_monthly')->orWhereNotNull('price_yearly'))->count());
+        // Only seo-plus came with prices, in its own migration.
+        $this->assertSame(['seo-plus'], SiteAddon::query()->where(fn ($query) => $query->whereNotNull('price_monthly')->orWhereNotNull('price_yearly'))->pluck('slug')->all());
 
         $limits = fn (string $slug): array => array_values($this->package($slug)->limits());
         $this->assertSame([1, 1, 0, 0, 0, 1, 1, 1024], $limits('tek-sayfa'));
@@ -48,7 +49,7 @@ class SitePackageCatalogTest extends SitePackageTestCase
         }
 
         $this->assertSame(['Elle değişti'], SitePackage::query()->pluck('name')->all());
-        $this->assertSame(16, SiteAddon::query()->count());
+        $this->assertSame(17, SiteAddon::query()->count());
     }
 
     public function test_customer_packages_contain_the_infrastructure_and_their_own_dependencies(): void

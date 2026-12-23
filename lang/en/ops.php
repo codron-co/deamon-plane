@@ -23,6 +23,7 @@ return [
         'deskron' => 'DeskRon support',
         'trusted_ips' => 'Trusted agent IPs',
         'instagram' => 'Instagram',
+        'search_console' => 'Search Console',
         'deamon_mcp' => 'Deamon MCP',
         'themes' => 'Themes',
         'settings' => 'Settings',
@@ -434,6 +435,13 @@ return [
                 'run_head_unknown' => 'CI green but no push on record',
                 'run_paused' => 'CI green but automatic updates are paused',
                 'gate_mode_updated' => 'CI gate mode changed',
+            ],
+            'search_console' => [
+                'settings_updated' => 'Search Console settings updated',
+                'connected' => 'Search Console connected',
+                'disconnected' => 'Search Console disconnected',
+                'connect_failed' => 'Search Console connect failed',
+                'connection_failed' => 'Search Console connection lost',
             ],
             'theme' => [
                 'ci_promoted' => 'Theme CI green: catalog moved',

@@ -151,6 +151,10 @@
                     <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="3.25" fill="none" stroke="currentColor" stroke-width="1.25"/><circle cx="8" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.25"/><circle cx="11.2" cy="4.8" r=".7" fill="currentColor"/></svg>
                     {{ __('ops.nav.instagram') }}
                 </a>
+                <a class="ops-nav-item {{ request()->routeIs('ops.search-console*') ? 'is-active' : '' }}" href="{{ route('ops.search-console.edit') }}">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="m10.2 10.2 3.3 3.3M5.4 8.2V7M7 8.2V5.4M8.6 8.2V6.2" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>
+                    {{ __('ops.nav.search_console') }}
+                </a>
                 @if (in_array($role, [\App\Enums\OpsRole::SuperAdmin, \App\Enums\OpsRole::Operator], true))
                     <a class="ops-nav-item {{ request()->routeIs('ops.deamon-mcp*') ? 'is-active' : '' }}" href="{{ route('ops.deamon-mcp.index') }}">
                         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5v3M10 3.5v3M4.5 6.5h7v2a3.5 3.5 0 0 1-7 0v-2ZM8 12v2" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>

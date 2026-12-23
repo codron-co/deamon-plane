@@ -41,6 +41,7 @@
 - [Deamon MCP gateway](modules/deamon-mcp-gateway.md) — one public MCP server (`https://mcp.codron.co/deamon/mcp`) for customers' ChatGPT: Plane OAuth server + OAuth client of each site, stateless proxy to `/mcp/admin`
 - [Site admins](modules/site-admins.md) — CMS admin list/create/reset/deactivate/delete via agent
 - [Arama & Analitik](modules/search-integrations.md) — per-site Search Console / Bing / Yandex verification + GA4 / GTM / Metrica / Clarity pushed over the agent; fleet column + filter; operator steps
+- [Search Console data](modules/search-console.md) — Plane's one Google connection and the signed API that gives each site with Deamon SEO+ its own search data
 - [Theme catalog](modules/theme-catalog.md) — Git connections under Themes (Manifest + all/selected; no ZIP)
 - [Theme agent client](modules/theme-agent-client.md) — assign via CMS `X-Deamon-*` HMAC
 - [GitHub theme webhooks](modules/github-webhooks.md) — distinct from Coolify deploy webhooks

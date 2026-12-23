@@ -334,6 +334,11 @@ return [
         'site_api_ip_per_minute' => 1200,
     ],
 
+    // Search data API of the sites (docs/modules/search-console.md), before the signature check. Not an env setting.
+    'search_console' => [
+        'site_api_ip_per_minute' => 1200,
+    ],
+
     // Days a bank receipt is kept after the decision on its package request; the request itself
     // stays. The owner's decision, not an env setting. 0 = never deleted.
     'package_requests' => [
