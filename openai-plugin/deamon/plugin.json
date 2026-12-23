@@ -20,7 +20,7 @@
           "Read and edit website pages and content blocks",
           "Manage products, blog posts, services and references",
           "Update menus, SEO titles and descriptions",
-          "Upload images and set product images",
+          "Set product photos straight from images you attach in chat",
           "Adjust theme settings and translations",
           "Undo any change made through the plugin"
         ],
@@ -47,10 +47,10 @@
               "expected_behavior": "ChatGPT calls get_site_info and answers with the site name, Deamon version, package tier and the remaining request, write and image limits. No content is changed."
             },
             {
-              "description": "List pages and read the SEO fields of the home page.",
-              "prompt": "List the pages on my website and show me the SEO title and meta description of the home page.",
-              "tools_triggered": "list_pages, get_page",
-              "expected_behavior": "ChatGPT calls list_pages, then get_page for the home page, and shows the page list plus the home page SEO title and description. No content is changed."
+              "description": "Set a photo attached in the chat as a product's cover image (attach any product photo, e.g. a JPEG, before sending the prompt; ChatGPT web).",
+              "prompt": "Use the photo I attached as the cover image of the first product in my store.",
+              "tools_triggered": "list_products, set_product_image_from_chat",
+              "expected_behavior": "ChatGPT finds the product with list_products, passes the attached image to set_product_image_from_chat with slot cover, and reports the product, the new media id and the change id that can be undone. The previous cover image is kept in the media library."
             },
             {
               "description": "Change the headline of the home page hero block.",
@@ -86,7 +86,7 @@
             }
           ]
         },
-        "demo_recording_url": "https://mcp.codron.co/deamon/demo",
+        "demo_recording_url": "https://mcp.codron.co/deamon/demo?lang=en",
         "commerce": false
       },
       "publication": {
