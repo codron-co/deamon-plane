@@ -22,7 +22,7 @@ return new class extends Migration
             'id' => (string) Str::ulid(),
             'name' => 'Deamon SEO+',
             'slug' => self::SLUG,
-            'description' => 'Google arama sonuçları, dizin durumu ve SEO önerileri. Fiyat KDV hariç.',
+            'description' => 'Google arama verisi, GEO Hazırlık Puanı ve yayın öncesi SEO kontrolü. Fiyat KDV hariç.',
             'modules' => (string) json_encode([self::SLUG]),
             'limits' => '{}',
             'module_limits' => (string) json_encode([self::SLUG => ['history_days' => 480, 'inspections_daily' => 50]]),
