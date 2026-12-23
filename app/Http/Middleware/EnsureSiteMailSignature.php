@@ -6,20 +6,25 @@ use App\Models\Site;
 use App\Services\Agent\ControlPlaneAgentContract;
 use App\Support\ControlPlaneAgentSignature;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureSiteMailSignature
 {
-    public function handle(Request $request, Closure $next): Response
+    /**
+     * @param  string  $scope  `with-archived`: an archived site gets in too and the endpoint refuses it by name
+     */
+    public function handle(Request $request, Closure $next, string $scope = ''): Response
     {
         $siteId = trim((string) $request->header(ControlPlaneAgentContract::HEADER_SITE, ''));
         if ($siteId === '' || preg_match('~\A[0-9A-HJKMNP-TV-Z]{26}\z~i', $siteId) !== 1) {
             return $this->denied();
         }
 
-        $site = Site::query()->find($siteId);
+        $site = Site::query()->when($scope === 'with-archived', fn (Builder $query) => $query->withoutGlobalScope(SoftDeletingScope::class))->find($siteId);
         if (! $site instanceof Site || ! $site->hasAgentSecret()) {
             return $this->denied();
         }

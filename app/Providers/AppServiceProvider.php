@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Enums\OpsRole;
 use App\Http\Controllers\Internal\SiteAutomationMarketController;
 use App\Http\Controllers\Internal\SitePackageRequestController;
+use App\Http\Controllers\Internal\SitePushController;
 use App\Http\Controllers\Internal\SiteSearchConsoleController;
 use App\Models\AutomationMarketListing;
 use App\Models\CoolifyConnection;
@@ -118,6 +119,19 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('site-search-console-ip', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.search_console.site_api_ip_per_minute', 1200))
             ->by('site-search-console-ip:'.$request->ip())
             ->response($tooManySearch));
+
+        // Push notifications of a site (docs/modules/push-gateway.md): the same two ceilings.
+        $tooManyPush = static fn (Request $request, array $headers): JsonResponse => SitePushController::error('rate_limited', 429, max(1, (int) ($headers['Retry-After'] ?? 60)));
+        RateLimiter::for('site-push', static function (Request $request) use ($tooManyPush): Limit {
+            $site = $request->attributes->get('mailSite');
+
+            return Limit::perMinute((int) config('ops.push.site_per_minute', 60))
+                ->by('site-push:'.($site instanceof Site ? (string) $site->id : 'ip:'.$request->ip()))
+                ->response($tooManyPush);
+        });
+        RateLimiter::for('site-push-ip', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.push.ip_per_minute', 1200))
+            ->by('site-push-ip:'.$request->ip())
+            ->response($tooManyPush));
 
         // Scraping credit ledger (deamon-scraper worker): per-IP ceiling before the token check.
         RateLimiter::for('scraper-api', static fn (Request $request): Limit => Limit::perMinute((int) config('scraper.api_per_minute', 600))

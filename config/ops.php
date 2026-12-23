@@ -346,6 +346,14 @@ return [
         'site_api_ip_per_minute' => 1200,
     ],
 
+    // Push gateway (docs/modules/push-gateway.md). A send call carries up to 100 devices.
+    'push' => [
+        'site_per_minute' => 120,
+        'ip_per_minute' => 1200,
+        // Of the 10 PHP processes; a send call can wait some 20 seconds for Apple or Google.
+        'concurrent_sends' => 4,
+    ],
+
     // Days a bank receipt is kept after the decision on its package request; the request itself
     // stays. The owner's decision, not an env setting. 0 = never deleted.
     'package_requests' => [

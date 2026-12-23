@@ -17,6 +17,8 @@ use App\Jobs\RefreshSearchHostProofsJob;
 use App\Jobs\StartWaitingDeploysJob;
 use App\Models\ComailRateLimitEvent;
 use App\Models\OpsNotification;
+use App\Models\PushDailyCount;
+use App\Models\PushRequest;
 use App\Models\SitePackageRequestReceipt;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -165,6 +167,13 @@ Schedule::command('model:prune', ['--model' => [ComailRateLimitEvent::class]])
     ->dailyAt('03:15')
     ->timezone(config('app.timezone'))
     ->name('ops-prune-comail-rate-limit-events')
+    ->withoutOverlapping();
+
+// Push gateway: answers are kept for a day, daily counts for 90 days.
+Schedule::command('model:prune', ['--model' => [PushRequest::class, PushDailyCount::class]])
+    ->dailyAt('03:25')
+    ->timezone(config('app.timezone'))
+    ->name('ops-prune-push')
     ->withoutOverlapping();
 
 // Bank receipts of decided package requests: approved 1 year, declined 30 days
