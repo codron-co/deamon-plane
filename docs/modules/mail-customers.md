@@ -37,7 +37,7 @@ Customers who buy only e-mail: a `Site` of kind `mail` without a CMS, server app
 
 **People.** One `mail_managers` row per e-mail address and one `mail_manager_accesses` row per customer that person manages. One person therefore has one password and one sign-in, and removing somebody from one customer leaves the others alone. Starred mailboxes are on the access row.
 
-**Invitation.** 7 days, single use; a new invitation cancels the previous one. An address inside a domain managed for that customer is refused, because a lost mailbox would lock the person out. Somebody new chooses a password; somebody who already has an account confirms the existing one, so an invitation link alone never opens an account.
+**Invitation.** 7 days, single use; a new invitation cancels the previous one. The address may be a mailbox of the customer itself: the invitation and password resets then arrive in that mailbox, and when its password is lost staff hand over a password link from Plane. Somebody new chooses a password; somebody who already has an account confirms the existing one, so an invitation link alone never opens an account.
 
 **Forgotten password.** 1 hour, single use. The page answers the same for every address, and the lookup happens in a queued job, so timing does not tell either.
 

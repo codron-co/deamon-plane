@@ -43,7 +43,7 @@ The risk of 1 is met by making the safe side the default: `Site` gets a global s
 
 - Separate host (proposal: `posta.codron.co`) served by Plane, restricted like `RestrictGatewayHost`: only the customer routes exist there, and the staff panel answers 404. These routes are outside the ops IP allowlist.
 - Own guard and table (`mail_managers`), never the staff `users` table or roles. Every query goes through the manager's own customer.
-- Sign-in: invitation link → own password. Reset by e-mail. The manager's address must be outside the managed domain, otherwise a lost mailbox password locks them out.
+- Sign-in: invitation link → own password. Reset by e-mail. The manager may use a mailbox on the managed domain (decided 23.12.2026); if its password is lost, staff hand over a password link from Plane.
 - Rate limits on login, reset and link pages; audit rows for every change.
 
 ## Password reset link

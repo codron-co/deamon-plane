@@ -1305,7 +1305,7 @@ final class RouteToolCatalog
                         'required' => ['local_part'],
                         'additionalProperties' => false,
                     ]],
-                    'manager_email' => ['type' => 'string', 'format' => 'email', 'description' => 'Who manages the mailboxes on the customer screen; an address outside this domain.'],
+                    'manager_email' => ['type' => 'string', 'format' => 'email', 'description' => 'Who manages the mailboxes on the customer screen. A mailbox on this domain works too; if its password is lost, staff hand over a password link.'],
                     'manager_name' => ['type' => 'string'],
                 ],
                 required: ['name', 'domain', 'mail_package_id'],
@@ -1345,7 +1345,7 @@ final class RouteToolCatalog
                 route: 'ops.mail-customers.managers.store',
                 ability: McpToken::ABILITY_WRITE,
                 properties: $customer + [
-                    'email' => ['type' => 'string', 'format' => 'email', 'description' => 'An address outside the customer\'s domains.'],
+                    'email' => ['type' => 'string', 'format' => 'email', 'description' => 'Best outside the customer\'s domains; a mailbox of the customer works too, but then staff help when its password is lost.'],
                     'name' => ['type' => 'string'],
                 ],
                 required: ['customer', 'email'],

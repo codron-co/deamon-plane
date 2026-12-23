@@ -9,7 +9,6 @@ use App\Models\MailManager;
 use App\Models\MailManagerAccess;
 use App\Models\PlatformMailSetting;
 use App\Models\Site;
-use App\Services\Comail\ComailDirectory;
 use App\Services\Comail\ComailException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -58,7 +57,6 @@ final class MailManagers
         if (! $site->isMailOnly() || ! $site->mailIsOpen()) {
             throw new ComailException('customer_closed', 'Bu müşteri kapalı ya da Deamon sitesi; yönetici davet edilemez.');
         }
-        $this->assertOutsideCustomer($site, $email);
 
         $token = Str::random(self::TOKEN_LENGTH);
         $manager = DB::transaction(function () use ($site, $email, $name, $actor, $token): MailManager {
@@ -295,22 +293,6 @@ final class MailManagers
     public static function invalid(): ComailException
     {
         return new ComailException('link_invalid', 'Bu bağlantı artık kullanılamıyor.', 410);
-    }
-
-    /**
-     * A mailbox on the customer's own domain would lock its manager out with its password.
-     */
-    private function assertOutsideCustomer(Site $site, string $email): void
-    {
-        $domain = ComailDirectory::domainOf($email);
-        $own = $site->comailDomains()->pluck('domain')->push((string) $site->primary_domain)
-            ->map(static fn (mixed $value): string => strtolower((string) $value));
-        if ($own->contains($domain)) {
-            throw new ComailException(
-                'address_inside_customer',
-                $domain.' bu müşterinin kendi alan adı. Bu kutunun şifresi kaybolursa yönetici de giremez; başka bir alan adındaki adresi yazın (ör. kişisel e-posta).',
-            );
-        }
     }
 
     private static function assertPassword(string $password): void

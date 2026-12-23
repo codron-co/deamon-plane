@@ -16,7 +16,6 @@ use App\Services\MailCustomers\MailCustomerState;
 use App\Services\MailCustomers\MailManagers;
 use App\Services\MailCustomers\MailPortal;
 use App\Support\Lists\ListFragment;
-use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -111,11 +110,7 @@ class MailCustomerController extends Controller
             'mailboxes.*.local_part' => ['required', 'string', 'max:64', 'distinct', 'regex:'.self::LOCAL_PART],
             'mailboxes.*.quota_mb' => ['nullable', 'integer', 'min:1'],
             'manager_name' => ['nullable', 'string', 'max:160'],
-            'manager_email' => ['nullable', 'email', 'max:190', static function (string $attribute, mixed $value, Closure $fail) use ($domain): void {
-                if ($domain !== '' && str_ends_with((string) $value, '@'.$domain)) {
-                    $fail(__('mail_customers.errors.manager_inside', ['domain' => $domain]));
-                }
-            }],
+            'manager_email' => ['nullable', 'email', 'max:190'],
         ], [
             'domain.regex' => __('mail_customers.errors.domain'),
             'mail_package_id.required' => __('mail_customers.errors.package'),

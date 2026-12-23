@@ -11,7 +11,6 @@ use App\Models\MailManager;
 use App\Models\MailManagerAccess;
 use App\Models\PlatformMailSetting;
 use App\Models\Site;
-use App\Models\SiteComailDomain;
 use App\Services\Comail\ComailException;
 use App\Services\MailCustomers\MailManagers;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -82,14 +81,15 @@ class MailManagersTest extends TestCase
         $this->assertSame(MailManagerAccess::STATUS_INVITE_EXPIRED, MailManagerAccess::query()->sole()->status());
     }
 
-    public function test_an_address_on_any_domain_of_the_customer_is_refused(): void
+    public function test_a_mailbox_of_the_customer_can_manage_it(): void
     {
-        SiteComailDomain::query()->create(['site_id' => $this->site->id, 'domain' => 'ikinci.test', 'is_primary' => false, 'status' => SiteComailDomain::STATUS_PENDING]);
-        foreach (['ali@ceyizyolu.test', 'ALI@Ikinci.test'] as $email) {
-            $this->assertRefused('address_inside_customer', fn () => $this->managers->invite($this->site, $email, null, 'ops'));
-        }
+        $invite = $this->managers->invite($this->site, 'INFO@ceyizyolu.test', null, 'ops');
+        $this->assertSame('info@ceyizyolu.test', $invite['manager']->email);
+        $this->managers->accept(basename($invite['url']), self::PASSWORD);
+        $this->assertTrue($this->managers->usable($invite['manager']->refresh())->pluck('site_id')->contains($this->site->id));
+
         $this->assertRefused('validation_failed', fn () => $this->managers->invite($this->site, 'not an address', null, 'ops'));
-        $this->assertSame(0, MailManager::query()->count());
+        $this->assertSame(1, MailManager::query()->count());
     }
 
     public function test_only_open_mail_customers_have_managers(): void
