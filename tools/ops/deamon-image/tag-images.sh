@@ -38,6 +38,10 @@ changed=$(docker exec coolify-db psql -U coolify -d coolify -At -c "UPDATE appli
 q() { docker exec coolify-db psql -U coolify -d coolify -At -c "$1" 2>/dev/null; }
 ro=$(q "UPDATE application_settings s SET is_container_label_readonly_enabled = false FROM applications a WHERE s.application_id = a.id AND a.build_pack = 'dockerimage' AND a.docker_registry_image_name LIKE '%deamon-cms' AND a.deleted_at IS NULL AND s.is_container_label_readonly_enabled RETURNING a.name" | grep -v '^UPDATE' | paste -sd' ')
 [ -n "$ro" ] && log "enforced read-only labels off: $ro"
+# Coolify must use the image's own HEALTHCHECK. Both columns together: with only the generated
+# check off, a deploy counts the new container as healthy at once and drops the old one early.
+hc=$(q "UPDATE applications SET health_check_enabled = false, custom_healthcheck_found = true WHERE build_pack = 'dockerimage' AND docker_registry_image_name LIKE '%deamon-cms' AND deleted_at IS NULL AND (health_check_enabled OR custom_healthcheck_found IS NOT TRUE) RETURNING name" | grep -v '^UPDATE' | paste -sd' ')
+[ -n "$hc" ] && log "enforced image healthcheck: $hc"
 q "SELECT id || ' ' || uuid FROM applications WHERE build_pack = 'dockerimage' AND docker_registry_image_name LIKE '%deamon-cms' AND deleted_at IS NULL" | while read -r id u; do
   raw=$(q "SELECT custom_labels FROM applications WHERE id = $id"); [ -n "$raw" ] || continue
   # Coolify stores plain text on API create and base64 after a UI/PATCH save.

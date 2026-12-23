@@ -167,7 +167,8 @@ domains and labels itself (`DockerImageLabels`), and APP_ENV is `production` on 
   (`to-primary-<uuid>` redirectregex, GET/HEAD; ACME, `/internal/` and the CMS bypass paths exempt;
   kill switch `DEAMON_DOMAIN_REDIRECTS=off`). See
   `docs/modules/domain-redirects.md` for the rollout and rollback.
-- Healthcheck: the image's own `HEALTHCHECK` (`custom_healthcheck_found=true`); Coolify polls it
+- Healthcheck: the image's own `HEALTHCHECK` (`custom_healthcheck_found=true` and
+  `health_check_enabled=false`, enforced by `tag-images.sh` every minute); Coolify polls it
   every 5 s, 36 tries. Env: same as the compose app minus `SERVICE_*`/`COOLIFY_*`, plus explicit
   `APP_URL` and `DEAMON_SITE_HOST` (Coolify injects no `SERVICE_URL_APP` here).
 - Container names have no `app-` prefix: `<uuid>-<timestamp>`. `release.sh` and

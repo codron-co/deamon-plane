@@ -115,7 +115,7 @@ class ProvisionDockerImageTest extends TestCase
             'limits_cpus' => '1.5',
             'limits_memory' => '768m',
             'custom_docker_run_options' => '--pids-limit 256',
-            'health_check_enabled' => true,
+            'health_check_enabled' => false,
             'health_check_path' => '/up',
             'health_check_port' => '8080',
             'health_check_interval' => 5,

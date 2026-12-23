@@ -100,7 +100,10 @@ final class CreateDockerImageAppRequest
             'limits_cpus' => $this->limitsCpus,
             'limits_memory' => $this->limitsMemory,
             'custom_docker_run_options' => $this->runOptions,
-            'health_check_enabled' => true,
+            // The image carries its own HEALTHCHECK; Coolify's generated one polls every 5 s
+            // with a command the image may not have. tag-images.sh marks the image's check as
+            // found, so later deploys still wait for it (the API cannot set that column).
+            'health_check_enabled' => false,
             'health_check_path' => $this->healthCheckPath,
             'health_check_port' => (string) $this->port,
             'health_check_interval' => $this->healthCheckInterval,
