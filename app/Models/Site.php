@@ -146,6 +146,7 @@ class Site extends Model
             'desired_channel' => Channel::class,
             'coolify_git_source_kind' => CoolifyGitSourceKind::class,
             'channel_needs_review' => 'boolean',
+            'comail_usage_at' => 'datetime',
             'coolify_auto_deploy' => 'boolean',
             'coolify_pin_held' => 'boolean',
             'coolify_deploy_settings_at' => 'datetime',

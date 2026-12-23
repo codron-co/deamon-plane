@@ -12,6 +12,7 @@ use App\Jobs\ReconcileSiteEntitlementsJob;
 use App\Jobs\ReconcileSiteSearchIntegrationsJob;
 use App\Jobs\ReconcileSiteTurnstileJob;
 use App\Jobs\ReconcileTrustedIpsPushJob;
+use App\Jobs\RefreshMailCustomerUsageJob;
 use App\Jobs\RefreshSearchHostProofsJob;
 use App\Jobs\StartWaitingDeploysJob;
 use App\Models\ComailRateLimitEvent;
@@ -102,6 +103,12 @@ Schedule::job(new ReconcileComailPushJob)
 Schedule::job(new CollectComailRateLimitHitsJob)
     ->everyTenMinutes()
     ->name('ops-comail-rate-limit-hits')
+    ->withoutOverlapping();
+
+// Mail-only customers: mailbox count and storage of the customer list, from mailcow (read only).
+Schedule::call(static fn () => RefreshMailCustomerUsageJob::dispatchAll())
+    ->hourlyAt(20)
+    ->name('ops-mail-customer-usage')
     ->withoutOverlapping();
 
 // Platform SMTP (password reset, invites, reports, bulletins) and the site's own

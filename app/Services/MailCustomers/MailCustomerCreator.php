@@ -38,7 +38,7 @@ final class MailCustomerCreator
         if ($name === '') {
             throw ComailException::validation('Müşteri adı gerekli.');
         }
-        $this->assertFree($domain);
+        self::assertFree($domain);
 
         return DB::transaction(function () use ($name, $domain, $package): Site {
             $site = Site::query()->create([
@@ -64,8 +64,10 @@ final class MailCustomerCreator
 
     /**
      * Refuses a domain that any site or customer holds, archived ones included.
+     *
+     * @throws ComailException `domain_taken`
      */
-    private function assertFree(string $domain): void
+    public static function assertFree(string $domain): void
     {
         $hosts = [$domain, 'www.'.$domain];
         $held = Site::withMail()->withTrashed()

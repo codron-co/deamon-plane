@@ -1486,6 +1486,8 @@ class SiteComailController extends Controller
             'is_primary' => (bool) $row->is_primary,
             'status' => (string) $row->status,
             'mx_active' => $row->mxActive(),
+            // False while the domain is closed in mailcow: senders get a temporary error.
+            'mail_active' => $row->isMailcowActive(),
             'dns_managed' => $this->dns->isManaged($row),
             'webmail_url' => $this->domainWebmailUrl($row),
             'shared' => false,
