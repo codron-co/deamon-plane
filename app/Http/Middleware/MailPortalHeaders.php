@@ -17,6 +17,9 @@ final class MailPortalHeaders
 
     public function handle(Request $request, Closure $next): Response
     {
+        // Routed here by a forged X-Forwarded-Host on another host.
+        abort_unless($request->attributes->has(RestrictMailPortalHost::ATTRIBUTE), 404);
+
         app()->setLocale('tr');
 
         return self::apply($next($request));

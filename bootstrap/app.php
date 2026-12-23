@@ -5,14 +5,21 @@ use App\Http\Controllers\Mcp\McpController;
 use App\Http\Middleware\AuthenticateMcpToken;
 use App\Http\Middleware\ConvertOpsAjaxRedirect;
 use App\Http\Middleware\MailPortalHeaders;
+use App\Http\Middleware\RestrictMailPortalHost;
 use App\Http\Middleware\RestrictOpsByIp;
 use App\Http\Middleware\SetOpsLocale;
+use App\Http\Middleware\StartMailPortalSession;
+use App\Http\Middleware\VerifyMailPortalCsrfToken;
 use App\Services\MailCustomers\MailPortal;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
@@ -85,10 +92,24 @@ return Application::configure(basePath: dirname(__DIR__))
         // mcp.codron.co: yalnız eklenti kapısının yolları; Plane'in geri kalanı bu alan adında 404.
         $middleware->prepend(\App\Http\Middleware\RestrictGatewayHost::class);
 
+        // posta.codron.co: only the customer routes; the rest of Plane is 404 there.
+        $middleware->prepend(RestrictMailPortalHost::class);
+
         $middleware->web(append: [
             RestrictOpsByIp::class,
             SetOpsLocale::class,
             ConvertOpsAjaxRedirect::class,
+        ]);
+
+        // Customer host. Never the staff `web` group: no ops IP list, own cookie, own guard.
+        $middleware->group('mail-portal', [
+            MailPortalHeaders::class,
+            EncryptCookies::class,
+            AddQueuedCookiesToResponse::class,
+            StartMailPortalSession::class,
+            ShareErrorsFromSession::class,
+            VerifyMailPortalCsrfToken::class,
+            SubstituteBindings::class,
         ]);
 
         // No session, no cookie: pages whose proof is the link itself.

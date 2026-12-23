@@ -119,6 +119,14 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('scraper-api', static fn (Request $request): Limit => Limit::perMinute((int) config('scraper.api_per_minute', 600))
             ->by('scraper-api:'.$request->ip()));
 
+        // Customer host, everything with a session: a coarse ceiling per IP. Sign-in and reset
+        // have their own (AuthController), the mail API the per-customer one above.
+        RateLimiter::for('mail-portal', static fn (Request $request): Limit => Limit::perMinute(300)
+            ->by('mail-portal:'.$request->ip())
+            ->response(static fn (Request $request, array $headers): Response|JsonResponse => $request->is('api/*', 'favoriler')
+                ? response()->json(['ok' => false, 'error' => 'rate_limited', 'message' => 'Çok fazla istek gönderildi. Biraz sonra yeniden deneyin.'], 429, $headers)
+                : response()->view('mail-portal.message', ['title' => 'Çok fazla istek gönderildi', 'text' => 'Bir dakika bekleyip sayfayı yeniden açın.'], 429, $headers)));
+
         // Customer host, pages without sign-in (mailbox password link). An office shares one IP.
         RateLimiter::for('mail-portal-open', static fn (Request $request): Limit => Limit::perMinute($request->isMethodSafe() ? 60 : 20)
             ->by('mail-portal-open:'.($request->isMethodSafe() ? 'read:' : 'write:').$request->ip())

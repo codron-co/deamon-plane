@@ -3,6 +3,7 @@
 namespace App\Services\Billing;
 
 use App\Models\MailOrder;
+use App\Services\MailCustomers\MailPortal;
 
 /**
  * Hosted checkout link `/pay/{order}/{token}`: the token is an HMAC of the
@@ -25,7 +26,10 @@ final class PayLink
 
     public static function url(MailOrder $order): string
     {
-        return route('pay.show', ['order' => $order->id, 'token' => self::token($order)]);
+        $path = route('pay.show', ['order' => $order->id, 'token' => self::token($order)], false);
+
+        // The checkout is on Plane's own domain; the customer host does not serve it.
+        return MailPortal::isHost(request()) ? rtrim((string) config('app.url'), '/').$path : url($path);
     }
 
     public static function doneUrl(MailOrder $order, string $result): string

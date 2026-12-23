@@ -26,6 +26,7 @@ use App\Services\Comail\MailcowClient;
 use App\Services\Comail\MailcowException;
 use App\Services\Hostinger\HostingerMailClient;
 use App\Services\Hostinger\HostingerMailException;
+use App\Services\MailCustomers\MailActor;
 use App\Services\MailCustomers\MailPasswordLinks;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -446,7 +447,7 @@ class SiteComailController extends Controller
     {
         return $this->run($request, function (Site $site, ComailDirectory $directory) use ($request, $address): JsonResponse {
             $username = strtolower((string) $this->ownedMailbox($directory, $address)['username']);
-            $link = $this->passwordLinks->create($site, $username, 'cms');
+            $link = $this->passwordLinks->create($site, $username, MailActor::of($request)?->label ?? 'cms');
             $this->audit($site, $request, 'comail.password_link_created', ['address' => $username, 'expires_at' => $link['expires_at']]);
 
             return $this->ok($link, 201)->header('Cache-Control', 'no-store');

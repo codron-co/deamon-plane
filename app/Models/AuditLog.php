@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Scopes\CmsSitesScope;
+use App\Services\MailCustomers\MailActor;
 use Database\Factories\AuditLogFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -48,6 +49,7 @@ class AuditLog extends Model
     {
         static::creating(function (AuditLog $log): void {
             $log->created_at ??= now();
+            MailActor::stamp($log);
         });
 
         static::updating(function (): void {

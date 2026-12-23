@@ -12,6 +12,7 @@ use App\Services\MailCustomers\MailPasswordLinks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Comail\Support\ComailTestHelpers;
 use Tests\TestCase;
@@ -34,6 +35,8 @@ class MailPasswordLinkTest extends TestCase
     {
         parent::setUp();
         $this->setUpComail();
+        // Relative test urls (the signed CMS calls) stay on Plane's host after a visit to the customer host.
+        URL::forceRootUrl('https://plane.example.test');
         $this->site = $this->comailSite();
         $this->comailDomain($this->site);
         $this->mailcow->addMailbox('info@acme.test', 1024);

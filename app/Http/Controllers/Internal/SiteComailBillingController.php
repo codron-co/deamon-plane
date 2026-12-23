@@ -14,6 +14,7 @@ use App\Services\Comail\ComailException;
 use App\Services\Comail\ComailLimits;
 use App\Services\Comail\MailcowClient;
 use App\Services\Comail\MailcowException;
+use App\Services\MailCustomers\MailActor;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -110,7 +111,8 @@ class SiteComailBillingController extends Controller
                 'period' => (string) $data['period'],
                 'method' => (string) $data['method'],
                 'billing' => $billing,
-                'return_url' => $data['return_url'] ?? null,
+                // On the customer screen always its own package page, whatever the browser sent.
+                'return_url' => MailActor::of($request)?->returnUrl ?? $data['return_url'] ?? null,
             ], $request->ip());
 
             $row = $this->billing->orderRow($order);
