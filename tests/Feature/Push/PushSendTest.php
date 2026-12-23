@@ -6,11 +6,15 @@ use App\Enums\SiteStatus;
 use App\Models\PushDailyCount;
 use App\Models\PushGatewaySetting;
 use App\Models\PushRequest;
+use App\Models\Site;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class PushSendTest extends PushTestCase
 {
@@ -267,6 +271,101 @@ class PushSendTest extends PushTestCase
         $this->assertRefused($limited, 429, 'rate_limited');
         $this->assertIsInt($limited->json('retry_after'));
         $this->assertGreaterThan(0, $limited->json('retry_after'));
+    }
+
+    public function test_one_site_cannot_take_every_slot(): void
+    {
+        $a = $this->site();
+        $this->register($a);
+        $b = $this->site(['slug' => 'other', 'primary_domain' => 'other.example.test']);
+        $this->register($b, ['ios_bundle_id' => 'tr.example.other']);
+        $call = fn (Site $site, int $number) => $this->cms('send', $site, $this->message(['request_id' => $number.'f8fad5b-d9cb-469f-a165-70867728950e', 'devices' => [self::token((string) $number)]]));
+        $answers = [];
+        // Every call starts the next one while it is still waiting for Apple.
+        $this->fakePush(function (Request $request) use (&$answers, $call, $a, $b) {
+            $number = (int) substr($request->url(), -1);
+            if ($number === 1) {
+                $answers['a2'] = $call($a, 2);
+            } elseif ($number === 2) {
+                $answers['a3'] = $call($a, 3);
+                $answers['b'] = $call($b, 4);
+            }
+
+            return Http::response('', 200);
+        });
+
+        $call($a, 1)->assertOk();
+        $answers['a2']->assertOk();
+        $this->assertRefused($answers['a3'], 429, 'rate_limited');
+        $answers['b']->assertOk()->assertJsonPath('results.0.status', 'sent');
+        // All slots are free again.
+        $call($a, 3)->assertOk();
+    }
+
+    public function test_the_total_limit_stays_and_a_refused_call_gives_its_own_slot_back(): void
+    {
+        config(['ops.push.concurrent_sends' => 1]);
+        $this->fakePush();
+        $site = $this->site();
+        $this->register($site);
+        $lock = Cache::lock('push:slot:0', 60);
+        $lock->get();
+        for ($i = 0; $i < 3; $i++) {
+            $this->assertRefused($this->cms('send', $site, $this->message()), 429, 'rate_limited');
+        }
+        $lock->release();
+        $this->cms('send', $site, $this->message())->assertOk();
+    }
+
+    public function test_forged_requests_do_not_stop_the_sites_behind_the_same_address(): void
+    {
+        config(['ops.push.forged_per_minute' => 3]);
+        $this->fakePush();
+        $site = $this->site();
+        $this->register($site);
+        $other = $this->site(['slug' => 'other', 'primary_domain' => 'other.example.test']);
+
+        // Good requests are not counted.
+        $this->cms('status', $site, ['purpose' => 'push.status'])->assertOk();
+        // A new site id in the header gives no new allowance.
+        foreach ([$site->id, $other->id, (string) Str::ulid()] as $id) {
+            $this->postJson('/internal/site/v1/push/send', [], ['X-Deamon-Site' => $id])->assertStatus(401);
+        }
+        $limited = $this->postJson('/internal/site/v1/push/send', [], ['X-Deamon-Site' => (string) Str::ulid()]);
+        $this->assertRefused($limited, 429, 'rate_limited');
+        $this->assertGreaterThan(0, $limited->json('retry_after'));
+        $this->assertRefused($this->cms('send', $site, $this->message(), 'wrong-secret'), 429, 'rate_limited');
+
+        $this->cms('send', $site, $this->message())->assertOk()->assertJsonPath('results.0.status', 'sent');
+        Http::assertSentCount(1);
+    }
+
+    public function test_a_migration_that_stopped_halfway_runs_again(): void
+    {
+        $migration = require database_path('migrations/2026_12_23_300000_create_push_gateway_tables.php');
+        $shape = fn (): array => collect(['push_credentials', 'site_mobile_apps', 'push_gateway_settings', 'push_requests', 'push_daily_counts'])
+            ->mapWithKeys(fn (string $table): array => [$table => [
+                collect(Schema::getIndexes($table))->map(fn (array $index): array => [$index['name'], $index['columns'], $index['unique']])->sort()->values()->all(),
+                collect(Schema::getForeignKeys($table))->map(fn (array $key): array => [$key['columns'], $key['foreign_table'], $key['on_delete']])->sort()->values()->all(),
+            ]])->all();
+        $whole = $shape();
+        $this->assertCount(4, $whole['site_mobile_apps'][1]);
+        $site = $this->site();
+        $this->register($site);
+
+        // Stopped after the table and before its keys; the later tables are missing.
+        Schema::drop('push_daily_counts');
+        Schema::drop('push_requests');
+        Schema::table('site_mobile_apps', function (Blueprint $table): void {
+            $table->dropForeign(['fcm_credential_id']);
+            $table->dropUnique('site_mobile_apps_site_id_unique');
+        });
+        $this->assertFalse(Schema::hasIndex('site_mobile_apps', 'site_mobile_apps_site_id_unique'));
+
+        $migration->up();
+        $migration->up();
+        $this->assertEquals($whole, $shape());
+        $this->assertSame(self::BUNDLE, DB::table('site_mobile_apps')->value('ios_bundle_id'));
     }
 
     public function test_old_answers_and_counts_are_pruned(): void
