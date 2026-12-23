@@ -135,8 +135,27 @@ final class SiteEntitlementsAgent
             'push_failed_at' => null,
             'push_error' => null,
         ]);
+        $this->rememberReported($site, $json['entitlements']);
 
         return true;
+    }
+
+    /**
+     * The CMS answered with what it holds now. Keep it in the stored health, so screens and
+     * the module gate do not show the old package or mode until the next health poll.
+     *
+     * @param  array<string, mixed>  $entitlements
+     */
+    private function rememberReported(Site $site, array $entitlements): void
+    {
+        $payload = Site::query()->whereKey($site->getKey())->first()?->last_health_payload;
+        if (! is_array($payload) || ! is_array($payload['entitlements'] ?? null)) {
+            return;
+        }
+
+        $known = array_intersect_key($entitlements, array_flip(['assigned', 'revision', 'mode', 'package']));
+        $payload['entitlements'] = [...$payload['entitlements'], ...$known];
+        $site->forceFill(['last_health_payload' => $payload])->saveQuietly();
     }
 
     /**

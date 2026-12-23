@@ -17,6 +17,7 @@ use App\Services\SitePackages\SiteEntitlementsAgent;
 use App\Services\SitePackages\SiteUsage;
 use App\Services\Sites\SiteSettingsAfterDeploy;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -300,6 +301,21 @@ class SiteEntitlementsTest extends SitePackageTestCase
         $this->assertSame(1, $agreement->pushed_revision);
         $this->assertSame(SiteAgreement::PUSH_IN_SYNC, $agreement->pushState());
         $this->assertNull($agreement->push_error);
+    }
+
+    public function test_a_push_refreshes_what_the_stored_health_says_about_the_package(): void
+    {
+        Http::fake([self::ENTITLEMENTS_URL => fn (Request $request) => Http::response(['ok' => true, 'entitlements' => [
+            'assigned' => true, 'revision' => $request->data()['revision'], 'mode' => 'enforce', 'package' => 'kurumsal', 'modules' => ['blog'],
+        ]])]);
+        $site = $this->site($this->healthWith(['plane_connection'], 0));
+
+        $this->agree($site, 'kurumsal', ['mode' => 'enforce']);
+
+        $site->refresh();
+        $this->assertSame(['assigned' => true, 'revision' => 1, 'mode' => 'enforce', 'package' => 'kurumsal'], $site->reportedEntitlements());
+        $this->assertTrue($site->supportsPlaneConnection());
+        $this->assertArrayNotHasKey('modules', $site->last_health_payload['entitlements']);
     }
 
     public function test_an_older_cms_is_recorded_as_unsupported_and_not_retried(): void
