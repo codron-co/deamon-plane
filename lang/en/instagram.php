@@ -53,7 +53,7 @@ return [
         'deletion_title' => 'Deleting your Instagram data',
         'deletion_lede' => 'If you connected your Instagram account to a website built with Deamon CMS, the site stores only your username and your recent posts\' captions, links and images, and uses them solely to display them on that site.',
         'deletion_steps_title' => 'To delete your data',
-        'deletion_step_1' => 'In the site admin, open Integrations → Instagram and press «Disconnect». The token and the imported posts and images are deleted immediately; images already used on a campaign page stay until you delete that page.',
+        'deletion_step_1' => 'In the site admin, open Integrations → Instagram and press «Disconnect». The token and the imported posts and images are deleted immediately; images already used on a campaign page stay until you delete that page. If you connected it for the live broadcast notice, use “Bağlantıyı kes” (disconnect) under Uygulama Bildirimleri (App Notifications) → Settings.',
         'deletion_step_2' => 'On Instagram, remove the app\'s access under Settings → Website permissions (Apps and websites). Instagram notifies us and we delete the token and every imported post and image, campaign images included.',
         'deletion_step_3' => 'If you cannot access the site admin, email info@codron.co with your Instagram username; your data is deleted within 7 days and you are notified.',
     ],

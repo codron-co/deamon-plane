@@ -53,7 +53,7 @@ return [
         'deletion_title' => 'Instagram verilerinizin silinmesi',
         'deletion_lede' => 'Deamon CMS ile yapılmış bir web sitesine Instagram hesabınızı bağladıysanız, site yalnız profil adınızı ve son gönderilerinizin açıklamalarını, bağlantılarını ve görsellerini saklar; bunları yalnız o sitede göstermek için kullanır.',
         'deletion_steps_title' => 'Verilerinizi silmek için',
-        'deletion_step_1' => 'Sitenin yönetim panelinde Entegrasyonlar → Instagram sayfasında «Bağlantıyı kaldır»a basın. Token ve siteye alınan gönderiler ve görseller hemen silinir; bir kampanya sayfasında kullanılan görseller o sayfayı silene kadar kalır.',
+        'deletion_step_1' => 'Sitenin yönetim panelinde Entegrasyonlar → Instagram sayfasında «Bağlantıyı kaldır»a basın. Token ve siteye alınan gönderiler ve görseller hemen silinir; bir kampanya sayfasında kullanılan görseller o sayfayı silene kadar kalır. Canlı yayın haberi için bağladıysanız Uygulama Bildirimleri → Ayarlar bölümündeki «Bağlantıyı kes»i kullanın.',
         'deletion_step_2' => 'Instagram\'da Ayarlar → Web sitesi izinleri (Uygulamalar ve web siteleri) bölümünden uygulamanın erişimini kaldırın. Instagram bize bildirir; token ve siteye alınan tüm gönderiler ve görseller, kampanya görselleri dahil, silinir.',
         'deletion_step_3' => 'Site yönetimine erişiminiz yoksa info@codron.co adresine Instagram kullanıcı adınızla yazın; verileriniz 7 gün içinde silinir ve size bilgi verilir.',
     ],

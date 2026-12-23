@@ -28,7 +28,7 @@ return [
         'title' => 'Addresses for the Meta dashboard',
         'redirect' => 'Valid OAuth redirect URI (Facebook Login → Settings)',
         'deauthorize' => 'Deauthorize callback URL (Facebook Login → Settings)',
-        'deletion' => 'Data deletion request URL (Facebook Login → Settings)',
+        'deletion' => 'Data deletion request URL (App settings → Basic)',
         'privacy' => 'Privacy policy URL (App settings → Basic)',
         'terms' => 'Terms of Service URL (App settings → Basic)',
         'scopes' => 'Permissions: :scopes',

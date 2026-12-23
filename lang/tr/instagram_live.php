@@ -28,7 +28,7 @@ return [
         'title' => 'Meta panelinde girilecek adresler',
         'redirect' => 'Geçerli OAuth yönlendirme URI\'si (Facebook ile Giriş → Ayarlar)',
         'deauthorize' => 'Yetki kaldırma callback URL\'si (Facebook ile Giriş → Ayarlar)',
-        'deletion' => 'Veri silme isteği URL\'si (Facebook ile Giriş → Ayarlar)',
+        'deletion' => 'Veri silme isteği URL\'si (Uygulama ayarları → Temel)',
         'privacy' => 'Gizlilik politikası URL\'si (Uygulama ayarları → Temel)',
         'terms' => 'Hizmet koşulları URL\'si (Uygulama ayarları → Temel)',
         'scopes' => 'İzinler: :scopes',
