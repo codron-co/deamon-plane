@@ -91,3 +91,7 @@ CMS mailbox UI calls back to Plane `POST/GET/PATCH/DELETE /internal/site/v1/mail
 ## Admin 2FA policy (CMS 1.2.119+)
 
 Site detail → Altyapı → "Yönetici 2FA zorunluluğu" (`SiteTwoFactorPolicyController`, `SiteTwoFactorPolicyAgent`) and MCP `set_admin_two_factor` POST `{required, grace_days}` to `{agent_base_url}/internal/control/v1/security/two-factor` (GET reads `{required, grace_days, required_since, grace_ends_at, admins_total, admins_with_two_factor}`) with the same HMAC. Default is optional; the site admin cannot loosen it. No Plane DB state (the CMS holds the policy); each change is audited as `site.two_factor_policy.updated`. Older CMS answers 404 → "cms_too_old".
+
+## Mobile app record
+
+Site detail → Altyapı → "Mobil uygulama" and MCP `set_site_app` POST the app identity (iOS bundle, Apple team, Android package and fingerprints, supported tabs) to `{agent_base_url}/internal/control/v1/site-app/configure` with the same HMAC. No push key is sent. Older CMS answers 404 → "cms_too_old". Details: [push-gateway.md](push-gateway.md).
