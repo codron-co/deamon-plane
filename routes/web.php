@@ -73,6 +73,7 @@ Route::middleware('auth')->group(function () {
     require __DIR__.'/ops/bot-shield.php';
     require __DIR__.'/ops/instagram.php';
     require __DIR__.'/ops/search-console.php';
+    require __DIR__.'/ops/push-gateway.php';
     require __DIR__.'/ops/deamon-mcp.php';
     require __DIR__.'/ops/themes.php';
     require __DIR__.'/ops/rollouts.php';

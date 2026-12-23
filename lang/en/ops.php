@@ -25,6 +25,7 @@ return [
         'trusted_ips' => 'Trusted agent IPs',
         'instagram' => 'Instagram',
         'search_console' => 'Search Console',
+        'push_gateway' => 'Mobile push',
         'deamon_mcp' => 'Deamon MCP',
         'themes' => 'Themes',
         'settings' => 'Settings',
@@ -353,6 +354,7 @@ return [
         ],
         'actions' => [
             'site' => [
+                'app' => ['updated' => 'Mobile app record updated'],
                 'created' => 'Site created',
                 'updated' => 'Site updated',
                 'deleted' => 'Site deleted',
@@ -437,6 +439,13 @@ return [
                 'run_head_unknown' => 'CI green but no push on record',
                 'run_paused' => 'CI green but automatic updates are paused',
                 'gate_mode_updated' => 'CI gate mode changed',
+            ],
+            'push_gateway' => [
+                'key_added' => 'Push key added',
+                'key_replaced' => 'Push key replaced',
+                'key_deleted' => 'Push key deleted',
+                'paused' => 'Mobile push stopped',
+                'resumed' => 'Mobile push started again',
             ],
             'search_console' => [
                 'settings_updated' => 'Search Console settings updated',

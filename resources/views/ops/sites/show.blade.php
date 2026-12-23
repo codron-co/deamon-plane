@@ -225,6 +225,7 @@
                 @include('ops.sites._cloudflare')
                 @include('ops.sites._turnstile')
                 @include('ops.sites._bot-shield')
+                @include('ops.sites._mobile-app')
                 @include('ops.sites._two-factor')
                 @include('ops.sites._mail')
                 @include('ops.sites._comail')

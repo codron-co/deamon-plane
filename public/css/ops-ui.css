@@ -2864,3 +2864,21 @@ a.site-tag:hover {
     .mc-box-row > .ops-select { grid-column: 1; grid-row: 2; }
     .mc-box-domain { max-width: 150px; }
 }
+
+/* Mobile app record and push keys (docs/modules/push-gateway.md) */
+.push-form { padding: 0 16px 16px; }
+.push-form + .push-form { padding-top: 0; }
+.push-form fieldset.field { min-width: 0; margin: 0; padding: 0; border: 0; }
+.push-form fieldset.field legend { padding: 0; margin-bottom: 6px; }
+.push-form .field-hint a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.push-tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px 12px; }
+.push-details > .site-note { padding: 0 16px 16px; margin: 0; }
+.push-details + .push-details { margin-top: 8px; }
+.push-reasons { margin-top: 12px; }
+.push-card h2 { margin: 0; font-size: 15px; }
+.push-form { display: grid; grid-template-columns: minmax(0, 1fr); }
+.push-form .field,
+.push-form .field-input { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.push-form .site-operation-line .field { flex: 1 1 180px; }
+.push-form input[type="file"] { height: auto; padding: 7px 10px; font-size: 13px; }
+.push-form > .btn { justify-self: start; }

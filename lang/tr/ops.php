@@ -25,6 +25,7 @@ return [
         'trusted_ips' => 'Güvenilir ajan IP\'leri',
         'instagram' => 'Instagram',
         'search_console' => 'Search Console',
+        'push_gateway' => 'Mobil bildirim',
         'deamon_mcp' => 'Deamon MCP',
         'themes' => 'Temalar',
         'settings' => 'Sistem',
@@ -357,6 +358,7 @@ return [
         ],
         'actions' => [
             'site' => [
+                'app' => ['updated' => 'Mobil uygulama kaydı güncellendi'],
                 'created' => 'Site oluşturuldu',
                 'updated' => 'Site güncellendi',
                 'deleted' => 'Site silindi',
@@ -441,6 +443,13 @@ return [
                 'run_head_unknown' => 'CI yeşil ama push kaydı yok',
                 'run_paused' => 'CI yeşil ama otomatik güncelleme durduruldu',
                 'gate_mode_updated' => 'CI kapısı modu değişti',
+            ],
+            'push_gateway' => [
+                'key_added' => 'Bildirim anahtarı eklendi',
+                'key_replaced' => 'Bildirim anahtarı değiştirildi',
+                'key_deleted' => 'Bildirim anahtarı silindi',
+                'paused' => 'Mobil bildirimler durduruldu',
+                'resumed' => 'Mobil bildirimler yeniden başladı',
             ],
             'search_console' => [
                 'settings_updated' => 'Search Console ayarları güncellendi',

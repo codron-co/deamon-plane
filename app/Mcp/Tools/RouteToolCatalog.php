@@ -15,6 +15,7 @@ use App\Models\McpToken;
 use App\Models\Site;
 use App\Models\SiteAddon;
 use App\Models\SiteAgreement;
+use App\Models\SiteMobileApp;
 use App\Models\SitePackage;
 use App\Models\SitePackageRequest;
 use App\Models\SiteTurnstile;
@@ -939,6 +940,50 @@ final class RouteToolCatalog
                 ],
                 required: ['site', 'module', 'enabled'],
                 params: ['site' => 'site'],
+            ),
+            new RouteTool(
+                name: 'get_site_app',
+                description: 'Mobile app record of a site: iOS bundle, Apple team, Android package and signing fingerprints, supported tabs, push on/off, which push keys it uses (label and last 4 characters of the key id only), whether the CMS accepted the record (`cms.state` never | pending | ok | failed) and the push counts of the last 7 days.',
+                route: 'ops.sites.app.show',
+                ability: McpToken::ABILITY_READ,
+                properties: $site,
+                required: ['site'],
+                params: ['site' => 'site'],
+            ),
+            new RouteTool(
+                name: 'set_site_app',
+                description: 'Save the mobile app record of a site and send its identity to the CMS. Fields left out stay as they are, null clears one. The site can only notify the app recorded here. Push keys are picked by id from get_push_gateway; a key itself can only be uploaded in the panel. `type: warning` = saved, but the CMS did not accept it (the message says why; an older CMS gets it after its next update). Super Admin only.',
+                route: 'ops.sites.app.update',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $site + [
+                    'ios_bundle_id' => ['type' => ['string', 'null'], 'maxLength' => 155],
+                    'apple_team_id' => ['type' => ['string', 'null'], 'description' => '10 character Apple Team ID.'],
+                    'android_package' => ['type' => ['string', 'null'], 'maxLength' => 155],
+                    'android_sha256' => ['type' => 'array', 'maxItems' => 10, 'items' => ['type' => 'string'], 'description' => 'SHA-256 fingerprints of the signing certificates; replaces the list.'],
+                    'supported_tabs' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => SiteMobileApp::TABS], 'description' => 'Tabs the released app has; replaces the list.'],
+                    'push_enabled' => ['type' => 'boolean'],
+                    'apns_production_key' => ['type' => ['string', 'null'], 'description' => 'Key id from get_push_gateway.'],
+                    'apns_sandbox_key' => ['type' => ['string', 'null'], 'description' => 'Key id from get_push_gateway.'],
+                    'fcm_key' => ['type' => ['string', 'null'], 'description' => 'Key id from get_push_gateway.'],
+                    'allow_shared' => ['type' => 'boolean', 'description' => 'Needed when another site has the same app: both sites can then notify its users. Only after the user agreed.'],
+                ],
+                required: ['site'],
+                params: ['site' => 'site'],
+            ),
+            new RouteTool(
+                name: 'push_site_app',
+                description: 'Send the saved mobile app record to the CMS again, after a failed push. Super Admin only.',
+                route: 'ops.sites.app.push',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $site,
+                required: ['site'],
+                params: ['site' => 'site'],
+            ),
+            new RouteTool(
+                name: 'get_push_gateway',
+                description: 'State of the central push gateway: stopped or running, saved Apple and Google keys (id, label, environment, last 4 characters of the key id, number of apps; never the key), apps with push on, and sent / failed counts with reasons of the last 7 days. Stopping it and uploading keys is panel only.',
+                route: 'ops.push-gateway.edit',
+                ability: McpToken::ABILITY_READ,
             ),
             new RouteTool(
                 name: 'get_scraper_wallet',
