@@ -2892,5 +2892,7 @@ a.site-tag:hover {
 .ig-live-sites { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ig-live-sites li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ig-live-sites li > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
-.ig-live-allow { display: flex; gap: 8px; margin-top: 12px; }
+.ig-live-allow { display: flex; gap: 8px; }
+.ig-live-card { display: grid; gap: 14px; }
+.ig-live-card > :is(h2, p, .form-actions) { margin: 0; }
 .ig-live-allow .field-input { flex: 1 1 auto; min-width: 0; }

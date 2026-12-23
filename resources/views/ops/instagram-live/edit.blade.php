@@ -25,7 +25,7 @@
             </div>
         @endif
 
-        <article class="site-card">
+        <article class="site-card ig-live-card">
             <h2>{{ __('instagram_live.sites.title') }}</h2>
             @if ($connections->isEmpty())
                 <p class="site-note">{{ __('instagram_live.sites.empty') }}</p>
@@ -64,7 +64,7 @@
             @endif
         </article>
 
-        <form method="POST" action="{{ route('ops.instagram-live.update') }}" class="site-card" data-ops-pending data-reload-on-success>
+        <form method="POST" action="{{ route('ops.instagram-live.update') }}" class="site-card ig-live-card" data-ops-pending data-reload-on-success>
             @csrf
             @method('PUT')
             <h2>{{ __('instagram_live.app.title') }}</h2>
@@ -90,7 +90,7 @@
             @endif
         </form>
 
-        <article class="site-card">
+        <article class="site-card ig-live-card">
             <h2>{{ __('instagram_live.meta.title') }}</h2>
             @foreach ($addresses as $name => $address)
                 <div class="field">
