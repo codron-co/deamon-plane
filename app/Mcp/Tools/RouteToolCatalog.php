@@ -986,6 +986,21 @@ final class RouteToolCatalog
                 ability: McpToken::ABILITY_READ,
             ),
             new RouteTool(
+                name: 'get_instagram_live',
+                description: 'Instagram live check (a site offers its admin a ready app notification when its Instagram account goes live): whether the Meta app is set, open to every site or only to allowed ones, and per site the permission, the connection (none | connected | lost) and the username. Never returns a secret or token. The Meta app itself is set in the panel only.',
+                route: 'ops.instagram-live.edit',
+                ability: McpToken::ABILITY_READ,
+            ),
+            new RouteTool(
+                name: 'set_instagram_live_site',
+                description: 'Allow a site to connect its Instagram account for the live check before Meta approved the app, or take the permission back (allowed: false also deletes the connection of the site). Super Admin only.',
+                route: 'ops.instagram-live.sites',
+                ability: McpToken::ABILITY_WRITE,
+                properties: $site + ['allowed' => ['type' => 'boolean']],
+                required: ['site', 'allowed'],
+                prepare: static fn (array $body): array => ['site' => (string) McpModels::site((string) $body['site'])->id] + $body,
+            ),
+            new RouteTool(
                 name: 'get_scraper_wallet',
                 description: 'Scraping (business scan) credit wallet of a site: package, period, usable credits (free + package + add-on packs), the free allowance (credits and businesses left this month), active packs, settings push state, the last 20 ledger movements and the package catalog (TRY, VAT excluded). Never returns the site token.',
                 route: 'ops.sites.scraper.show',

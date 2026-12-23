@@ -440,6 +440,15 @@ return [
                 'run_paused' => 'CI green but automatic updates are paused',
                 'gate_mode_updated' => 'CI gate mode changed',
             ],
+            'instagram_live' => [
+                'connected' => 'Instagram live account connected',
+                'disconnected' => 'Instagram live disconnected',
+                'settings_updated' => 'Instagram live settings updated',
+                'site_allowed' => 'Site allowed to use Instagram live',
+                'site_removed' => 'Instagram live permission of the site removed',
+                'deauthorize' => 'Instagram live access removed at Meta',
+                'deletion' => 'Instagram live data deleted on Meta\'s request',
+            ],
             'push_gateway' => [
                 'key_added' => 'Push key added',
                 'key_replaced' => 'Push key replaced',

@@ -3,6 +3,7 @@
 return [
     'title' => 'Instagram',
     'lede' => 'Deamon CMS sitelerindeki «Instagram ile bağlan» bu Meta uygulaması üzerinden çalışır. Uygulama sırrı yalnız Plane\'de şifreli saklanır; müşteri girişini Plane karşılar ve siteye yalnız o hesabın token\'ı imzalı agent ile gider.',
+    'live_link' => 'Canlı yayın bağlantısı',
     'save' => 'Kaydet',
     'push' => 'Sitelere yeniden aktar',
     'form_errors' => 'İşaretli alanları düzeltip tekrar deneyin.',
@@ -76,7 +77,7 @@ return [
         'contact' => 'Sorular için: info@codron.co (onay kodunu yazın).',
     ],
     'legal' => [
-        'updated' => 'Son güncelleme: 27 Ekim 2026',
+        'updated' => 'Son güncelleme: 23 Aralık 2026',
         'nav' => 'Yasal',
         'links' => [
             'privacy' => 'Gizlilik politikası',
@@ -98,7 +99,7 @@ return [
             [
                 'heading' => '2. Instagram\'dan aldığımız veriler',
                 'paragraphs' => [
-                    'Tek bir izin isteriz: instagram_business_basic. Bu izin, hesap sahibi Instagram ile giriş yapıp onay verdikten sonra geçerli olur. Bu izinle şunları alırız:',
+                    'Gönderi akışı için tek bir izin isteriz: instagram_business_basic. Bu izin, hesap sahibi Instagram ile giriş yapıp onay verdikten sonra geçerli olur. Bu izinle şunları alırız:',
                 ],
                 'items' => [
                     'Hesap bilgileri: Instagram kullanıcı kimliği, kullanıcı adı ve hesap türü.',
@@ -161,7 +162,18 @@ return [
                 ],
             ],
             [
-                'heading' => '9. Değişiklikler',
+                'heading' => '9. Canlı yayın haberi (Facebook ile giriş)',
+                'paragraphs' => [
+                    'İşletme isterse ayrı bir bağlantıyla, Instagram hesabı canlı yayına geçtiğinde kendi sitesinin yöneticisine haber verilmesini sağlayabilir. Bunun için Facebook ile giriş yapılır ve üç izin istenir: instagram_basic, pages_show_list, pages_read_engagement.',
+                ],
+                'items' => [
+                    'Aldıklarımız: yönetilen Facebook sayfalarının adı ve onlara bağlı Instagram hesaplarının kimliği ile kullanıcı adı (yalnız hesap seçilirken), süren canlı yayının kimliği ve başlangıç zamanı.',
+                    'Sakladıklarımız (plane.codron.co): seçilen sayfanın ve Instagram hesabının kimliği, kullanıcı adı, girişi yapan kişinin uygulamaya özel Facebook kimliği ve şifreli erişim anahtarı. Canlı yayının görüntüsü, yorumları ve izleyicileri alınmaz.',
+                    'Bağlantı site yönetiminden kesilince ya da Facebook\'ta uygulama kaldırılınca bu verilerin tamamı hemen silinir.',
+                ],
+            ],
+            [
+                'heading' => '10. Değişiklikler',
                 'paragraphs' => [
                     'Bu politika değişirse bu sayfayı ve üstteki tarihi güncelleriz. İletişim: info@codron.co.',
                 ],

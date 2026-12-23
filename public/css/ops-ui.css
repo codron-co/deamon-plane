@@ -2882,3 +2882,15 @@ a.site-tag:hover {
 .push-form .site-operation-line .field { flex: 1 1 180px; }
 .push-form input[type="file"] { height: auto; padding: 7px 10px; font-size: 13px; }
 .push-form > .btn { justify-self: start; }
+
+/* Instagram live check: account picker of the login and the site list */
+.ig-live-form { display: grid; gap: 16px; }
+.ig-live-accounts { display: grid; gap: 8px; max-height: 320px; overflow-y: auto; }
+.ig-live-account { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.ig-live-account span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.ig-live-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.ig-live-sites { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ig-live-sites li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ig-live-sites li > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.ig-live-allow { display: flex; gap: 8px; margin-top: 12px; }
+.ig-live-allow .field-input { flex: 1 1 auto; min-width: 0; }

@@ -3,6 +3,7 @@
 return [
     'title' => 'Instagram',
     'lede' => '«Connect with Instagram» on Deamon CMS sites runs through this Meta app. The app secret stays encrypted in Plane only; Plane handles the customer login and pushes just that account\'s token to the site over the signed agent.',
+    'live_link' => 'Live check',
     'save' => 'Save',
     'push' => 'Push to sites again',
     'form_errors' => 'Fix the highlighted fields and try again.',
@@ -76,7 +77,7 @@ return [
         'contact' => 'Questions: info@codron.co (include the confirmation code).',
     ],
     'legal' => [
-        'updated' => 'Last updated: 27 October 2026',
+        'updated' => 'Last updated: 23 December 2026',
         'nav' => 'Legal',
         'links' => [
             'privacy' => 'Privacy policy',
@@ -98,7 +99,7 @@ return [
             [
                 'heading' => '2. Data we receive from Instagram',
                 'paragraphs' => [
-                    'We request a single permission, instagram_business_basic, and only after the account owner logs in with Instagram and approves it. With it we receive:',
+                    'For the post feed we request a single permission, instagram_business_basic, and only after the account owner logs in with Instagram and approves it. With it we receive:',
                 ],
                 'items' => [
                     'Account details: Instagram user ID, username and account type.',
@@ -161,7 +162,18 @@ return [
                 ],
             ],
             [
-                'heading' => '9. Changes',
+                'heading' => '9. Live broadcast notice (Facebook Login)',
+                'paragraphs' => [
+                    'With a separate connection the business can have the admin of its own website told when its Instagram account goes live. This uses Facebook Login and asks for three permissions: instagram_basic, pages_show_list and pages_read_engagement.',
+                ],
+                'items' => [
+                    'What we receive: the names of the Facebook Pages the person manages and the id and username of the Instagram accounts linked to them (only while choosing the account), and the id and start time of a running live broadcast.',
+                    'What we store (plane.codron.co): the ids of the chosen Page and Instagram account, the username, the app-scoped Facebook id of the person who logged in and the encrypted access token. We never receive the video, comments or viewers of the broadcast.',
+                    'All of this is deleted at once when the connection is removed in the site admin or the app is removed on Facebook.',
+                ],
+            ],
+            [
+                'heading' => '10. Changes',
                 'paragraphs' => [
                     'If this policy changes, we update this page and the date at the top. Contact: info@codron.co.',
                 ],

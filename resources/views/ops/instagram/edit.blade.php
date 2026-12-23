@@ -3,6 +3,7 @@
 @section('title', __('instagram.title'))
 
 @section('actions')
+    <a class="btn btn-ghost btn-sm" href="{{ route('ops.instagram-live.edit') }}">{{ __('instagram.live_link') }}</a>
     @if ($canWrite)
         <form method="POST" action="{{ route('ops.instagram.push') }}" data-ops-pending>
             @csrf

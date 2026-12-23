@@ -444,6 +444,15 @@ return [
                 'run_paused' => 'CI yeşil ama otomatik güncelleme durduruldu',
                 'gate_mode_updated' => 'CI kapısı modu değişti',
             ],
+            'instagram_live' => [
+                'connected' => 'Instagram canlı yayın hesabı bağlandı',
+                'disconnected' => 'Instagram canlı yayın bağlantısı kesildi',
+                'settings_updated' => 'Instagram canlı yayın ayarları güncellendi',
+                'site_allowed' => 'Siteye Instagram canlı yayın izni verildi',
+                'site_removed' => 'Sitenin Instagram canlı yayın izni kaldırıldı',
+                'deauthorize' => 'Instagram canlı yayın erişimi Meta\'da kaldırıldı',
+                'deletion' => 'Instagram canlı yayın verisi Meta isteğiyle silindi',
+            ],
             'push_gateway' => [
                 'key_added' => 'Bildirim anahtarı eklendi',
                 'key_replaced' => 'Bildirim anahtarı değiştirildi',
