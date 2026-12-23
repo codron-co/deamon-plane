@@ -44,6 +44,7 @@
 - [Arama & Analitik](modules/search-integrations.md) — per-site Search Console / Bing / Yandex verification + GA4 / GTM / Metrica / Clarity pushed over the agent; fleet column + filter; operator steps
 - [Search Console data](modules/search-console.md) — Plane's one Google connection and the signed API that gives each site with Deamon SEO+ its own search data
 - [Push gateway](modules/push-gateway.md) — mobile app record of each site, the central Apple / Google push keys and the signed API the sites send notifications through
+- [Instagram live check](modules/instagram-live.md) — Facebook Login per site and the signed API that tells a site whether its Instagram account is live
 - [Theme catalog](modules/theme-catalog.md) — Git connections under Themes (Manifest + all/selected; no ZIP)
 - [Theme agent client](modules/theme-agent-client.md) — assign via CMS `X-Deamon-*` HMAC
 - [GitHub theme webhooks](modules/github-webhooks.md) — distinct from Coolify deploy webhooks

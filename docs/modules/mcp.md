@@ -62,6 +62,8 @@ Cursor / other clients (`mcp.json`):
 
 Mobile app: `get_site_app`, `get_push_gateway` (read), `set_site_app`, `push_site_app` (write; Super Admin only). Push keys are picked by id; a key is uploaded in the panel only, and so is stopping the gateway. See [push-gateway.md](push-gateway.md).
 
+Instagram live check: `get_instagram_live` (read), `set_instagram_live_site` (write; Super Admin only). The Meta app is set in the panel only. See [instagram-live.md](instagram-live.md).
+
 ## CoMail
 
 Full rules in [comail.md](comail.md#launch-routes-ops--mcp).
