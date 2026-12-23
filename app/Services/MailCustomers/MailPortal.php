@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Services\MailCustomers;
+
+use Illuminate\Http\Request;
+
+/**
+ * The customer host (`ops.mail_portal.host`, posta.codron.co): its name and its links.
+ */
+final class MailPortal
+{
+    public static function host(): string
+    {
+        return strtolower(trim((string) config('ops.mail_portal.host')));
+    }
+
+    public static function isHost(Request $request): bool
+    {
+        return self::host() !== '' && strtolower(rtrim($request->getHost(), '.')) === self::host();
+    }
+
+    /**
+     * Always https on the customer host, whoever asks (a CMS call, the staff panel, a queue worker).
+     */
+    public static function url(string $path = ''): string
+    {
+        return 'https://'.self::host().'/'.ltrim($path, '/');
+    }
+}

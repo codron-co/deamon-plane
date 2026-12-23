@@ -278,6 +278,11 @@ return [
         'webmail_url' => env('HOSTINGER_WEBMAIL_URL', 'https://mail.hostinger.com'),
     ],
 
+    // Customer host: password links and the screen of mail-only customers (docs/modules/mail-customers.md).
+    'mail_portal' => [
+        'host' => env('OPS_MAIL_PORTAL_HOST', 'posta.codron.co'),
+    ],
+
     // CoMail (shared mailcow). Server URL + API key live on the mail_servers row.
     'comail' => [
         'timeout_seconds' => (int) env('COMAIL_HTTP_TIMEOUT', 15),

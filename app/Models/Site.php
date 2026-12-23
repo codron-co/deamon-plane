@@ -283,6 +283,16 @@ class Site extends Model
     }
 
     /**
+     * Whether people outside Plane may still act on this customer's mail (password links, the
+     * customer screen): not deleted or archived, and a mail customer not closed.
+     */
+    public function mailIsOpen(): bool
+    {
+        return ! $this->trashed()
+            && ($this->isMailOnly() ? $this->status === SiteStatus::Active : $this->status !== SiteStatus::Archived);
+    }
+
+    /**
      * The mail-only customer (archived included) that owns a host: its primary
      * domain or one of its CoMail domains. Mail customers have no `site_domains` rows.
      */

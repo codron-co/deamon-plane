@@ -28,6 +28,7 @@ use App\Support\ProductionDebugGuard;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
@@ -117,6 +118,14 @@ class AppServiceProvider extends ServiceProvider
         // Scraping credit ledger (deamon-scraper worker): per-IP ceiling before the token check.
         RateLimiter::for('scraper-api', static fn (Request $request): Limit => Limit::perMinute((int) config('scraper.api_per_minute', 600))
             ->by('scraper-api:'.$request->ip()));
+
+        // Customer host, pages without sign-in (mailbox password link). An office shares one IP.
+        RateLimiter::for('mail-portal-open', static fn (Request $request): Limit => Limit::perMinute($request->isMethodSafe() ? 60 : 20)
+            ->by('mail-portal-open:'.($request->isMethodSafe() ? 'read:' : 'write:').$request->ip())
+            ->response(static fn (Request $request, array $headers): Response => response()->view('mail-portal.message', [
+                'title' => 'Çok fazla deneme yapıldı',
+                'text' => 'Bir dakika bekleyip sayfayı yeniden açın.',
+            ], 429, $headers)));
 
         // CoMail webmail SSO redeem (called by the webmail server).
         RateLimiter::for('comail-sso', static fn (Request $request): Limit => Limit::perMinute(30)

@@ -26,6 +26,7 @@ use App\Services\Comail\MailcowClient;
 use App\Services\Comail\MailcowException;
 use App\Services\Hostinger\HostingerMailClient;
 use App\Services\Hostinger\HostingerMailException;
+use App\Services\MailCustomers\MailPasswordLinks;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -59,6 +60,7 @@ class SiteComailController extends Controller
         private readonly ComailWebmailHost $webmailHost,
         private readonly ComailMailboxService $mailboxes,
         private readonly ComailCollector $collector,
+        private readonly MailPasswordLinks $passwordLinks,
     ) {}
 
     // ── Overview ────────────────────────────────────────────────────────
@@ -245,6 +247,8 @@ class SiteComailController extends Controller
                 filter_var($data['send_welcome'] ?? true, FILTER_VALIDATE_BOOLEAN),
             );
 
+            // A link made for an earlier mailbox of this name must not open the new one.
+            $this->passwordLinks->cancel($address);
             $this->audit($site, $request, 'comail.mailbox_created', ['address' => $address, 'quota_mb' => $created['quota_mb'], 'welcome_mail' => $created['welcome_mail']]);
 
             return $this->ok($this->mailboxRow($created['row']), 201, 'mailbox');
@@ -292,6 +296,9 @@ class SiteComailController extends Controller
             $username = (string) $mailbox['username'];
             if ($attributes !== []) {
                 $directory->client->editMailbox($username, $attributes);
+                if (isset($attributes['password'])) {
+                    $this->passwordLinks->cancel($username);
+                }
                 $this->audit($site, $request, 'comail.mailbox_updated', [
                     'address' => $username,
                     'changed' => $changed,
@@ -307,6 +314,7 @@ class SiteComailController extends Controller
         return $this->run($request, function (Site $site, ComailDirectory $directory) use ($request, $address): JsonResponse {
             $mailbox = $this->ownedMailbox($directory, $address);
             $directory->client->deleteMailbox((string) $mailbox['username']);
+            $this->passwordLinks->cancel((string) $mailbox['username']);
             $this->audit($site, $request, 'comail.mailbox_deleted', ['address' => (string) $mailbox['username']]);
 
             return $this->ok([]);
@@ -386,6 +394,9 @@ class SiteComailController extends Controller
                     continue;
                 }
 
+                if (in_array($action, [ComailMailboxActions::DELETE, ComailMailboxActions::PASSWORD], true)) {
+                    $this->passwordLinks->cancel($username);
+                }
                 if ($quotaMb !== null) {
                     // The next row's storage check must see this box's new quota.
                     $directory->rememberQuota($username, $quotaMb);
@@ -424,6 +435,22 @@ class SiteComailController extends Controller
                 'bulk' => true,
             ]],
         };
+    }
+
+    /**
+     * `POST /mailboxes/{address}/password-link`: a one-time link with which the mailbox's user
+     * sets the password. The url is in this response only. Every refusal carries an `error`
+     * code: the CMS reads a 404 without one as a Plane that does not know this endpoint.
+     */
+    public function passwordLink(Request $request, string $address): JsonResponse
+    {
+        return $this->run($request, function (Site $site, ComailDirectory $directory) use ($request, $address): JsonResponse {
+            $username = strtolower((string) $this->ownedMailbox($directory, $address)['username']);
+            $link = $this->passwordLinks->create($site, $username, 'cms');
+            $this->audit($site, $request, 'comail.password_link_created', ['address' => $username, 'expires_at' => $link['expires_at']]);
+
+            return $this->ok($link, 201)->header('Cache-Control', 'no-store');
+        });
     }
 
     // ── Auto-reply ──────────────────────────────────────────────────────

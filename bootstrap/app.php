@@ -4,8 +4,10 @@ use App\Http\Controllers\Internal\WatchListController;
 use App\Http\Controllers\Mcp\McpController;
 use App\Http\Middleware\AuthenticateMcpToken;
 use App\Http\Middleware\ConvertOpsAjaxRedirect;
+use App\Http\Middleware\MailPortalHeaders;
 use App\Http\Middleware\RestrictOpsByIp;
 use App\Http\Middleware\SetOpsLocale;
+use App\Services\MailCustomers\MailPortal;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -57,6 +59,12 @@ return Application::configure(basePath: dirname(__DIR__))
             // Deamon MCP gateway for customers' ChatGPT: OAuth + proxy (docs/modules/deamon-mcp-gateway.md).
             Route::group([], base_path('routes/deamon-mcp.php'));
 
+            // Customer host (posta.codron.co): mailbox password links, screen of mail-only customers.
+            if (MailPortal::host() !== '') {
+                Route::domain(MailPortal::host())
+                    ->group(base_path('routes/mail-portal.php'));
+            }
+
             // MCP for AI agents: bearer token, no session/CSRF (docs/modules/mcp.md).
             Route::match(['GET', 'POST', 'DELETE'], 'mcp', McpController::class)
                 ->middleware(['throttle:mcp', AuthenticateMcpToken::class])
@@ -81,6 +89,12 @@ return Application::configure(basePath: dirname(__DIR__))
             RestrictOpsByIp::class,
             SetOpsLocale::class,
             ConvertOpsAjaxRedirect::class,
+        ]);
+
+        // No session, no cookie: pages whose proof is the link itself.
+        $middleware->group('mail-portal-open', [
+            MailPortalHeaders::class,
+            'throttle:mail-portal-open',
         ]);
 
         $middleware->alias([

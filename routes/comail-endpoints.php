@@ -35,6 +35,7 @@ Route::post('/mailboxes', [SiteComailController::class, 'storeMailbox']);
 Route::post('/mailboxes/bulk', [SiteComailController::class, 'bulkMailboxes']);
 Route::patch('/mailboxes/{address}', [SiteComailController::class, 'updateMailbox']);
 Route::delete('/mailboxes/{address}', [SiteComailController::class, 'destroyMailbox']);
+Route::post('/mailboxes/{address}/password-link', [SiteComailController::class, 'passwordLink']);
 Route::get('/mailboxes/{address}/autoreply', [SiteComailController::class, 'autoreply']);
 Route::put('/mailboxes/{address}/autoreply', [SiteComailController::class, 'updateAutoreply']);
 Route::post('/mailboxes/{address}/webmail-login', [SiteComailController::class, 'webmailLogin']);
