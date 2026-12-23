@@ -1,6 +1,11 @@
 # Mail-only customers
 
-Status: design, waiting for Emin's approval (panel, 2026-12-23). No code yet.
+Status: approved by Emin (panel, 2026-12-23), with two changes that win over anything older below:
+
+- The customer's manager may add and delete mailboxes, within the package limits.
+- A customer with a Deamon site manages mail in the CMS (E-posta module); one without it uses `posta.codron.co`. Both offer the same features, one to one. So the customer screen also has bulk actions, autoreply, spam filter, quarantine, DMARC, aliases, catch-all and outgoing copies, domains and DNS, IMAP migration, package orders and webmail login, and the CMS gets the password reset link.
+
+Plan: [2026-12-23-mail-only-customers-plan.md](2026-12-23-mail-only-customers-plan.md).
 
 ## Why
 
@@ -16,8 +21,8 @@ Some customers only want corporate mail on their own domain. They must show up i
 ## Not in this version
 
 - Turning a mail-only customer into a Deamon site (the record stays compatible with it).
-- Package purchase from the customer screen. Packages and prices are the Super Admin's decision; a customer without one shows "no package chosen" and cannot be created silently on the default.
-- Outgoing copies (customer's own choice in the CMS, KVKK), spam settings, quarantine, migrations.
+- Site SMTP credentials on the customer screen: they exist for a site's own SMTP settings.
+- New packages or prices: they stay the Super Admin's decision. A customer cannot be created silently on the default package. Orders use the existing billing with the prices set there; a package without a price cannot be bought.
 
 ## Approaches
 
