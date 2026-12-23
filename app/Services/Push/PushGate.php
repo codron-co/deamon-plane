@@ -77,7 +77,7 @@ final class PushGate
             default => throw new PushException('not_configured', 503),
         };
 
-        $slot = $this->slot();
+        $slots = $this->slots($site);
         try {
             $row = $this->claim($site, $send);
             if ($row === null) {
@@ -93,7 +93,9 @@ final class PushGate
 
             return $this->finish($row, $rows, $send->platform);
         } finally {
-            $slot->release();
+            foreach ($slots as $slot) {
+                $slot->release();
+            }
         }
     }
 
@@ -228,19 +230,35 @@ final class PushGate
 
     /**
      * A call may hold a PHP process for some 20 seconds while Apple or Google is slow. Only a few
-     * at a time, so the panel and the other site APIs always have processes left.
+     * at a time, so the panel and the other site APIs always have processes left, and never all of
+     * them for one site.
+     *
+     * @return list<Lock>
      *
      * @throws PushException
      */
-    private function slot(): Lock
+    private function slots(Site $site): array
     {
-        for ($i = 0; $i < max(1, (int) config('ops.push.concurrent_sends', 4)); $i++) {
-            $lock = Cache::lock('push:slot:'.$i, self::RUN_SECONDS);
+        $own = $this->freeSlot('push:slot:site:'.$site->id.':', (int) config('ops.push.concurrent_sends_per_site', 2));
+        $shared = $own === null ? null : $this->freeSlot('push:slot:', (int) config('ops.push.concurrent_sends', 4));
+        if ($own === null || $shared === null) {
+            $own?->release();
+
+            throw new PushException('rate_limited', 429, 5);
+        }
+
+        return [$own, $shared];
+    }
+
+    private function freeSlot(string $prefix, int $count): ?Lock
+    {
+        for ($i = 0; $i < max(1, $count); $i++) {
+            $lock = Cache::lock($prefix.$i, self::RUN_SECONDS);
             if ($lock->get()) {
                 return $lock;
             }
         }
 
-        throw new PushException('rate_limited', 429, 5);
+        return null;
     }
 }
