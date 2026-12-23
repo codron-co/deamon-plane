@@ -170,7 +170,7 @@ class PushProvidersTest extends PushTestCase
         return [
             'unregistered' => [self::google(404, 'NOT_FOUND', 'UNREGISTERED'), 'gone', 'gone'],
             'unknown project' => [self::google(404, 'NOT_FOUND'), 'misconfigured', 'failed'],
-            'token of another project' => [self::google(403, 'PERMISSION_DENIED', 'SENDER_ID_MISMATCH'), 'misconfigured', 'failed'],
+            'token of another project' => [self::google(403, 'PERMISSION_DENIED', 'SENDER_ID_MISMATCH'), 'failed', 'failed'],
             'no permission' => [self::google(403, 'PERMISSION_DENIED'), 'misconfigured', 'failed'],
             'access withdrawn' => [self::google(401, 'UNAUTHENTICATED'), 'retry', 'retry'],
             'quota' => [self::google(429, 'RESOURCE_EXHAUSTED', 'QUOTA_EXCEEDED'), 'retry', 'retry'],
@@ -179,7 +179,7 @@ class PushProvidersTest extends PushTestCase
             'bad token' => [self::google(400, 'INVALID_ARGUMENT', 'INVALID_ARGUMENT', 'The registration token is not a valid FCM registration token'), 'gone', 'gone'],
             'bad token by field' => [self::google(400, 'INVALID_ARGUMENT', null, 'Invalid registration token', 'message.token'), 'gone', 'gone'],
             'bad request' => [self::google(400, 'INVALID_ARGUMENT', 'INVALID_ARGUMENT', 'Invalid value', 'message.android.ttl'), 'failed', 'gone'],
-            'wrong package' => [self::google(400, 'INVALID_ARGUMENT', 'INVALID_ARGUMENT', 'The registration token does not match the restricted package name'), 'misconfigured', 'gone'],
+            'wrong package' => [self::google(400, 'INVALID_ARGUMENT', 'INVALID_ARGUMENT', 'The registration token does not match the restricted package name'), 'failed', 'gone'],
         ];
     }
 
