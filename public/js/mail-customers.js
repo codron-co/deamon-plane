@@ -111,6 +111,19 @@
             document.dispatchEvent(new CustomEvent("ops:ajax-success", { detail: { form: source, payload: { refresh_list: true } } }));
         };
 
+        // A write in the panel changes the counts beside it. Plane measures them after
+        // it has answered, so the column is read a moment later.
+        let measured = 0;
+        holder.addEventListener("mail-panel:changed", function () {
+            window.clearTimeout(measured);
+            measured = window.setTimeout(function () {
+                const source = root.querySelector("[data-ops-list-region] form");
+                if (source && !root.querySelector("[data-ops-list-region] details[open]")) {
+                    refreshSide(source);
+                }
+            }, 1500);
+        });
+
         root.addEventListener("submit", async function (event) {
             const source = event.target;
             if (!source.matches("[data-mail-invite]")) {

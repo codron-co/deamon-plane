@@ -315,7 +315,11 @@
             } finally {
                 window.clearTimeout(timer);
             }
-            if (response.ok && (response.status === 204 || (json && json.ok !== false))) return json || {};
+            if (response.ok && (response.status === 204 || (json && json.ok !== false))) {
+                // The page around the panel shows counts of its own.
+                if (method !== 'GET') root.dispatchEvent(new CustomEvent('mail-panel:changed', { bubbles: true }));
+                return json || {};
+            }
 
             const own = json && json.ok === false && typeof json.message === 'string' ? json.message : null;
             const code = json && typeof json.error === 'string' ? json.error : '';
@@ -894,7 +898,7 @@
             if (mailDomains(overview).length === 0) return ['Önce bir alan adı eklenmeli.', 'alan-adlari', 'Alan adları'];
             if (overview.domains.some((row) => row.shared)) return null;
             if (overview.usage.mailboxes >= overview.package.mailbox_limit) return ['Paketinizdeki ' + number(overview.package.mailbox_limit) + ' kutunun tamamı kullanılıyor.', 'paket', 'Paketi yükselt'];
-            if (quotaMax(overview) < 1) return ['Paketinizin alanı kutulara dağıtıldı. Bir kutunun alanını küçültün ya da paketi yükseltin.', 'paket', 'Paketi yükselt'];
+            if (quotaMax(overview) < 1) return ['Paketin alanı kutulara dağıtıldı. Bir kutunun alanını küçültün ya da paketi yükseltin.', 'paket', 'Paketi yükselt'];
             return null;
         }
 
