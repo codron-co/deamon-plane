@@ -448,7 +448,9 @@ class MailCustomerOpsTest extends TestCase
         $this->assertStringContainsString('/sifre/', $created['once']['password_links'][0]['url']);
         $site = Site::mailOnly()->sole();
 
+        config(['app.url' => 'https://plane.example']);
         $list = $this->tool('list_mail_customers', ['q' => 'ajan']);
+        $this->assertSame('https://plane.example/mail-customers/'.$site->id, $list['customers'][0]['url']);
         $this->assertSame(['ajan.test'], array_column($list['customers'], 'domain'));
         $this->assertContains($this->package->slug, array_column($list['packages'], 'slug'));
         $this->assertSame('open', $this->tool('get_mail_customer', ['customer' => 'ajan.test'])['customer']['state']);

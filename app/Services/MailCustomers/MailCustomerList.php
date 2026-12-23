@@ -122,7 +122,8 @@ final class MailCustomerList
                 'dns' => $row->dns_checked_at === null ? null : $row->dnsSummary(),
                 'last_error' => $row->last_error,
             ])->all(),
-            'url' => $site->opsUrl(),
+            // Not from the request: an agent tool runs the route on an internal one (localhost).
+            'url' => rtrim((string) config('app.url'), '/').route('ops.mail-customers.show', $site, false),
         ];
     }
 }
