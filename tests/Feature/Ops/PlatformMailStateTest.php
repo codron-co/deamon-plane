@@ -3,6 +3,7 @@
 namespace Tests\Feature\Ops;
 
 use App\Enums\OpsRole;
+use App\Enums\SiteStatus;
 use App\Models\PlatformMailSetting;
 use App\Models\Site;
 use App\Models\User;
@@ -89,6 +90,20 @@ class PlatformMailStateTest extends TestCase
             ->assertOk()
             ->assertSee(trans('platform_mail.state.push_failed', ['count' => 1], 'tr'), false)
             ->assertSee('status-error', false);
+    }
+
+    public function test_an_archived_site_is_not_a_failed_push_and_the_others_are_named(): void
+    {
+        $this->readySettings(pushed: true);
+        $failed = ['platform_mail_push_failed_at' => now()->subMinutes(3), 'platform_mail_push_error' => 'http_404'];
+        Site::factory()->create($failed + ['name' => 'Kapanan Site', 'status' => SiteStatus::Archived]);
+        $this->assertSame(PlatformMailState::ACTIVE, PlatformMailState::current()->key);
+
+        Site::factory()->create($failed + ['name' => 'Yanıtsız Site', 'status' => SiteStatus::Active]);
+        $state = PlatformMailState::current();
+        $this->assertSame(1, $state->failedSites);
+        $this->assertStringContainsString('Yanıtsız Site', $state->hint());
+        $this->assertStringNotContainsString('Kapanan Site', $state->hint());
     }
 
     public function test_a_pushed_and_accepted_configuration_reads_as_active(): void
