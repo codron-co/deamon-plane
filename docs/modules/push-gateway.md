@@ -12,7 +12,7 @@ Two screens, both readable by everybody signed in, both changed only by a Super 
 `site_mobile_apps`, one row a site: iOS bundle, Apple team, Android package, SHA-256 signing fingerprints, supported tabs (`shop`, `favorites`, `counter`, `cart`, `info`, `account`), push on/off and the keys it uses (Apple live, Apple test, Google).
 
 - The app a site sends to is read from this row only. An app id in a request is ignored.
-- The same bundle or package on a second site is refused, because both sites could then notify its users. For a test site a Super Admin ticks the permission box (`allow_shared`).
+- The same bundle or package on a second site is refused, because both sites could then notify its users. For a test site a Super Admin ticks the permission box (`allow_shared`); over MCP it is the separate tool `share_site_app` (`danger` token, `confirmed: true`). The audit row holds `allow_shared` and `shared_with`.
 - An Apple key must belong to the Apple team in the record.
 
 Saving sends the identity to the CMS: `POST /internal/control/v1/site-app/configure` with `ios_bundle_id`, `apple_team_id`, `android_package`, `android_sha256`, `supported_tabs`. All five go every time; `null` clears one. Keys and the push switch are not sent. The outcome is shown on the card and can be repeated there. A CMS without this endpoint answers 404 (`cms_too_old`); after every finished deploy `ConfigureSiteAppJob` sends a record the CMS does not hold yet, so an updated site gets it by itself.
@@ -35,7 +35,7 @@ Audit: `push_gateway.key_added`, `.key_replaced`, `.key_deleted`, `.paused`, `.r
 
 ## Site API
 
-Prefix `/internal/site/v1/push`. Order: IP ceiling, body limit (256 KB), site signature, 120 calls a minute per site. The signature does not cover the address, so the body names its `purpose`.
+Prefix `/internal/site/v1/push`. Order: body limit (256 KB), site signature, 120 calls a minute per site. Sites share IP addresses, so signed requests have no ceiling per IP. Requests with a wrong signature are counted per IP, whatever site they claim to be: after 60 a minute they get 429, and a correctly signed one still passes. The signature does not cover the address, so the body names its `purpose`.
 
 `POST /status`, body `{"purpose":"push.status"}`:
 
@@ -88,7 +88,7 @@ Device tokens and texts are neither stored nor logged. `push_daily_counts` has n
 
 ### Limits
 
-`config/ops.php` → `push`: `site_per_minute`, `ip_per_minute`, `concurrent_sends`. A call can hold a PHP process for some 20 seconds when Apple or Google is slow, so only 4 sends run at once; the next one gets `rate_limited` with 5 seconds.
+`config/ops.php` → `push`: `site_per_minute`, `forged_per_minute`, `concurrent_sends`, `concurrent_sends_per_site`. A call can hold a PHP process for some 20 seconds when Apple or Google is slow, so only 4 sends run at once and only 2 of one site; the next one gets `rate_limited` with 5 seconds.
 
 ## Apple
 
@@ -96,6 +96,6 @@ HTTP/2, one ES256 token for every process, used for 45 minutes and never renewed
 
 ## Google
 
-HTTP v1. The access token is kept encrypted in the cache. `data.url` and `data.nid` are strings. `restricted_package_name` is the package of the record, so Google refuses a token of another app. `UNREGISTERED` → `gone`; 429 and 5xx → `retry`; refused account, unknown project, `SENDER_ID_MISMATCH` → `misconfigured` (or `failed` for that device when others in the call got through).
+HTTP v1. The access token is kept encrypted in the cache. `data.url` and `data.nid` are strings. `restricted_package_name` is the package of the record, so Google refuses a token of another app. `UNREGISTERED` → `gone`; 429 and 5xx → `retry`; refused account or unknown project → `misconfigured` (or `failed` for that device when others in the call got through). `SENDER_ID_MISMATCH` and a token of another package → `failed`, only that device.
 
 `INVALID_ARGUMENT` can mean a bad token or a bad request. It counts as `gone` only when another device of the same call got the message (the request was fine) or when Google names the token as the invalid part. Otherwise it is `failed`, so a mistake of ours never deletes devices.
