@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\CmsSitesScope;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -65,7 +66,7 @@ class MailPackage extends Model
 
     public function sites(): HasMany
     {
-        return $this->hasMany(Site::class);
+        return $this->hasMany(Site::class)->withoutGlobalScope(CmsSitesScope::class);
     }
 
     public function subscriptions(): HasMany

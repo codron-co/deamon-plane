@@ -137,6 +137,18 @@ class CoolifyFleetImporter
             );
         }
 
+        if ($existing === null && $host !== null && Site::mailCustomerHolding($host) instanceof Site) {
+            return $this->skipRow(
+                $app,
+                $host,
+                $repoDisplay,
+                'mail-only customer owns this domain',
+                $flags,
+                $dockerfile,
+                $needsReview,
+            );
+        }
+
         if ($existing === null && $this->trashedOccupies($app->uuid, $host)) {
             return $this->skipRow(
                 $app,
@@ -313,6 +325,10 @@ class CoolifyFleetImporter
             return false;
         }
 
+        if (Site::mailCustomerHolding($host) instanceof Site) {
+            return true;
+        }
+
         $byDomain = Site::query()->where('primary_domain', $host)->first()
             ?? SiteDomain::query()->where('domain', $host)->first()?->site;
 
@@ -325,7 +341,7 @@ class CoolifyFleetImporter
 
     private function trashedOccupies(string $uuid, ?string $host): bool
     {
-        return Site::onlyTrashed()
+        return Site::withMail()->onlyTrashed()
             ->where(function ($query) use ($uuid, $host): void {
                 if ($uuid !== '') {
                     $query->where('coolify_app_uuid', $uuid);
@@ -372,7 +388,7 @@ class CoolifyFleetImporter
         $candidate = $slug;
         $i = 2;
 
-        while (Site::withTrashed()->where('slug', $candidate)->exists()) {
+        while (Site::withMail()->withTrashed()->where('slug', $candidate)->exists()) {
             $candidate = substr($slug, 0, 60).'-'.$i;
             $i++;
         }

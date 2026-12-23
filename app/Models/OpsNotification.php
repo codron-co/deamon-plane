@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\CmsSitesScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
@@ -50,7 +51,7 @@ class OpsNotification extends Model
      */
     public function site(): BelongsTo
     {
-        return $this->belongsTo(Site::class)->withTrashed();
+        return $this->belongsTo(Site::class)->withoutGlobalScope(CmsSitesScope::class)->withTrashed();
     }
 
     /**

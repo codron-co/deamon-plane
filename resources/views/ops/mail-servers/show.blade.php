@@ -68,7 +68,7 @@
                         <tbody>
                             @foreach ($comailDomains as $row)
                                 <tr>
-                                    <td>@if ($row->site)<a href="{{ route('ops.sites.show', $row->site) }}#site-comail">{{ $row->site->name }}</a>@endif</td>
+                                    <td>@if ($siteUrl = $row->site?->opsUrl('#site-comail'))<a href="{{ $siteUrl }}">{{ $row->site->name }}</a>@else{{ $row->site?->name }}@endif</td>
                                     <td>{{ $row->domain }}</td>
                                     <td><span class="status-chip">{{ __('mail.comail.statuses.'.$row->status) }}</span></td>
                                     <td><span class="status-chip">{{ $row->mxActive() ? __('mail.comail.mx_active') : __('mail.comail.mx_waiting') }}</span></td>

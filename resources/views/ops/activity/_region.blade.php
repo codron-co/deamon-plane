@@ -59,7 +59,7 @@
                         <td class="muted">{{ $row->actorName() }}</td>
                         <td>
                             @if ($row->site)
-                                <a href="{{ route('ops.sites.show', $row->site) }}">{{ $row->site->name }}</a>
+                                @if ($siteUrl = $row->site->opsUrl())<a href="{{ $siteUrl }}">{{ $row->site->name }}</a>@else{{ $row->site->name }}@endif
                             @else
                                 <span class="muted">{{ __('ops.none') }}</span>
                             @endif

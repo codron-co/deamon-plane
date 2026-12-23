@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Ops;
 
+use App\Models\Site;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateFleetDomainRequest extends FormRequest
 {
@@ -17,7 +19,7 @@ class UpdateFleetDomainRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'site_id' => ['nullable', 'ulid', 'exists:sites,id'],
+            'site_id' => ['nullable', 'ulid', Rule::exists('sites', 'id')->where('kind', Site::KIND_CMS)],
         ];
     }
 }

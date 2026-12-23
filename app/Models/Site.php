@@ -10,6 +10,7 @@ use App\Enums\DeploymentStatus;
 use App\Enums\SiteImportance;
 use App\Enums\SiteStatus;
 use App\Jobs\RevokeComailSmtpPasswordsJob;
+use App\Models\Scopes\CmsSitesScope;
 use App\Services\Agent\AgentHealthReason;
 use App\Services\Agent\AgentHealthStatus;
 use App\Services\Agent\ControlPlaneAgentContract;
@@ -30,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Route;
 use LogicException;
 
 class Site extends Model
@@ -37,10 +39,17 @@ class Site extends Model
     /** @use HasFactory<SiteFactory> */
     use HasFactory, HasUlids, SoftDeletes;
 
+    /** A Deamon site: Coolify app, site agent, theme. */
+    public const KIND_CMS = 'cms';
+
+    /** A customer who only buys corporate mail; none of the CMS columns are used. */
+    public const KIND_MAIL = 'mail';
+
     /**
      * @var list<string>
      */
     protected $fillable = [
+        'kind',
         'slug',
         'name',
         'primary_domain',
@@ -187,7 +196,12 @@ class Site extends Model
 
     protected static function booted(): void
     {
+        // Every query sees Deamon sites only; mail code asks for more with withMail().
+        static::addGlobalScope(new CmsSitesScope);
+
         static::creating(function (Site $site): void {
+            $site->kind ??= self::KIND_CMS;
+
             if ($site->status === null) {
                 $site->status = SiteStatus::Draft;
             }
@@ -203,7 +217,9 @@ class Site extends Model
         static::deleting(function (Site $site): void {
             if ($site->isForceDeleting()) {
                 RevokeComailSmtpPasswordsJob::dispatchForPurge($site);
-                app(AutomationMarket::class)->siteIsGoing($site);
+                if (! $site->isMailOnly()) {
+                    app(AutomationMarket::class)->siteIsGoing($site);
+                }
             }
         });
 
@@ -214,6 +230,11 @@ class Site extends Model
 
             if ($site->desired_channel instanceof Channel) {
                 Channel::assertAllowed($site->desired_channel);
+            }
+
+            // A mail customer has no agent, health or app: its verdicts stay clear.
+            if ($site->isMailOnly()) {
+                return;
             }
 
             // ADR-10: stamp the list-filter columns on the same save as the
@@ -234,6 +255,62 @@ class Site extends Model
                 SiteFilterVerdict::applyApp($site);
             }
         });
+    }
+
+    /**
+     * Deamon sites and mail-only customers.
+     *
+     * @return Builder<Site>
+     */
+    public static function withMail(): Builder
+    {
+        return self::query()->withoutGlobalScope(CmsSitesScope::class);
+    }
+
+    /**
+     * Mail-only customers.
+     *
+     * @return Builder<Site>
+     */
+    public static function mailOnly(): Builder
+    {
+        return self::withMail()->where((new self)->qualifyColumn('kind'), self::KIND_MAIL);
+    }
+
+    public function isMailOnly(): bool
+    {
+        return $this->kind === self::KIND_MAIL;
+    }
+
+    /**
+     * The mail-only customer (archived included) that owns a host: its primary
+     * domain or one of its CoMail domains. Mail customers have no `site_domains` rows.
+     */
+    public static function mailCustomerHolding(string $host): ?self
+    {
+        $host = strtolower(trim($host));
+        if ($host === '') {
+            return null;
+        }
+
+        return self::mailOnly()
+            ->withTrashed()
+            ->where(static fn (Builder $query): Builder => $query
+                ->where('primary_domain', $host)
+                ->orWhereHas('comailDomains', static fn (Builder $domains): Builder => $domains->where('domain', $host)))
+            ->first();
+    }
+
+    /**
+     * Detail page in the ops panel; null for a mail customer while its page does not exist.
+     */
+    public function opsUrl(string $fragment = ''): ?string
+    {
+        if (! $this->isMailOnly()) {
+            return route('ops.sites.show', $this).$fragment;
+        }
+
+        return Route::has('ops.mail-customers.show') ? route('ops.mail-customers.show', $this) : null;
     }
 
     public function coolifyConnection(): BelongsTo

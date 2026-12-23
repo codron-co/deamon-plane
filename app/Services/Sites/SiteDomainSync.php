@@ -141,7 +141,8 @@ class SiteDomainSync
                 || Site::query()
                     ->where('primary_domain', $host)
                     ->where('id', '!=', $site->id)
-                    ->exists();
+                    ->exists()
+                || Site::mailCustomerHolding($host) instanceof Site;
 
             if (! $taken) {
                 continue;

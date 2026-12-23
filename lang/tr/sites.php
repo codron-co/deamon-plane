@@ -610,6 +610,7 @@ return [
         'domain' => 'Domain',
         'domain_hint' => 'Birincil hostname. www Cloudflare ve Coolify’e otomatik eklenir.',
         'aliases' => 'Ek domain’ler',
+        'mail_customer_owner' => ':value “:site” mail müşterisine ait. Önce o müşterinin alan adını kaldırın.',
         'archived_owner' => ':value arşivdeki ":site" sitesine ait. Önce o siteyi geri yükleyin veya kalıcı silin.',
         'domain_primary_locked' => 'Birincil domain ve www kardeşi kaldırılamaz. Önce birincil domaini değiştirin.',
         'domain_redirect_invalid' => 'Yalnız bu sitenin ek alan adı (birincil ve geçici önizleme değil) birincile yönlendirilebilir.',

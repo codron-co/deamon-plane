@@ -163,7 +163,7 @@ class MailBilling
                 'canceled_at' => null,
             ])->save();
 
-            Site::query()->whereKey($locked->site_id)->update(['mail_package_id' => $package->id]);
+            Site::withMail()->whereKey($locked->site_id)->update(['mail_package_id' => $package->id]);
 
             $payload = $provider['provider_payload'] ?? null;
             $locked->forceFill([
@@ -193,7 +193,7 @@ class MailBilling
 
         ApplyComailPackageJob::dispatch((string) $paid->site_id);
 
-        $site = Site::withTrashed()->find($paid->site_id);
+        $site = Site::withMail()->withTrashed()->find($paid->site_id);
         if ($site instanceof Site) {
             $this->audit($site, 'comail.order_paid', [
                 'order_id' => $paid->id,
@@ -331,7 +331,7 @@ class MailBilling
                 $subscription->forceFill(['status' => MailSubscription::STATUS_EXPIRED])->save();
 
                 // Only when the site still runs on this subscription's package (ops may have set another one).
-                Site::query()
+                Site::withMail()
                     ->whereKey($subscription->site_id)
                     ->where('mail_package_id', $subscription->mail_package_id)
                     ->update(['mail_package_id' => null]);
@@ -403,6 +403,10 @@ class MailBilling
         if (is_string($agentHost)) {
             $hosts[] = strtolower($agentHost);
         }
+        // A mail-only customer orders on the customer screen, not on a site of its own.
+        if ($site->isMailOnly() && filled(config('ops.mail_portal.host'))) {
+            $hosts[] = strtolower((string) config('ops.mail_portal.host'));
+        }
 
         $out = [];
         foreach ($hosts as $host) {
@@ -467,7 +471,7 @@ class MailBilling
      */
     public function auditOrder(MailOrder $order, string $action, array $after, ?User $actor, ?string $ip, string $source): void
     {
-        $site = Site::withTrashed()->find($order->site_id);
+        $site = Site::withMail()->withTrashed()->find($order->site_id);
         if (! $site instanceof Site) {
             return;
         }
@@ -497,7 +501,7 @@ class MailBilling
 
     private function auditSubscription(MailSubscription $subscription, string $action): void
     {
-        $site = Site::withTrashed()->find($subscription->site_id);
+        $site = Site::withMail()->withTrashed()->find($subscription->site_id);
         if ($site instanceof Site) {
             $this->audit($site, $action, [
                 'subscription_id' => $subscription->id,

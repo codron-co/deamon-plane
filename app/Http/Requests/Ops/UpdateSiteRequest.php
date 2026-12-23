@@ -8,6 +8,7 @@ use App\Http\Requests\Ops\Concerns\ValidatesSiteDomains;
 use App\Models\Site;
 use App\Models\SiteTag;
 use App\Rules\NotHeldByArchivedSite;
+use App\Rules\NotHeldByMailCustomer;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -60,6 +61,7 @@ class UpdateSiteRequest extends FormRequest
                 'max:255',
                 'regex:'.$this->hostnamePattern(),
                 NotHeldByArchivedSite::host($siteId),
+                new NotHeldByMailCustomer,
                 Rule::unique('sites', 'primary_domain')->whereNull('deleted_at')->ignore($siteId),
                 // Any host this site already owns (an alias, its www) may become the primary;
                 // ignoring only the current primary row blocked the swap with "taken".
@@ -75,6 +77,7 @@ class UpdateSiteRequest extends FormRequest
                 'distinct',
                 'regex:'.$this->hostnamePattern(),
                 NotHeldByArchivedSite::host($siteId),
+                new NotHeldByMailCustomer,
                 Rule::unique('sites', 'primary_domain')->whereNull('deleted_at')->ignore($siteId),
                 Rule::unique('site_domains', 'domain')->where(
                     fn ($query) => $siteId ? $query->where('site_id', '!=', $siteId) : $query,

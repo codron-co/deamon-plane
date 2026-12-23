@@ -37,7 +37,7 @@ class ActivityController extends Controller
         $filters = ActivityFilters::from($request);
         $entries = $feed->paginate($filters);
         $actors = User::query()->orderBy('name')->get(['id', 'name']);
-        $sites = Site::query()->orderBy('name')->get(['id', 'name']);
+        $sites = Site::withMail()->orderBy('name')->get(['id', 'name']);
 
         return ListFragment::respond($request, 'ops.activity.index', 'ops.activity._region', [
             'entries' => $entries,
@@ -137,7 +137,7 @@ class ActivityController extends Controller
     private function subjectUrl(AuditLog $audit): ?string
     {
         return match ($audit->subject_type) {
-            Site::class => route('ops.sites.show', $audit->subject_id),
+            Site::class => $audit->subject instanceof Site ? $audit->subject->opsUrl() : route('ops.sites.show', $audit->subject_id),
             Theme::class => route('ops.themes.show', $audit->subject_id),
             MailServer::class => route('ops.mail-servers.show', $audit->subject_id),
             AutomationMarketListing::class => route('ops.automation-market.show', $audit->subject_id),

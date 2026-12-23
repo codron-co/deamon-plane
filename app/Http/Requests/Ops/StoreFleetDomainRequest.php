@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Ops;
 
+use App\Models\Site;
 use App\Rules\NotHeldByArchivedSite;
+use App\Rules\NotHeldByMailCustomer;
 use App\Services\Cloudflare\CloudflareHostname;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -26,9 +28,10 @@ class StoreFleetDomainRequest extends FormRequest
                 'max:255',
                 'regex:/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/',
                 NotHeldByArchivedSite::host(),
+                new NotHeldByMailCustomer,
                 Rule::unique('site_domains', 'domain'),
             ],
-            'site_id' => ['required', 'ulid', 'exists:sites,id'],
+            'site_id' => ['required', 'ulid', Rule::exists('sites', 'id')->where('kind', Site::KIND_CMS)],
         ];
     }
 

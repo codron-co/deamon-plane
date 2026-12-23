@@ -8,6 +8,7 @@ use App\Http\Requests\Ops\Concerns\ValidatesSiteDomains;
 use App\Models\Site;
 use App\Models\SiteTag;
 use App\Rules\NotHeldByArchivedSite;
+use App\Rules\NotHeldByMailCustomer;
 use App\Rules\SelectableSitePackage;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -53,9 +54,9 @@ class StoreSiteRequest extends FormRequest
             'site_package_id' => ['required', 'string', new SelectableSitePackage($this->user())],
             'slug' => ['required', 'string', 'min:2', 'max:64', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', NotHeldByArchivedSite::slug(), Rule::unique('sites', 'slug')->whereNull('deleted_at')],
             'name' => ['required', 'string', 'max:255'],
-            'domain' => ['required', 'string', 'max:255', 'regex:'.$this->hostnamePattern(), NotHeldByArchivedSite::host(), Rule::unique('sites', 'primary_domain')->whereNull('deleted_at'), Rule::unique('site_domains', 'domain')],
+            'domain' => ['required', 'string', 'max:255', 'regex:'.$this->hostnamePattern(), NotHeldByArchivedSite::host(), new NotHeldByMailCustomer, Rule::unique('sites', 'primary_domain')->whereNull('deleted_at'), Rule::unique('site_domains', 'domain')],
             'aliases' => ['nullable', 'array', 'max:20'],
-            'aliases.*' => ['nullable', 'string', 'max:255', 'distinct', 'regex:'.$this->hostnamePattern(), NotHeldByArchivedSite::host(), Rule::unique('sites', 'primary_domain')->whereNull('deleted_at'), Rule::unique('site_domains', 'domain')],
+            'aliases.*' => ['nullable', 'string', 'max:255', 'distinct', 'regex:'.$this->hostnamePattern(), NotHeldByArchivedSite::host(), new NotHeldByMailCustomer, Rule::unique('sites', 'primary_domain')->whereNull('deleted_at'), Rule::unique('site_domains', 'domain')],
             'channel' => ['required', 'string', Rule::in(config('ops.channels', []))],
             'notes' => ['nullable', 'string', 'max:5000'],
             'importance' => ['sometimes', 'nullable', 'string', Rule::in(SiteImportance::keys())],

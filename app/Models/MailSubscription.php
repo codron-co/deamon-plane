@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\CmsSitesScope;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -55,7 +56,7 @@ class MailSubscription extends Model
      */
     public function site(): BelongsTo
     {
-        return $this->belongsTo(Site::class);
+        return $this->belongsTo(Site::class)->withoutGlobalScope(CmsSitesScope::class);
     }
 
     /**

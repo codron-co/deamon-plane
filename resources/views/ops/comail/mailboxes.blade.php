@@ -115,7 +115,7 @@
                                     </td>
                                     <td>
                                         @if ($mailbox['site'])
-                                            <a href="{{ route('ops.sites.show', $mailbox['site']) }}#site-comail">{{ $mailbox['site']->name }}</a>
+                                            @if ($siteUrl = $mailbox['site']->opsUrl('#site-comail'))<a href="{{ $siteUrl }}">{{ $mailbox['site']->name }}</a>@else{{ $mailbox['site']->name }}@endif
                                         @else
                                             <span class="muted" data-comail-no-site>{{ __('comail.mailboxes.no_site') }}</span>
                                         @endif

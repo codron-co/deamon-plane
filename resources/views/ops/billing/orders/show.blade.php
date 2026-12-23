@@ -26,7 +26,7 @@
                 <dt>{{ __('billing.order.facts.site') }}</dt>
                 <dd>
                     @if ($order->site)
-                        <a href="{{ route('ops.sites.show', $order->site) }}#site-comail">{{ $order->site->name }}</a>
+                        @if ($siteUrl = $order->site->opsUrl('#site-comail'))<a href="{{ $siteUrl }}">{{ $order->site->name }}</a>@else{{ $order->site->name }}@endif
                     @else
                         {{ __('ops.none') }}
                     @endif

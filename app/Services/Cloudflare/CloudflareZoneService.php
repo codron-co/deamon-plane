@@ -155,10 +155,36 @@ class CloudflareZoneService
         return $zone;
     }
 
+    /**
+     * Mail-only customers store no zone id, so their domains are compared by name:
+     * without the zone their mail stops.
+     */
+    private function carriesMailCustomer(string $zoneName): bool
+    {
+        $zoneName = strtolower(rtrim($zoneName, '.'));
+        if ($zoneName === '') {
+            return false;
+        }
+
+        foreach (Site::mailOnly()->withTrashed()->with('comailDomains')->get() as $customer) {
+            foreach ([$customer->primary_domain, ...$customer->comailDomains->pluck('domain')] as $domain) {
+                $domain = strtolower((string) $domain);
+                if ($domain === $zoneName || str_ends_with($domain, '.'.$zoneName)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public function deleteZone(CloudflareSetting $settings, string $zoneId): void
     {
         $client = CloudflareClient::fromSettings($settings);
-        $this->requireZoneOnAccount($client, $settings, $zoneId);
+        $zone = $this->requireZoneOnAccount($client, $settings, $zoneId);
+        if ($this->carriesMailCustomer((string) ($zone['name'] ?? ''))) {
+            throw new CloudflareApiException(__('cloudflare.errors.zone_in_use'), 422);
+        }
         $client->deleteZone($zoneId);
 
         Site::query()->where('cloudflare_zone_id', $zoneId)->update([

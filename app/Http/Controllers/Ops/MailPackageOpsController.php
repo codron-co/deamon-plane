@@ -25,7 +25,7 @@ class MailPackageOpsController extends Controller
 
         return view('ops.mail-packages.index', [
             'packages' => MailPackage::query()->withCount('sites')->orderBy('sort')->orderBy('name')->get(),
-            'defaultSites' => Site::query()->whereNull('mail_package_id')->whereHas('comailDomains')->count(),
+            'defaultSites' => Site::withMail()->whereNull('mail_package_id')->whereHas('comailDomains')->count(),
             'canWrite' => $request->user()?->can('ops.write') ?? false,
             'canDanger' => $request->user()?->can('ops.danger') ?? false,
         ]);
@@ -134,7 +134,7 @@ class MailPackageOpsController extends Controller
      */
     private function reapply(MailPackage $package, bool $includeDefaultSites): void
     {
-        $query = Site::query()->whereHas('comailDomains')->where(function ($sites) use ($package, $includeDefaultSites): void {
+        $query = Site::withMail()->whereHas('comailDomains')->where(function ($sites) use ($package, $includeDefaultSites): void {
             $sites->where('mail_package_id', $package->id);
             if ($includeDefaultSites) {
                 $sites->orWhereNull('mail_package_id');

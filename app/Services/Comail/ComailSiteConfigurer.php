@@ -28,6 +28,11 @@ class ComailSiteConfigurer
 
     public function queue(Site $site): void
     {
+        // A mail-only customer has no CMS to configure.
+        if ($site->isMailOnly()) {
+            return;
+        }
+
         ConfigureSiteComailJob::dispatch((string) $site->id);
     }
 
@@ -62,7 +67,7 @@ class ComailSiteConfigurer
 
     public function sync(Site $site, bool $retryConnection = false): SiteMailConfigureResult
     {
-        if (! $site->hasAgentSecret()) {
+        if ($site->isMailOnly() || ! $site->hasAgentSecret()) {
             return SiteMailConfigureResult::needsSecret();
         }
 

@@ -609,6 +609,7 @@ return [
         'domain' => 'Domain',
         'domain_hint' => 'Primary hostname. www is added automatically on Cloudflare and Coolify.',
         'aliases' => 'Extra domains',
+        'mail_customer_owner' => ':value belongs to the mail customer ":site". Remove that customer\'s domain first.',
         'archived_owner' => ':value belongs to the archived site ":site". Restore or purge that site first.',
         'domain_primary_locked' => 'The primary domain and its www sibling cannot be removed. Change the primary first.',
         'domain_redirect_invalid' => 'Only an extra host of this site (not the primary, not the temporary preview) can redirect to the primary.',

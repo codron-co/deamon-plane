@@ -108,7 +108,7 @@ class CloudflareOpsController extends Controller
 
         // A site without its account silently falls back to the default one and
         // the next alias could open a zone there, replacing the site's zone and NS.
-        $inUse = Site::withTrashed()->where('cloudflare_setting_id', $account->id)->count();
+        $inUse = Site::withMail()->withTrashed()->where('cloudflare_setting_id', $account->id)->count();
         if ($inUse > 0) {
             return back()->with('error', __('cloudflare.errors.account_in_use', ['count' => $inUse]));
         }
@@ -308,7 +308,7 @@ class CloudflareOpsController extends Controller
         $zoneId = $this->cloudflareId($zone);
 
         // Deleting a zone a site still answers on takes that site's DNS down.
-        $inUse = Site::withTrashed()->where('cloudflare_zone_id', $zoneId)->count()
+        $inUse = Site::withMail()->withTrashed()->where('cloudflare_zone_id', $zoneId)->count()
             + SiteDomain::query()->where('cloudflare_zone_id', $zoneId)->count();
         if ($inUse > 0) {
             return back()->with('error', __('cloudflare.errors.zone_in_use'));

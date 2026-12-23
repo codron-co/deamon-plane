@@ -163,6 +163,7 @@ final class SiteSearchHosts
     private static function heldByAnotherSite(Site $site, string $host): bool
     {
         return SiteDomain::query()->where('domain', $host)->where('site_id', '!=', $site->id)->exists()
-            || Site::withTrashed()->where('primary_domain', $host)->whereKeyNot($site->id)->exists();
+            || Site::withTrashed()->where('primary_domain', $host)->whereKeyNot($site->id)->exists()
+            || Site::mailCustomerHolding($host) instanceof Site;
     }
 }

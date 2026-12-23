@@ -146,7 +146,7 @@ class MailServerOpsController extends Controller
             'sites' => $mailServer->sites()->with('mailBindings')->orderBy('name')->get(),
             'isComail' => $mailServer->provider === MailProvider::Mailcow,
             'comailDomains' => $mailServer->provider === MailProvider::Mailcow
-                ? SiteComailDomain::query()->with('site:id,name,slug')->orderBy('domain')->get()
+                ? SiteComailDomain::query()->with('site:id,name,slug,kind')->orderBy('domain')->get()
                 : collect(),
         ]);
     }

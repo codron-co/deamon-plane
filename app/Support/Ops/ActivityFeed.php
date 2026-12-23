@@ -279,7 +279,7 @@ class ActivityFeed
         }
         $sites = $siteIds->isEmpty()
             ? collect()
-            : Site::query()->whereIn('id', $siteIds->unique()->all())->get()->keyBy('id');
+            : Site::withMail()->whereIn('id', $siteIds->unique()->all())->get()->keyBy('id');
 
         return $items->map(function (object $item) use ($jobs, $deployments, $audits, $sites): ?ActivityRow {
             return match ((string) $item->kind) {

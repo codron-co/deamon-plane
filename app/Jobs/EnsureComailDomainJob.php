@@ -70,7 +70,7 @@ class EnsureComailDomainJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(ComailDomainProvisioner $provisioner, ComailDns $dns, ComailSiteConfigurer $configurer): void
     {
-        $site = Site::query()->find($this->siteId);
+        $site = Site::withMail()->find($this->siteId);
         if (! $site instanceof Site || ! MailServer::comail() instanceof MailServer) {
             return;
         }

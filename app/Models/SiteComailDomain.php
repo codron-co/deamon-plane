@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\CmsSitesScope;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -63,7 +64,7 @@ class SiteComailDomain extends Model
 
     public function site(): BelongsTo
     {
-        return $this->belongsTo(Site::class);
+        return $this->belongsTo(Site::class)->withoutGlobalScope(CmsSitesScope::class);
     }
 
     public function isActive(): bool

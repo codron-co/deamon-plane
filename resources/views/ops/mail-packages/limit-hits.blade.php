@@ -32,7 +32,7 @@
                         @php
                             $site = $hit['row']?->site;
                             $package = $site ? \App\Models\MailPackage::forSite($site) : null;
-                            $href = $site ? route('ops.sites.show', $site).'#site-comail' : null;
+                            $href = $site?->opsUrl('#site-comail');
                         @endphp
                         <tr data-limit-hit="{{ $hit['domain'] }}" @if ($href) data-href="{{ $href }}" tabindex="0" @endif>
                             <td>

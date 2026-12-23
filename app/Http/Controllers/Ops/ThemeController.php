@@ -23,6 +23,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 
 class ThemeController extends Controller
 {
@@ -238,7 +239,7 @@ class ThemeController extends Controller
         $this->authorize('update', $theme);
 
         $validated = $request->validate([
-            'site_id' => ['required', 'exists:sites,id'],
+            'site_id' => ['required', Rule::exists('sites', 'id')->where('kind', Site::KIND_CMS)],
         ]);
 
         $theme->allowedSites()->syncWithoutDetaching([$validated['site_id']]);

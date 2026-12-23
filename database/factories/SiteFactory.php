@@ -41,6 +41,17 @@ class SiteFactory extends Factory
         ]);
     }
 
+    /**
+     * A customer without a Deamon site: corporate mail only.
+     */
+    public function mailOnly(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'kind' => Site::KIND_MAIL,
+            'status' => SiteStatus::Active,
+        ]);
+    }
+
     public function channel(Channel $channel): static
     {
         return $this->state(fn (array $attributes) => [

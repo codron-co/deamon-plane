@@ -37,6 +37,12 @@ class SiteDomainReconciler
                 continue;
             }
 
+            if (Site::mailCustomerHolding($host) instanceof Site) {
+                $conflicts++;
+
+                continue;
+            }
+
             $site->domains()->create([
                 'domain' => $host,
                 'is_primary' => blank($site->primary_domain),

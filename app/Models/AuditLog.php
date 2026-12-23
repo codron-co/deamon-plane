@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\CmsSitesScope;
 use Database\Factories\AuditLogFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -79,7 +80,8 @@ class AuditLog extends Model
 
     public function subject(): MorphTo
     {
-        return $this->morphTo();
+        // Buffered by MorphTo and replayed on the subject's own query (also mail-only customers).
+        return $this->morphTo()->withoutGlobalScopes([CmsSitesScope::class]);
     }
 
     /**

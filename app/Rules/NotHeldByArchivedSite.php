@@ -52,7 +52,7 @@ final class NotHeldByArchivedSite implements ValidationRule
 
     private function archivedOwner(string $value): ?Site
     {
-        $sites = Site::onlyTrashed()
+        $sites = Site::withMail()->onlyTrashed()
             ->when($this->exceptSiteId !== null, fn ($query) => $query->whereKeyNot($this->exceptSiteId));
 
         if ($this->column === 'slug') {
@@ -70,7 +70,7 @@ final class NotHeldByArchivedSite implements ValidationRule
             ->first();
 
         return $row instanceof SiteDomain
-            ? Site::withTrashed()->find($row->site_id)
+            ? Site::withMail()->withTrashed()->find($row->site_id)
             : null;
     }
 }

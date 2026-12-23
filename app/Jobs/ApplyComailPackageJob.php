@@ -31,7 +31,7 @@ class ApplyComailPackageJob implements ShouldBeUniqueUntilProcessing, ShouldQueu
 
     public function handle(ComailDomainProvisioner $provisioner): void
     {
-        $site = Site::query()->find($this->siteId);
+        $site = Site::withMail()->find($this->siteId);
         if ($site instanceof Site) {
             $provisioner->applyLimits($site);
         }
