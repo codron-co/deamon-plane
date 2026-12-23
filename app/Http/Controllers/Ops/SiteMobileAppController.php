@@ -109,6 +109,8 @@ class SiteMobileAppController extends Controller
         }
 
         $teamId = array_key_exists('apple_team_id', $input) ? $input['apple_team_id'] : $app->apple_team_id;
+        // A team id that is not one gets its own message; the keys are not compared with it.
+        $teamId = is_string($teamId) && preg_match('/^[A-Z0-9]{10}$/D', $teamId) === 1 ? $teamId : null;
         $rules = [
             'ios_bundle_id' => ['nullable', 'string', 'max:155', 'regex:/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/D', $this->notShared($request, $app, $site, 'ios_bundle_id')],
             'apple_team_id' => ['nullable', 'string', 'regex:/^[A-Z0-9]{10}$/D'],
@@ -124,7 +126,7 @@ class SiteMobileAppController extends Controller
             $rules[$field] = ['nullable', 'string', $this->fittingKey($kind, $environment, $teamId)];
         }
 
-        $data = Validator::make($input, $rules, [], (array) __('site_app.fields'))->validateWithBag('site_app');
+        $data = Validator::make($input, $rules, ['regex' => __('ops.invalid_format')], (array) __('site_app.fields'))->validateWithBag('site_app');
         unset($data['allow_shared']);
         foreach (self::KEYS as $field => [$column]) {
             if (array_key_exists($field, $data)) {

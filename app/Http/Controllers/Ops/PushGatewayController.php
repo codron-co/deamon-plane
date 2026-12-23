@@ -119,7 +119,7 @@ class PushGatewayController extends Controller
     /** @return array{label: string} */
     private function label(Request $request): array
     {
-        return $request->validate(['label' => ['required', 'string', 'max:80', 'not_regex:/PRIVATE KEY/i']], [], (array) __('push_gateway.fields'));
+        return $request->validate(['label' => ['required', 'string', 'max:80', 'not_regex:/PRIVATE KEY/i']], ['not_regex' => __('ops.invalid_format')], (array) __('push_gateway.fields'));
     }
 
     /**
@@ -147,7 +147,7 @@ class PushGatewayController extends Controller
             'team_id' => ['required', 'string', 'regex:/^[A-Z0-9]{10}$/D'],
             'environment' => [$request->isMethod('POST') ? 'required' : 'nullable', Rule::in(PushCredential::ENVIRONMENTS)],
             'key_file' => ['required', 'file', 'max:'.self::MAX_KILOBYTES],
-        ], [], $names);
+        ], ['regex' => __('ops.invalid_format')], $names);
         $pem = trim(self::content($request->file('key_file')))."\n";
         if (ApnsKey::from($data['key_id'], $data['team_id'], $pem) === null) {
             throw ValidationException::withMessages(['key_file' => __('push_gateway.errors.key_file')]);

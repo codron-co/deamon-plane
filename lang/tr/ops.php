@@ -2,6 +2,7 @@
 
 return [
     'brand' => 'Plane',
+    'invalid_format' => ':attribute biçimi geçersiz.',
     'brand_sub' => 'Deamon ops',
     'nav' => [
         'primary' => 'Birincil',

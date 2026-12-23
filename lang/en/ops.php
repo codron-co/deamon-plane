@@ -2,6 +2,7 @@
 
 return [
     'brand' => 'Plane',
+    'invalid_format' => 'The format of :attribute is not valid.',
     'brand_sub' => 'Deamon ops',
     'nav' => [
         'primary' => 'Primary',

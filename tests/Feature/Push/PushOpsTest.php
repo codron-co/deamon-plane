@@ -183,6 +183,19 @@ class PushOpsTest extends PushTestCase
         $this->put(route('ops.sites.app.update', $site), ['android_package' => 'tr.example.android'])->assertSessionHasErrorsIn('site_app', 'android_package');
     }
 
+    public function test_a_wrong_team_id_is_told_once_and_not_as_another_team(): void
+    {
+        $this->actingAs($this->user(OpsRole::SuperAdmin));
+        $site = $this->site();
+        $key = $this->apnsCredential();
+
+        $this->from('/')->put(route('ops.sites.app.update', $site), [
+            'ios_bundle_id' => self::BUNDLE, 'apple_team_id' => 'x', 'apns_production_key' => $key->id, 'apns_sandbox_key' => $key->id,
+        ]);
+
+        $this->assertSame([__('ops.invalid_format', ['attribute' => __('site_app.fields.apple_team_id')])], session('errors')->getBag('site_app')->all());
+    }
+
     public function test_mcp_shares_an_app_only_with_danger_and_confirmation(): void
     {
         $this->fakePush();

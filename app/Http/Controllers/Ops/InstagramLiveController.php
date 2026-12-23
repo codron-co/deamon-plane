@@ -69,7 +69,7 @@ class InstagramLiveController extends Controller
             'app_id' => ['nullable', 'string', 'max:64', 'regex:/\A[0-9]+\z/'],
             'app_secret' => ['nullable', 'string', 'max:255', 'regex:/\A[0-9A-Za-z]+\z/'],
             'open_to_all' => ['required', 'boolean'],
-        ], [], (array) __('instagram_live.fields'));
+        ], ['regex' => __('ops.invalid_format')], (array) __('instagram_live.fields'));
 
         $settings = InstagramLiveSetting::current();
         $before = self::snapshot($settings);
