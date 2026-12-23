@@ -19,7 +19,7 @@ html[data-theme="dark"] {
     --text: #f0f0f2;
     --text-primary: #f0f0f2;
     --text-muted: #a0a0a9;
-    --text-faint: #75757d;
+    --text-faint: #82828b;
     --accent: #5b5ce2;
     --accent-hover: #6c6de8;
     --accent-soft: rgba(124, 131, 245, 0.13);
@@ -62,7 +62,7 @@ html[data-theme="semidark"] {
     --text: #1f2028;
     --text-primary: #1f2028;
     --text-muted: #62636f;
-    --text-faint: #8c8d98;
+    --text-faint: #696a75;
     --accent: #5b5ce2;
     --accent-hover: #4d4ed6;
     --accent-soft: rgba(91, 92, 226, 0.09);
@@ -98,7 +98,7 @@ html[data-theme="semidark"] .ops-sidebar {
     --border-strong: #36363c;
     --text: #f0f0f2;
     --text-muted: #a0a0a9;
-    --text-faint: #75757d;
+    --text-faint: #82828b;
     --accent-soft: rgba(124, 131, 245, 0.16);
     --accent-text: #a5a6f6;
     --shadow-popover: 0 18px 50px rgba(0, 0, 0, 0.42);
@@ -312,8 +312,9 @@ details[open] > summary.btn-secondary {
 }
 
 .btn-danger {
-    border-color: var(--danger);
-    background: var(--danger);
+    /* White text needs a darker red than the --danger of the dark theme. */
+    border-color: #c4303a;
+    background: #c4303a;
 }
 
 @media (prefers-reduced-motion: reduce) {

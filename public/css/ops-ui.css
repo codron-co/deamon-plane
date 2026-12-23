@@ -45,7 +45,7 @@ html[data-theme="semidark"] .ops-sidebar {
     --border-strong: #383c46;
     --text: #f0f1f4;
     --text-muted: #a0a6b1;
-    --text-faint: #777e8a;
+    --text-faint: #69707c;
     --danger-text: #fca5a5;
     --focus: #5e6ad2;
     background: var(--surface-base);
@@ -1380,7 +1380,7 @@ html.ops-hints-ready .site-hint.is-open [role="tooltip"] {
 .site-technical-card summary > span:first-child { display: grid; gap: 3px; }
 .site-technical-card summary strong { color: var(--text); font-size: 12px; }
 .site-technical-card summary small { color: var(--text-faint); font-size: 11px; }
-.site-disclosure-icon { width: 7px; height: 7px; border-right: 1.5px solid var(--text-muted); border-bottom: 1.5px solid var(--text-muted); transform: rotate(45deg); transition: transform .16s ease; }
+.site-disclosure-icon { flex: none; width: 7px; height: 7px; border-right: 1.5px solid var(--text-muted); border-bottom: 1.5px solid var(--text-muted); transform: rotate(45deg); transition: transform .16s ease; }
 .site-technical-card[open] .site-disclosure-icon { transform: rotate(225deg); }
 .site-technical-list { display: grid; gap: 11px; margin: 0; padding: 0 16px 16px; }
 .site-technical-list div { min-width: 0; }
@@ -2873,12 +2873,13 @@ a.site-tag:hover {
 .push-form .field-hint a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 .push-tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px 12px; }
 .push-details > .site-note { padding: 0 16px 16px; margin: 0; }
-.push-details + .push-details { margin-top: 8px; }
+.push-card .push-details + .push-details { margin-top: 8px; }
 .push-reasons { margin-top: 12px; }
 .push-card h2 { margin: 0; font-size: 15px; }
 .push-form { display: grid; grid-template-columns: minmax(0, 1fr); }
 .push-form .field,
 .push-form .field-input { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.push-form .site-operation-line { margin: 0; gap: 16px 8px; }
 .push-form .site-operation-line .field { flex: 1 1 180px; }
 .push-form input[type="file"] { height: auto; padding: 7px 10px; font-size: 13px; }
 .push-form > .btn { justify-self: start; }
@@ -2895,4 +2896,5 @@ a.site-tag:hover {
 .ig-live-allow { display: flex; gap: 8px; }
 .ig-live-card { display: grid; gap: 14px; }
 .ig-live-card > :is(h2, p, .form-actions) { margin: 0; }
+.ig-live-card h2 { font-size: 15px; }
 .ig-live-allow .field-input { flex: 1 1 auto; min-width: 0; }
