@@ -76,6 +76,8 @@ return [
         'bot-shield' => ['name' => 'Bot Koruması', 'category' => 'integrations', 'core' => false, 'requires' => []],
         'security-alerts' => ['name' => 'Güvenlik Uyarı', 'category' => 'integrations', 'core' => false, 'requires' => []],
         'comail' => ['name' => 'E-posta (CoMail)', 'category' => 'integrations', 'core' => false, 'requires' => []],
+        'mobile-app' => ['name' => 'Mobil Uygulama', 'category' => 'integrations', 'core' => false, 'requires' => []],
+        'app-notifications' => ['name' => 'Uygulama Bildirimleri', 'category' => 'marketing', 'core' => false, 'requires' => []],
         'automation' => ['name' => 'Otomasyonlar', 'category' => 'integrations', 'core' => false, 'requires' => []],
     ],
 ];
