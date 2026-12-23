@@ -6,6 +6,7 @@ use App\Http\Controllers\MailPortal\AuthController;
 use App\Models\MailManager;
 use App\Models\MailManagerAccess;
 use App\Services\MailCustomers\MailActor;
+use App\Services\MailCustomers\MailboxPasswordStamp;
 use App\Services\MailCustomers\MailManagers;
 use Closure;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -25,7 +26,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class ResolveMailCustomer implements AuthenticatesRequests
 {
-    public function __construct(private readonly MailManagers $managers) {}
+    public function __construct(
+        private readonly MailManagers $managers,
+        private readonly MailboxPasswordStamp $mailboxStamp,
+    ) {}
 
     public function handle(Request $request, Closure $next, string $need = 'customer'): Response
     {
@@ -36,7 +40,8 @@ final class ResolveMailCustomer implements AuthenticatesRequests
 
         $usable = $this->managers->usable($manager);
         $stamp = $request->session()->get(AuthController::SESSION_STAMP);
-        if (! is_string($stamp) || ! hash_equals($manager->sessionStamp(), $stamp) || $usable->isEmpty()) {
+        if (! is_string($stamp) || ! hash_equals($manager->sessionStamp(), $stamp) || $usable->isEmpty()
+            || $this->mailboxPasswordChanged($request, (string) $manager->email)) {
             return $this->end($request);
         }
 
@@ -63,6 +68,33 @@ final class ResolveMailCustomer implements AuthenticatesRequests
         $request->attributes->set(MailActor::ATTRIBUTE, MailActor::manager($manager));
 
         return $next($request);
+    }
+
+    /**
+     * Whether the mailbox password that opened this session is no longer the one of today. While
+     * mailcow does not answer the session goes on; the first answer after that is then the one kept.
+     */
+    private function mailboxPasswordChanged(Request $request, string $email): bool
+    {
+        if (! $this->managers->usesMailbox($email)) {
+            return false;
+        }
+        // A session from before the address got its mailbox here was opened with another password.
+        if (! $request->session()->exists(AuthController::SESSION_MAILBOX)) {
+            return true;
+        }
+        $now = $this->mailboxStamp->current($email);
+        $then = $request->session()->get(AuthController::SESSION_MAILBOX);
+        if ($now === null) {
+            return false;
+        }
+        if ($then === null) {
+            $request->session()->put(AuthController::SESSION_MAILBOX, $now);
+
+            return false;
+        }
+
+        return $now !== $then;
     }
 
     private function end(Request $request): Response

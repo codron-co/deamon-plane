@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MailManager;
 use App\Models\MailManagerAccess;
 use App\Services\Comail\ComailException;
+use App\Services\MailCustomers\MailboxPasswordStamp;
 use App\Services\MailCustomers\MailManagers;
 use App\Services\MailCustomers\MailPortal;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,9 @@ class AuthController extends Controller
 
     public const SESSION_SITE = 'mail_portal.site';
 
+    /** MailboxPasswordStamp at sign-in, for people who sign in with their mailbox password. */
+    public const SESSION_MAILBOX = 'mail_portal.mailbox';
+
     /** Sign-in attempts on one account per hour from networks it is not known from. */
     private const ACCOUNT_ATTEMPTS = 50;
 
@@ -35,7 +39,10 @@ class AuthController extends Controller
 
     private const TOO_MANY = 'Çok fazla deneme yapıldı. Birkaç dakika bekleyip yeniden deneyin.';
 
-    public function __construct(private readonly MailManagers $managers) {}
+    public function __construct(
+        private readonly MailManagers $managers,
+        private readonly MailboxPasswordStamp $mailboxStamp,
+    ) {}
 
     // ── Sign-in ─────────────────────────────────────────────────────────
 
@@ -223,6 +230,9 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
         Auth::guard('mail')->login($manager);
         $request->session()->put(self::SESSION_STAMP, $manager->sessionStamp());
+        if ($this->managers->usesMailbox((string) $manager->email)) {
+            $request->session()->put(self::SESSION_MAILBOX, $this->mailboxStamp->current((string) $manager->email, fresh: true));
+        }
         if ($siteId !== null) {
             $request->session()->put(self::SESSION_SITE, $siteId);
         }

@@ -19,7 +19,7 @@ class MailManager extends Authenticatable
     protected $fillable = ['email', 'name'];
 
     /** @var list<string> */
-    protected $hidden = ['password', 'session_key', 'reset_token_hash'];
+    protected $hidden = ['password', 'reset_token_hash'];
 
     /** No "remember me": the session is the only way in. */
     protected $rememberTokenName = '';
@@ -46,11 +46,10 @@ class MailManager extends Authenticatable
     }
 
     /**
-     * Changes with the password (session_key when the mailbox has it); a session holding an older
-     * one is signed out.
+     * Changes with the password; a session holding an older one is signed out.
      */
     public function sessionStamp(): string
     {
-        return hash_hmac('sha256', $this->getKey().'|'.$this->password.'|'.$this->session_key, (string) config('app.key'));
+        return hash_hmac('sha256', $this->getKey().'|'.$this->password, (string) config('app.key'));
     }
 }

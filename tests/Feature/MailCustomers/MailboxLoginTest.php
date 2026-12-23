@@ -4,6 +4,7 @@ namespace Tests\Feature\MailCustomers;
 
 use App\Models\MailManager;
 use App\Models\Site;
+use App\Models\SiteComailDomain;
 use App\Services\Comail\ComailException;
 use App\Services\Comail\MailboxPasswordCheck;
 use App\Services\MailCustomers\MailboxLoginBudget;
@@ -117,7 +118,7 @@ class MailboxLoginTest extends TestCase
         foreach (range(1, MailboxLoginBudget::UNKNOWN_NETWORKS) as $i) {
             $this->from6("2001:db8:2:{$i}::1", 'yanlis')->assertStatus(422);
         }
-        $this->from6('2001:db8:2:9::1', 'kutu-sifresi-1')->assertStatus(429)->assertSee('On dakika');
+        $this->from6('2001:db8:2:9::1', 'kutu-sifresi-1')->assertStatus(429)->assertSee('15 dakika');
         // Right passwords cost nothing.
         foreach (range(1, 3) as $ignored) {
             $this->jar = [];
@@ -127,22 +128,60 @@ class MailboxLoginTest extends TestCase
         $this->from6('2001:db8:aaaa:1::1', 'yanlis')->assertStatus(422);
         $this->from6('2001:db8:aaaa:1::1', 'kutu-sifresi-1')->assertStatus(429);
 
-        $this->travel(11)->minutes();
+        $this->travel(12)->minutes();
         $this->from6('2001:db8:2:9::1', 'kutu-sifresi-1')->assertRedirect('/kutular');
     }
 
-    public function test_the_window_slides(): void
+    public function test_attempts_come_back_only_after_a_quiet_time(): void
     {
         $budget = app(MailboxLoginBudget::class);
-        $this->assertNotNull($budget->take(false));
-        $this->travel(9)->minutes();
-        $this->assertNotNull($budget->take(false));
-        $this->assertNotNull($budget->take(false));
+        // One every nine minutes: mailcow would count them all.
+        foreach (range(1, MailboxLoginBudget::UNKNOWN_NETWORKS) as $ignored) {
+            $this->assertNotNull($budget->take(false));
+            $this->travel(9)->minutes();
+        }
         $this->assertNull($budget->take(false));
+        $this->assertNotNull($budget->take(true));
+        $this->travel(10)->minutes();
+        $this->assertNull($budget->take(true));
+        // Asking in vain does not make the wait longer.
         $this->travel(2)->minutes();
-        // Only the first one is older than ten minutes.
         $this->assertNotNull($budget->take(false));
-        $this->assertNull($budget->take(false));
+    }
+
+    public function test_a_password_changed_in_webmail_ends_the_sessions(): void
+    {
+        $this->accepted();
+        $this->browse('GET', self::PORTAL.'/kutular')->assertOk();
+        $this->mailcow->mailboxes[self::INFO]['attributes']['passwd_update'] = '2026-12-24 10:00:00';
+        $this->travel(61)->seconds();
+        $this->browse('GET', self::PORTAL.'/kutular')->assertRedirect('/giris');
+    }
+
+    public function test_a_session_survives_while_mailcow_does_not_answer(): void
+    {
+        $this->accepted();
+        $this->mailcow->httpStatus = 500;
+        $this->travel(61)->seconds();
+        $this->browse('GET', self::PORTAL.'/musteri')->assertOk();
+        $this->jar = [];
+        $this->signInTo(self::INFO, 'kutu-sifresi-1')->assertRedirect('/kutular');
+        $this->mailcow->httpStatus = null;
+        $this->travel(61)->seconds();
+        $this->browse('GET', self::PORTAL.'/kutular')->assertOk();
+        $this->mailcow->mailboxes[self::INFO]['attributes']['passwd_update'] = 'x';
+        $this->travel(61)->seconds();
+        $this->browse('GET', self::PORTAL.'/kutular')->assertRedirect('/giris');
+    }
+
+    public function test_a_session_opened_with_a_password_of_plane_ends_when_the_mailbox_takes_over(): void
+    {
+        SiteComailDomain::query()->update(['mailcow_active' => false]);
+        $this->manager($this->site, self::INFO);
+        $this->signInTo(self::INFO)->assertRedirect('/kutular');
+        $this->browse('GET', self::PORTAL.'/kutular')->assertOk();
+        SiteComailDomain::query()->update(['mailcow_active' => true]);
+        $this->browse('GET', self::PORTAL.'/kutular')->assertRedirect('/giris');
     }
 
     public function test_when_the_mail_server_is_down_the_page_says_so(): void

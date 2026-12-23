@@ -70,14 +70,6 @@ final class MailManagers
     }
 
     /**
-     * The mailbox got another password through Plane: whoever signed in with the old one is out.
-     */
-    public static function mailboxPasswordChanged(string $address): void
-    {
-        MailManager::query()->where('email', self::normalize($address))->update(['session_key' => Str::random(40)]);
-    }
-
-    /**
      * Invites a person to a mail-only customer; a new invitation cancels the earlier one. The url
      * is returned once, so it can be handed over when platform mail is not set up (`mailed` false).
      *
@@ -234,7 +226,7 @@ final class MailManagers
             return false;
         }
         $attempt = $this->budget->take($knownNetwork)
-            ?? throw new ComailException('too_many_attempts', 'Çok fazla deneme yapıldı. On dakika bekleyip yeniden deneyin.', 429);
+            ?? throw new ComailException('too_many_attempts', 'Çok fazla deneme yapıldı. 15 dakika bekleyip yeniden deneyin.', 429);
         if (! $this->mailbox->matches((string) $manager->email, $password)) {
             return false;
         }
@@ -405,11 +397,11 @@ final class MailManagers
             return;
         }
         try {
-            $mailboxes = MailcowClient::forServer($server)->mailboxes(ComailDirectory::domainOf($email));
+            $mailbox = MailcowClient::forServer($server)->mailbox($email);
         } catch (MailcowException) {
             return;
         }
-        if (! in_array($email, array_map(static fn (array $row): string => strtolower((string) ($row['username'] ?? '')), $mailboxes), true)) {
+        if ($mailbox === null) {
             throw new ComailException('mailbox_missing', $email.' adında bir kutu yok. Önce kutuyu açın ya da başka bir adres yazın.');
         }
     }

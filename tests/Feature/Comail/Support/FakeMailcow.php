@@ -130,7 +130,7 @@ class FakeMailcow
             'active_int' => 1,
             'created' => '2026-10-26 10:00:00',
             'last_imap_login' => 0,
-            'attributes' => ['force_pw_update' => '0'],
+            'attributes' => ['force_pw_update' => '0', 'passwd_update' => '1700000000'],
         ];
         $this->aliases[$this->nextId] = ['id' => $this->nextId, 'address' => $address, 'goto' => $address, 'domain' => $domain, 'active' => 1];
         $this->nextId++;
@@ -370,6 +370,7 @@ class FakeMailcow
                     $attr = $body['attr'];
                     if (isset($attr['password'])) {
                         $this->passwords[$address] = (string) $attr['password'];
+                        $this->mailboxes[$address]['attributes']['passwd_update'] = 'change-'.$this->nextId++;
                         unset($attr['password'], $attr['password2']);
                     }
                     if (isset($attr['quota'])) {
