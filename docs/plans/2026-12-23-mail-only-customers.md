@@ -4,7 +4,7 @@ Status: design, waiting for Emin's approval (panel, 2026-12-23). No code yet.
 
 ## Why
 
-Some customers only want corporate mail on their own domain. They must show up in Plane, but must not cost a Coolify app, container, database or theme. First one: ceyizyolu.com (already on CoMail, set up by hand).
+Some customers only want corporate mail on their own domain. They must show up in Plane, but must not cost a Coolify app, container, database or theme. First one: ceyizyolu.com (being set up on CoMail by hand; on 2026-12-23 the mailcow domain exists but is inactive and has no mailboxes yet).
 
 ## Goals
 
@@ -46,6 +46,13 @@ The risk of 1 is met by making the safe side the default: `Site` gets a global s
 - Random token, only its hash stored; single use, 24 hours, one live link per mailbox.
 - Opening the page changes nothing (link previews); only the form submit does.
 - The user sets the password; neither the manager nor Plane shows, stores or logs it.
+
+## Adopting an existing mailcow domain
+
+- Keep its state. `ComailDomainProvisioner::ensure()` sends `active: 1` on an existing domain today; adoption must not. An inactive domain answers senders with a temporary error, an active one without mailboxes rejects their mail for good. Activation is a separate, explicit step that is refused while the domain has no mailbox.
+- Keep its DKIM key and selector: read them from mailcow (ceyizyolu.com uses `cm2`, not `dkim`), never add a key, and check the DNS record of that selector. An old `dkim._domainkey` record must not count as correct.
+- Keep a send limit set by hand (existing `ComailRateLimits` rule).
+- Mailcow limits above the chosen package stay as they are until the operator applies the package.
 
 ## Quota
 
