@@ -29,7 +29,7 @@ class SendMailManagerInviteJob implements ShouldBeEncrypted, ShouldQueue
         #[\SensitiveParameter] private readonly string $url,
     ) {}
 
-    public function handle(MailManagerMailer $mailer): void
+    public function handle(MailManagerMailer $mailer, MailManagers $managers): void
     {
         if (! $mailer->ready()) {
             return;
@@ -38,7 +38,8 @@ class SendMailManagerInviteJob implements ShouldBeEncrypted, ShouldQueue
         $mailer->send($this->email, [
             'title' => 'E-posta yönetimi daveti: '.$this->customer,
             'name' => $this->name,
-            'text' => $this->customer.' e-posta hesaplarını yönetmeniz için size erişim verildi. Kutu açabilir, şifre bağlantısı gönderebilir ve yönlendirmeleri düzenleyebilirsiniz.',
+            'text' => $this->customer.' e-posta hesaplarını yönetmeniz için size erişim verildi. Kutu açabilir, şifre bağlantısı gönderebilir ve yönlendirmeleri düzenleyebilirsiniz.'
+                .($managers->usesMailbox($this->email) ? ' Girişte bu adresin e-posta şifresini kullanırsınız.' : ''),
             'button' => 'Daveti kabul et',
             'url' => $this->url,
             'note' => 'Bağlantı '.MailManagers::INVITE_DAYS.' gün geçerlidir ve bir kez kullanılır. Bu daveti beklemiyorsanız bir şey yapmanız gerekmez.',

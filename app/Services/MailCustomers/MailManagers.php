@@ -7,9 +7,15 @@ use App\Jobs\SendMailManagerResetJob;
 use App\Models\AuditLog;
 use App\Models\MailManager;
 use App\Models\MailManagerAccess;
+use App\Models\MailServer;
 use App\Models\PlatformMailSetting;
 use App\Models\Site;
+use App\Models\SiteComailDomain;
+use App\Services\Comail\ComailDirectory;
 use App\Services\Comail\ComailException;
+use App\Services\Comail\MailboxPasswordCheck;
+use App\Services\Comail\MailcowClient;
+use App\Services\Comail\MailcowException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -17,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Support\Timebox;
 use Throwable;
 
 /**
@@ -25,6 +32,9 @@ use Throwable;
  * One identity per e-mail address with one password, and an access row per customer: somebody
  * who manages two customers signs in once and picks, and no address can have two passwords of
  * which one is forgotten or weaker. Taking a customer away deletes the access row only.
+ *
+ * An address on a CoMail domain has the password of its mailbox: the mail server is asked
+ * (MailboxPasswordCheck) and Plane stores none, so the two can never differ.
  */
 final class MailManagers
 {
@@ -38,6 +48,34 @@ final class MailManagers
     public const PASSWORD_MAX = 72;
 
     private const TOKEN_LENGTH = 40;
+
+    /** A refused sign-in takes this long, whether or not the mail server was asked. */
+    private const REFUSAL_MICROSECONDS = 2_500_000;
+
+    public function __construct(
+        private readonly MailboxPasswordCheck $mailbox,
+        private readonly MailboxLoginBudget $budget,
+    ) {}
+
+    /**
+     * Whether this address signs in with the password of its mailbox. Says nothing about whether
+     * anybody has it: which domains get their mail here is public (MX).
+     */
+    public function usesMailbox(string $email): bool
+    {
+        return SiteComailDomain::query()
+            ->where('domain', ComailDirectory::domainOf(self::normalize($email)))
+            ->where('mailcow_active', true)
+            ->exists();
+    }
+
+    /**
+     * The mailbox got another password through Plane: whoever signed in with the old one is out.
+     */
+    public static function mailboxPasswordChanged(string $address): void
+    {
+        MailManager::query()->where('email', self::normalize($address))->update(['session_key' => Str::random(40)]);
+    }
 
     /**
      * Invites a person to a mail-only customer; a new invitation cancels the earlier one. The url
@@ -58,6 +96,8 @@ final class MailManagers
             throw new ComailException('customer_closed', 'Bu müşteri kapalı ya da Deamon sitesi; yönetici davet edilemez.');
         }
 
+        $this->assertMailboxExists($email);
+
         $token = Str::random(self::TOKEN_LENGTH);
         $manager = DB::transaction(function () use ($site, $email, $name, $actor, $token): MailManager {
             $manager = MailManager::query()->firstOrCreate(['email' => $email]);
@@ -71,7 +111,7 @@ final class MailManagers
 
             $access = MailManagerAccess::query()->firstOrNew(['mail_manager_id' => $manager->id, 'site_id' => $site->id]);
             if ($access->accepted_at !== null) {
-                throw new ComailException('already_manager', 'Bu kişi zaten bu müşterinin yöneticisi. Şifresini giriş ekranından yenileyebilir.');
+                throw new ComailException('already_manager', 'Bu kişi zaten bu müşterinin yöneticisi.');
             }
             $access->fill([
                 'invite_token_hash' => self::hash($token),
@@ -147,10 +187,63 @@ final class MailManagers
     }
 
     /**
-     * The person behind an address and password, else null. A password hash is compared in every
-     * case, so the answer takes as long for an unknown address.
+     * The person behind an address and password, else null. A refusal takes the same time in every
+     * case, so it does not tell an unknown address from a wrong password.
+     *
+     * @throws ComailException `too_many_attempts` or `mail_unavailable`, for a mailbox password only
      */
-    public function authenticate(string $email, string $password): ?MailManager
+    public function authenticate(string $email, #[\SensitiveParameter] string $password, bool $knownNetwork = false): ?MailManager
+    {
+        return (new Timebox)->call(function (Timebox $timebox) use ($email, $password, $knownNetwork): ?MailManager {
+            $manager = $this->usesMailbox($email)
+                ? $this->byMailbox($email, $password, $knownNetwork)
+                : $this->byPassword($email, $password);
+            if ($manager !== null) {
+                $timebox->returnEarly();
+            }
+
+            return $manager;
+        }, self::REFUSAL_MICROSECONDS);
+    }
+
+    /**
+     * The mail server is asked only for somebody who may sign in, so strangers cannot use up the
+     * attempts it allows Plane.
+     */
+    private function byMailbox(string $email, #[\SensitiveParameter] string $password, bool $knownNetwork): ?MailManager
+    {
+        $manager = MailManager::query()->where('email', self::normalize($email))->first();
+        if (! $manager instanceof MailManager || $manager->disabled_at !== null || $this->usable($manager)->isEmpty()
+            || ! $this->mailboxAccepts($manager, $password, $knownNetwork)) {
+            return null;
+        }
+        // From before the address got its mailbox here.
+        if ($manager->password !== null) {
+            $manager->forceFill(['password' => null])->save();
+        }
+
+        return $manager;
+    }
+
+    /**
+     * @throws ComailException
+     */
+    private function mailboxAccepts(MailManager $manager, #[\SensitiveParameter] string $password, bool $knownNetwork): bool
+    {
+        if ($password === '') {
+            return false;
+        }
+        $attempt = $this->budget->take($knownNetwork)
+            ?? throw new ComailException('too_many_attempts', 'Çok fazla deneme yapıldı. On dakika bekleyip yeniden deneyin.', 429);
+        if (! $this->mailbox->matches((string) $manager->email, $password)) {
+            return false;
+        }
+        $this->budget->giveBack($attempt);
+
+        return true;
+    }
+
+    private function byPassword(string $email, #[\SensitiveParameter] string $password): ?MailManager
     {
         $manager = MailManager::query()->where('email', self::normalize($email))->first();
         $hash = $manager?->password;
@@ -179,15 +272,19 @@ final class MailManagers
 
     /**
      * Accepts an invitation. A new person chooses a password; somebody who already has one proves
-     * it, so an invitation can never replace the password of an existing account.
+     * it, so an invitation can never replace the password of an existing account. With a mailbox
+     * here, the password is the mailbox's.
      *
-     * @throws ComailException `link_invalid`, `validation_failed` or `wrong_password`
+     * @throws ComailException `link_invalid`, `validation_failed`, `wrong_password`, or as authenticate()
      */
-    public function accept(string $token, string $password): MailManagerAccess
+    public function accept(string $token, #[\SensitiveParameter] string $password, bool $knownNetwork = false): MailManagerAccess
     {
         $access = $this->findInvite($token) ?? throw self::invalid();
-        $known = $access->manager->password !== null;
-        if ($known && ! Hash::check($password, (string) $access->manager->password)) {
+        $mailbox = $this->usesMailbox((string) $access->manager->email);
+        $known = $mailbox || $access->manager->password !== null;
+        if ($mailbox
+            ? ! $this->mailboxAccepts($access->manager, $password, $knownNetwork)
+            : $known && ! Hash::check($password, (string) $access->manager->password)) {
             throw new ComailException('wrong_password', 'Şifre yanlış.');
         }
         if (! $known) {
@@ -233,7 +330,7 @@ final class MailManagers
     public function createReset(string $email): ?array
     {
         $manager = MailManager::query()->where('email', self::normalize($email))->first();
-        if (! $manager instanceof MailManager || $manager->password === null || $manager->disabled_at !== null
+        if (! $manager instanceof MailManager || $manager->password === null || $manager->disabled_at !== null || $this->usesMailbox($email)
             || ($this->usable($manager)->isEmpty() && $this->invited($manager)->isEmpty())) {
             return null;
         }
@@ -253,11 +350,13 @@ final class MailManagers
             return null;
         }
 
-        return MailManager::query()
+        $manager = MailManager::query()
             ->where('reset_token_hash', self::hash($token))
             ->where('reset_expires_at', '>', now())
             ->whereNull('disabled_at')
             ->first();
+
+        return $manager !== null && $this->usesMailbox((string) $manager->email) ? null : $manager;
     }
 
     /**
@@ -293,6 +392,26 @@ final class MailManagers
     public static function invalid(): ComailException
     {
         return new ComailException('link_invalid', 'Bu bağlantı artık kullanılamıyor.', 410);
+    }
+
+    /**
+     * An alias or a typo on our own domain could never sign in. When mailcow does not answer, the
+     * invitation goes out: the sign-in asks the mail server anyway.
+     */
+    private function assertMailboxExists(string $email): void
+    {
+        $server = $this->usesMailbox($email) ? MailServer::comail() : null;
+        if ($server === null) {
+            return;
+        }
+        try {
+            $mailboxes = MailcowClient::forServer($server)->mailboxes(ComailDirectory::domainOf($email));
+        } catch (MailcowException) {
+            return;
+        }
+        if (! in_array($email, array_map(static fn (array $row): string => strtolower((string) ($row['username'] ?? '')), $mailboxes), true)) {
+            throw new ComailException('mailbox_missing', $email.' adında bir kutu yok. Önce kutuyu açın ya da başka bir adres yazın.');
+        }
     }
 
     private static function assertPassword(string $password): void

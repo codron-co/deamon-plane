@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
 /**
@@ -36,6 +37,7 @@ class MailManagersTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Sleep::fake();
         $this->managers = app(MailManagers::class);
         $this->site = $this->customer('ceyizyolu.test');
     }

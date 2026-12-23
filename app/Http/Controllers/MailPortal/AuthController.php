@@ -51,7 +51,11 @@ class AuthController extends Controller
             return $this->loginPage($email, self::TOO_MANY, 429);
         }
 
-        $manager = $this->managers->authenticate($email, $this->text($request, 'password'));
+        try {
+            $manager = $this->managers->authenticate($email, $this->text($request, 'password'), $this->isKnown($request, $email));
+        } catch (ComailException $exception) {
+            return $this->loginPage($email, $exception->getMessage(), $exception->status);
+        }
         if (! $manager instanceof MailManager) {
             return $this->loginPage($email, self::WRONG, 422);
         }
@@ -90,12 +94,12 @@ class AuthController extends Controller
         }
 
         $password = $this->text($request, 'password');
-        if ($access->manager->password === null && $password !== $this->text($request, 'password_confirmation')) {
+        if (! $this->hasPassword($access) && $password !== $this->text($request, 'password_confirmation')) {
             return $this->invitePage($access, 'İki şifre aynı değil. Yeniden yazın.', 422);
         }
 
         try {
-            $access = $this->managers->accept($token, $password);
+            $access = $this->managers->accept($token, $password, $this->isKnown($request, $email));
         } catch (ComailException $exception) {
             return $exception->error === 'link_invalid'
                 ? $this->unusable('invite')
@@ -123,6 +127,15 @@ class AuthController extends Controller
         }
         if (strlen($email) > 190 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             return $this->forgotPage($email, 'Geçerli bir e-posta adresi yazın.', 422);
+        }
+
+        // Its password is the mailbox's, and a link would go to the mailbox nobody can open.
+        if ($this->managers->usesMailbox($email)) {
+            return response()->view('mail-portal.message', [
+                'title' => 'E-posta şifrenizle girin',
+                'text' => 'Yönetim ekranının şifresi, '.$email.' kutusunun e-posta şifresiyle aynıdır. Hatırlamıyorsanız başka bir adresten support@codron.co adresine yazın; yeni şifre belirleyeceğiniz bağlantıyı verelim.',
+                'link' => ['url' => '/giris', 'label' => 'Girişe dön'],
+            ]);
         }
 
         // Three mails an hour per address; the page says the same either way.
@@ -234,7 +247,7 @@ class AuthController extends Controller
             return true;
         }
 
-        return ! Cache::has($this->knownKey($request, $email))
+        return ! $this->isKnown($request, $email)
             && RateLimiter::hit($this->accountKey($email), 3600) > self::ACCOUNT_ATTEMPTS;
     }
 
@@ -245,9 +258,22 @@ class AuthController extends Controller
     private function succeeded(Request $request, string $email): void
     {
         RateLimiter::clear($this->personKey($request, $email));
-        if (! Cache::has($this->knownKey($request, $email))) {
+        if (! $this->isKnown($request, $email)) {
             RateLimiter::decrement($this->accountKey($email), 3600);
         }
+    }
+
+    private function isKnown(Request $request, string $email): bool
+    {
+        return Cache::has($this->knownKey($request, $email));
+    }
+
+    /**
+     * Whether the invited person already has a password, here or on the mailbox.
+     */
+    private function hasPassword(MailManagerAccess $access): bool
+    {
+        return $access->manager->password !== null || $this->managers->usesMailbox((string) $access->manager->email);
     }
 
     private function accountKey(string $email): string
@@ -281,7 +307,8 @@ class AuthController extends Controller
         return response()->view('mail-portal.invite', [
             'customer' => (string) $access->site->name,
             'email' => (string) $access->manager->email,
-            'known' => $access->manager->password !== null,
+            'known' => $this->hasPassword($access),
+            'mailbox' => $this->managers->usesMailbox((string) $access->manager->email),
             'error' => $error ?? session('mail_portal_error'),
         ], $status);
     }

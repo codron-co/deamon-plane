@@ -17,7 +17,8 @@
         </div>
         <div class="mp-field">
             <label for="password">Şifre</label>
-            <input class="mp-input" id="password" name="password" type="password" autocomplete="current-password" required @if ($email !== '') autofocus @endif>
+            <input class="mp-input" id="password" name="password" type="password" autocomplete="current-password" aria-describedby="password-hint" required @if ($email !== '') autofocus @endif>
+            <p class="mp-hint" id="password-hint">Kurumsal e-posta adresinizle giriyorsanız e-posta şifrenizi yazın.</p>
         </div>
         <button class="mp-btn mp-btn--main" type="submit">Giriş yap</button>
         @csrf

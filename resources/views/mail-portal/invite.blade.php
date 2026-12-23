@@ -1,4 +1,4 @@
-{{-- Invitation: a new person chooses a password, a known one ($known) proves the existing one. --}}
+{{-- Invitation: a new person chooses a password, a known one ($known) proves the existing one, which is the mailbox's for $mailbox. --}}
 @extends('mail-portal.layout')
 
 @section('title', 'Davet · E-posta yönetimi')
@@ -13,9 +13,9 @@
         @if ($known)
             <input type="text" name="username" value="{{ $email }}" autocomplete="username" readonly hidden>
             <div class="mp-field">
-                <label for="password">Mevcut şifreniz</label>
+                <label for="password">{{ $mailbox ? 'E-posta şifreniz' : 'Mevcut şifreniz' }}</label>
                 <input class="mp-input" id="password" name="password" type="password" autocomplete="current-password" required autofocus aria-describedby="password-hint">
-                <p class="mp-hint" id="password-hint">Bu adresle zaten bir hesabınız var; aynı şifreyle devam edersiniz.</p>
+                <p class="mp-hint" id="password-hint">{{ $mailbox ? 'Bu kutunun e-posta şifresini yazın; yönetim ekranına hep onunla girersiniz.' : 'Bu adresle zaten bir hesabınız var; aynı şifreyle devam edersiniz.' }}</p>
             </div>
             <button class="mp-btn mp-btn--main" type="submit">Daveti kabul et</button>
         @else

@@ -129,6 +129,8 @@ final class MailPasswordLinks
             throw self::invalid();
         }
 
+        MailManagers::mailboxPasswordChanged((string) $link->address);
+
         AuditLog::query()->create([
             'actor_user_id' => null,
             'action' => 'comail.password_link_used',
@@ -141,10 +143,12 @@ final class MailPasswordLinks
 
     /**
      * Cancels a mailbox's link: its password was set another way, or the mailbox is gone or new.
+     * Ends the sessions of a manager who signs in with that mailbox, for the same reason.
      */
     public function cancel(string $address): void
     {
         MailPasswordLink::query()->where('address', strtolower(trim($address)))->delete();
+        MailManagers::mailboxPasswordChanged($address);
     }
 
     public static function invalid(): ComailException

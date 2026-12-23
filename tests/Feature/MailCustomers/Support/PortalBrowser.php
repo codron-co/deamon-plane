@@ -8,6 +8,7 @@ use App\Models\Site;
 use App\Services\MailCustomers\MailManagers;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 
 /**
@@ -26,6 +27,8 @@ trait PortalBrowser
     protected function setUpBrowser(): void
     {
         config(['session.driver' => 'database']);
+        // A refused sign-in waits (MailManagers::REFUSAL_MICROSECONDS).
+        Sleep::fake();
     }
 
     /**
