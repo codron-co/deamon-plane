@@ -9,6 +9,7 @@ use App\Models\Site;
 use App\Models\SiteMobileApp;
 use App\Services\SiteApps\SiteAppConfigurer;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,7 +57,11 @@ class SiteMobileAppController extends Controller
         // The key relations may still be the ones from before the change.
         $app->unsetRelations();
 
-        $this->audit($request, $site, 'site.app.updated', $before, $app->summary());
+        $shared = $request->boolean('allow_shared');
+        $this->audit($request, $site, 'site.app.updated', $before, $app->summary() + [
+            'allow_shared' => $shared,
+            'shared_with' => $shared ? self::sitesWithTheSameApp($app) : [],
+        ]);
 
         return $this->pushed($site, $app, $configurer, 'saved');
     }
@@ -105,9 +110,9 @@ class SiteMobileAppController extends Controller
 
         $teamId = array_key_exists('apple_team_id', $input) ? $input['apple_team_id'] : $app->apple_team_id;
         $rules = [
-            'ios_bundle_id' => ['nullable', 'string', 'max:155', 'regex:/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/D', $this->notShared($request, $site, 'ios_bundle_id')],
+            'ios_bundle_id' => ['nullable', 'string', 'max:155', 'regex:/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/D', $this->notShared($request, $app, $site, 'ios_bundle_id')],
             'apple_team_id' => ['nullable', 'string', 'regex:/^[A-Z0-9]{10}$/D'],
-            'android_package' => ['nullable', 'string', 'max:155', 'regex:/^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/D', $this->notShared($request, $site, 'android_package')],
+            'android_package' => ['nullable', 'string', 'max:155', 'regex:/^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/D', $this->notShared($request, $app, $site, 'android_package')],
             'android_sha256' => ['array', 'max:10'],
             'android_sha256.*' => ['string', 'regex:/^[0-9A-F]{2}(?::[0-9A-F]{2}){31}$/D'],
             'supported_tabs' => ['array'],
@@ -132,14 +137,31 @@ class SiteMobileAppController extends Controller
     }
 
     /** The same app on two sites lets both send to its users: only on purpose (a test site). */
-    private function notShared(Request $request, Site $site, string $column): Closure
+    private function notShared(Request $request, SiteMobileApp $app, Site $site, string $column): Closure
     {
-        return static function (string $attribute, mixed $value, Closure $fail) use ($request, $site, $column): void {
+        return static function (string $attribute, mixed $value, Closure $fail) use ($request, $app, $site, $column): void {
+            // Saving another field of a record that already shares its app asks nothing again.
+            if ($request->boolean('allow_shared') || $app->{$column} === $value) {
+                return;
+            }
             $other = SiteMobileApp::query()->with('site')->where($column, $value)->where('site_id', '!=', $site->id)->first();
-            if ($other !== null && ! $request->boolean('allow_shared')) {
+            if ($other !== null) {
                 $fail(__('site_app.errors.shared', ['site' => $other->site->name ?? $other->site_id]));
             }
         };
+    }
+
+    /** @return list<string> slugs of the other sites that can notify the same app */
+    private static function sitesWithTheSameApp(SiteMobileApp $app): array
+    {
+        return SiteMobileApp::query()->with('site')->where('site_id', '!=', $app->site_id)
+            ->where(function (Builder $query) use ($app): void {
+                $query->whereRaw('1 = 0');
+                foreach (array_filter(['ios_bundle_id' => $app->ios_bundle_id, 'android_package' => $app->android_package]) as $column => $value) {
+                    $query->orWhere($column, $value);
+                }
+            })
+            ->get()->map(fn (SiteMobileApp $other): string => (string) ($other->site->slug ?? $other->site_id))->values()->all();
     }
 
     private function fittingKey(string $kind, ?string $environment, ?string $teamId): Closure
