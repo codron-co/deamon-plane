@@ -102,7 +102,8 @@ class MailPortalAuthTest extends TestCase
 
     public function test_root_health_and_headers(): void
     {
-        $this->browse('GET', self::PORTAL)->assertRedirect('/kutular');
+        // Relative: a URL built here would say http behind the proxy.
+        $this->assertSame('/kutular', $this->browse('GET', self::PORTAL)->assertStatus(302)->headers->get('Location'));
         $this->browse('GET', self::PORTAL.'/up')->assertOk();
         $this->browse('GET', self::PORTAL.'/kutular')->assertRedirect('/giris');
         // The ops IP list guards staff pages only.

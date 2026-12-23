@@ -36,7 +36,8 @@ final class RestrictMailPortalHost
 
         $path = trim($request->path(), '/');
         if ($path === '' && $request->isMethodSafe()) {
-            return MailPortalHeaders::apply(redirect('/kutular'));
+            // A path, not a URL: this runs before the proxy's https is known, so a URL would say http.
+            return MailPortalHeaders::apply(response('', 302, ['Location' => '/kutular']));
         }
 
         if ($path === 'up' || $this->isPortalRoute($direct)) {
