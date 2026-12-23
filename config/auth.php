@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\MailManager;
 use App\Models\User;
 
 return [
@@ -42,6 +43,11 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+        // People of mail-only customers, on the customer host only (docs/modules/mail-customers.md).
+        'mail' => [
+            'driver' => 'session',
+            'provider' => 'mail_managers',
+        ],
     ],
 
     /*
@@ -65,6 +71,10 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+        'mail_managers' => [
+            'driver' => 'eloquent',
+            'model' => MailManager::class,
         ],
 
         // 'users' => [
