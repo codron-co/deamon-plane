@@ -25,4 +25,13 @@ class GatewayHostRestrictionTest extends TestCase
         $this->get('https://plane.codron.co/.well-known/oauth-authorization-server/deamon')->assertOk();
         $this->assertNotSame(404, $this->get('https://plane.codron.co/login')->getStatusCode());
     }
+
+    public function test_a_forged_forwarded_host_does_not_open_the_gateway_host(): void
+    {
+        // Trusted proxies are static: once a request set them, getHost() follows the header.
+        $this->get('https://plane.codron.co/up')->assertOk();
+        foreach (['/login', '/sites', '/mcp'] as $path) {
+            $this->get('https://mcp.codron.co'.$path, ['X-Forwarded-Host' => 'plane.codron.co'])->assertNotFound();
+        }
+    }
 }

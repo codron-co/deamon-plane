@@ -32,7 +32,11 @@ final class RestrictGatewayHost
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! in_array(strtolower($request->getHost()), self::GATEWAY_ONLY_HOSTS, true)) {
+        // The Host header itself: trusted proxies are static state, so in a long-lived process
+        // getHost() may already follow a forged X-Forwarded-Host.
+        $direct = $request->duplicate();
+        $direct->headers->remove('X-Forwarded-Host');
+        if (! in_array(strtolower($direct->getHost()), self::GATEWAY_ONLY_HOSTS, true)) {
             return $next($request);
         }
 
