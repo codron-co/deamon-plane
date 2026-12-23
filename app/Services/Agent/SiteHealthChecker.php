@@ -4,6 +4,7 @@ namespace App\Services\Agent;
 
 use App\Enums\CmsPublishStatus;
 use App\Models\Site;
+use App\Services\Cloudflare\CloudflareHostname;
 use App\Services\Mail\SiteHealthMailNotifier;
 use App\Services\Sites\SiteFilterVerdict;
 use App\Services\Sites\SiteIdentityPusher;
@@ -52,6 +53,16 @@ class SiteHealthChecker
             $reported = CmsPublishStatus::tryFrom((string) ($summary['site_status'] ?? ''));
             $site->cms_site_status = $reported;
             $site->cms_site_status_at = $reported === null ? null : now();
+        }
+
+        // The CMS's own answer beats SiteCanonicalCheck's probe, which times out when the
+        // site runs on Plane's server.
+        // Only the primary or its www twin counts: the CMS redirects between those two alone.
+        $canonical = CloudflareHostname::host((string) ($summary['canonical_host'] ?? ''));
+        if ($result->ok && $canonical !== ''
+            && CloudflareHostname::normalize($canonical) === CloudflareHostname::normalize((string) $site->primary_domain)) {
+            $site->cms_canonical_host = $canonical;
+            $site->cms_canonical_checked_at = now();
         }
 
         SiteFilterVerdict::apply($site);
@@ -110,6 +121,7 @@ class SiteHealthChecker
             'queue_ok',
             'site_status',
             'site_name',
+            'canonical_host',
             'core_theme_in_sync',
             'host_load',
             'host_cpus',

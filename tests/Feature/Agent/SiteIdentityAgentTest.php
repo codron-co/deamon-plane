@@ -26,6 +26,22 @@ class SiteIdentityAgentTest extends TestCase
         Http::preventStrayRequests();
     }
 
+    public function test_health_poll_stores_the_canonical_host_of_the_primary_domain_only(): void
+    {
+        $site = $this->activeSite(['name' => 'Basut Silo', 'primary_domain' => 'example.test', 'cms_canonical_host' => null]);
+        $reported = 'www.example.test';
+        Http::fake(['*/internal/control/v1/health' => function () use (&$reported) {
+            return Http::response(['deamon_version' => '2.0.1', 'queue_ok' => true, 'site_name' => 'Basut Silo', 'canonical_host' => $reported]);
+        }]);
+
+        app(SiteHealthChecker::class)->check($site);
+        $this->assertSame('www.example.test', $site->fresh()->cms_canonical_host);
+
+        $reported = 'other-brand.test';
+        app(SiteHealthChecker::class)->check($site->fresh());
+        $this->assertSame('www.example.test', $site->fresh()->cms_canonical_host);
+    }
+
     public function test_health_poll_pushes_planes_name_when_the_cms_reports_a_different_one(): void
     {
         $site = $this->activeSite(['name' => 'Basut Silo']);
