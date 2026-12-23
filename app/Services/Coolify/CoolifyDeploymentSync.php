@@ -192,6 +192,7 @@ class CoolifyDeploymentSync
             app(SiteSettingsAfterDeploy::class)->dispatchTrustedIps($site);
             app(SiteSettingsAfterDeploy::class)->dispatchEntitlements($site);
             app(SiteSettingsAfterDeploy::class)->dispatchAutomationMarket($site);
+            app(SiteSettingsAfterDeploy::class)->dispatchMobileApp($site);
         }
 
         if ($becameFinished || $effective === DeploymentStatus::Finished) {

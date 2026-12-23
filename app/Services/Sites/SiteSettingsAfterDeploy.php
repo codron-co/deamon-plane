@@ -3,6 +3,7 @@
 namespace App\Services\Sites;
 
 use App\Jobs\ConfigureAutomationMarketJob;
+use App\Jobs\ConfigureSiteAppJob;
 use App\Jobs\ConfigureSiteMailJob;
 use App\Jobs\PushPlatformMailJob;
 use App\Jobs\PushSiteEntitlementsJob;
@@ -10,6 +11,7 @@ use App\Jobs\PushTrustedIpsJob;
 use App\Models\PlatformMailSetting;
 use App\Models\Site;
 use App\Services\AutomationMarket\AutomationMarketConfigurer;
+use App\Services\SiteApps\SiteAppConfigurer;
 use App\Services\SitePackages\SiteEntitlementsDrift;
 use App\Services\TrustedIps\TrustedAgentIpState;
 use Illuminate\Support\Facades\Log;
@@ -55,6 +57,7 @@ class SiteSettingsAfterDeploy
 
             $this->dispatchEntitlements($site);
             $this->dispatchAutomationMarket($site);
+            $this->dispatchMobileApp($site);
         } catch (Throwable $exception) {
             // A settings push never fails the deploy that triggered it.
             Log::warning('site.settings_push_dispatch_failed', [
@@ -118,6 +121,23 @@ class SiteSettingsAfterDeploy
             }
         } catch (Throwable $exception) {
             Log::warning('site.automation_market_push_dispatch_failed', [
+                'site_id' => $site->id,
+                'site_slug' => $site->slug,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    /** Any finished deploy: give the CMS the identity of its mobile app when it does not hold the current one. */
+    public function dispatchMobileApp(Site $site): void
+    {
+        try {
+            if (SiteAppConfigurer::needsPush($site)) {
+                $delay = now()->addSeconds(max(0, (int) config('ops.provision.settings_push_delay_seconds', 60)));
+                ConfigureSiteAppJob::dispatch((string) $site->id)->delay($delay);
+            }
+        } catch (Throwable $exception) {
+            Log::warning('site.mobile_app_push_dispatch_failed', [
                 'site_id' => $site->id,
                 'site_slug' => $site->slug,
                 'error' => $exception->getMessage(),

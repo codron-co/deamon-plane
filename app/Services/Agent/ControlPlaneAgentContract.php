@@ -110,6 +110,9 @@ final class ControlPlaneAgentContract
     /** Address of the automation market in Plane (docs/modules/automation-market.md). An older CMS answers 404. */
     public const AUTOMATION_MARKET_CONFIGURE_PATH = '/internal/control/v1/automation-market/configure';
 
+    /** Identity of the site's mobile app (docs/modules/push-gateway.md). An older CMS answers 404. */
+    public const SITE_APP_CONFIGURE_PATH = '/internal/control/v1/site-app/configure';
+
     /**
      * Agent pass: POST issues a one-time browser link that opens a Turnstile-free session
      * (`{ttl_minutes, label}` → `{pass: {url, link_expires_at, expires_at, id}}`), GET lists
