@@ -43,7 +43,7 @@ Customers who buy only e-mail: a `Site` of kind `mail` without a CMS, server app
 
 **Session.** Guard `mail`, never the staff guard. The cookie is `__Host-mail-portal` (this host only, whatever `SESSION_DOMAIN` says). `ResolveMailCustomer` checks on every request that the person is not disabled, the password has not changed since sign-in, and the chosen customer is still open and still theirs; otherwise the session ends. The customer always comes from the session, never from the request. Somebody with several customers picks one on `/musteri`.
 
-**Limits.** Sign-in: 5 per 5 minutes for an e-mail + IP, 30 per 10 minutes for an IP. Reset mails: 3 an hour per address, 10 requests per 10 minutes for an IP. API: the per-customer limit of the signed API. Passwords are 12 to 72 characters.
+**Limits.** Sign-in: 5 per 5 minutes for an e-mail + IP, 30 per 10 minutes for an IP, and 50 failures an hour for an e-mail from networks nobody signed in to it from in the last 30 days (a known network is exempt, so nobody can lock an owner out; an unknown address behaves the same). An IPv6 visitor counts by its /64 (`MailPortal::network()`). A forgotten password can be reset by somebody with an open customer or an open invitation to one; with only an invitation the new password is for accepting it. Reset mails: 3 an hour per address, 10 requests per 10 minutes for an IP. API: the per-customer limit of the signed API. Passwords are 12 to 72 characters.
 
 **Audit.** `MailActor` on the request names who acts. `AuditLog` stamps every row written during that request: `source: portal` with the manager, or `source: ops` with the staff user. Fields with those names in the request body are ignored.
 

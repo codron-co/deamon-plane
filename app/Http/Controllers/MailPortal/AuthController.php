@@ -7,10 +7,12 @@ use App\Models\MailManager;
 use App\Models\MailManagerAccess;
 use App\Services\Comail\ComailException;
 use App\Services\MailCustomers\MailManagers;
+use App\Services\MailCustomers\MailPortal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
@@ -22,6 +24,12 @@ class AuthController extends Controller
     public const SESSION_STAMP = 'mail_portal.stamp';
 
     public const SESSION_SITE = 'mail_portal.site';
+
+    /** Sign-in attempts on one account per hour from networks it is not known from. */
+    private const ACCOUNT_ATTEMPTS = 50;
+
+    /** How long a network stays known after a sign-in. */
+    private const KNOWN_DAYS = 30;
 
     private const WRONG = 'E-posta adresi ya da şifre yanlış.';
 
@@ -48,7 +56,7 @@ class AuthController extends Controller
             return $this->loginPage($email, self::WRONG, 422);
         }
 
-        RateLimiter::clear($this->personKey($request, $email));
+        $this->succeeded($request, $email);
         $this->signIn($request, $manager);
 
         return redirect($this->managers->usable($manager)->count() > 1 ? '/musteri' : '/kutular');
@@ -94,7 +102,7 @@ class AuthController extends Controller
                 : $this->invitePage($access, $exception->getMessage(), $exception->status);
         }
 
-        RateLimiter::clear($this->personKey($request, $email));
+        $this->succeeded($request, $email);
         $this->signIn($request, $access->manager, (string) $access->site_id);
 
         return redirect('/kutular');
@@ -110,7 +118,7 @@ class AuthController extends Controller
     public function sendReset(Request $request): Response
     {
         $email = MailManagers::normalize($this->text($request, 'email'));
-        if (RateLimiter::hit('mail-portal:forgot-ip:'.$request->ip(), 600) > 10) {
+        if (RateLimiter::hit('mail-portal:forgot-ip:'.MailPortal::network($request), 600) > 10) {
             return $this->forgotPage($email, self::TOO_MANY, 429);
         }
         if (strlen($email) > 190 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
@@ -158,7 +166,9 @@ class AuthController extends Controller
 
         self::signOut($request);
 
-        return redirect('/giris')->with('mail_portal_status', 'Şifreniz değişti. Yeni şifrenizle giriş yapın.');
+        return redirect('/giris')->with('mail_portal_status', $this->managers->usable($manager)->isNotEmpty()
+            ? 'Şifreniz değişti. Yeni şifrenizle giriş yapın.'
+            : 'Şifreniz değişti. Şimdi size gönderilen davet bağlantısını açıp daveti yeni şifrenizle kabul edin.');
     }
 
     // ── Which customer ──────────────────────────────────────────────────
@@ -204,24 +214,55 @@ class AuthController extends Controller
             $request->session()->put(self::SESSION_SITE, $siteId);
         }
         $manager->forceFill(['last_login_at' => now()])->save();
+        Cache::put($this->knownKey($request, (string) $manager->email), true, now()->addDays(self::KNOWN_DAYS));
     }
 
     // ── Throttle ────────────────────────────────────────────────────────
 
     /**
      * Counts this attempt first, so parallel guesses cannot slip under the limit.
+     *
+     * The third ceiling is per account, against guesses from many networks. It holds back only
+     * networks nobody signed in to this account from lately, so it cannot be used to keep the
+     * owner out. An address without an account is counted alike.
      */
     private function blocked(Request $request, string $email): bool
     {
         $person = RateLimiter::hit($this->personKey($request, $email), 300) > 5;
-        $address = RateLimiter::hit('mail-portal:login-ip:'.$request->ip(), 600) > 30;
+        $address = RateLimiter::hit('mail-portal:login-ip:'.MailPortal::network($request), 600) > 30;
+        if ($person || $address) {
+            return true;
+        }
 
-        return $person || $address;
+        return ! Cache::has($this->knownKey($request, $email))
+            && RateLimiter::hit($this->accountKey($email), 3600) > self::ACCOUNT_ATTEMPTS;
+    }
+
+    /**
+     * Only failures count. An owner's own sign-ins must not use up the account's ceiling either:
+     * it would then close sooner than for an address without an account, and tell the two apart.
+     */
+    private function succeeded(Request $request, string $email): void
+    {
+        RateLimiter::clear($this->personKey($request, $email));
+        if (! Cache::has($this->knownKey($request, $email))) {
+            RateLimiter::decrement($this->accountKey($email), 3600);
+        }
+    }
+
+    private function accountKey(string $email): string
+    {
+        return 'mail-portal:login-account:'.hash('sha256', $email);
+    }
+
+    private function knownKey(Request $request, string $email): string
+    {
+        return 'mail-portal:known:'.hash('sha256', $email.'|'.MailPortal::network($request));
     }
 
     private function personKey(Request $request, string $email): string
     {
-        return 'mail-portal:login:'.hash('sha256', $email.'|'.$request->ip());
+        return 'mail-portal:login:'.hash('sha256', $email.'|'.MailPortal::network($request));
     }
 
     // ── Pages ───────────────────────────────────────────────────────────

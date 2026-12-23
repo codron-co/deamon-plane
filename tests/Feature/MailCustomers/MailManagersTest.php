@@ -227,4 +227,39 @@ class MailManagersTest extends TestCase
             $this->assertSame($error, $exception->error);
         }
     }
+
+    public function test_somebody_revoked_and_invited_again_can_recover_a_forgotten_password(): void
+    {
+        $person = $this->managers->accept(basename($this->managers->invite($this->site, 'ayse@example.com', null, 'ops')['url']), self::PASSWORD)->manager;
+        $this->managers->revoke($this->site, $person, 'ops');
+        $this->assertNull($this->managers->createReset('ayse@example.com'));
+
+        $invite = basename($this->managers->invite($this->site, 'ayse@example.com', null, 'ops')['url']);
+        $reset = $this->managers->createReset('ayse@example.com');
+        $this->assertNotNull($reset);
+        $this->managers->resetPassword(basename($reset['url']), 'yepyeni-uzun-sifre');
+
+        // The invitation still has to be accepted, with the new password.
+        $this->assertNull($this->managers->authenticate('ayse@example.com', 'yepyeni-uzun-sifre'));
+        $this->assertRefused('wrong_password', fn () => $this->managers->accept($invite, self::PASSWORD));
+        $this->managers->accept($invite, 'yepyeni-uzun-sifre');
+        $this->assertNotNull($this->managers->authenticate('ayse@example.com', 'yepyeni-uzun-sifre'));
+    }
+
+    public function test_a_pending_invitation_recovers_nothing_when_it_expired_or_somebody_is_closed(): void
+    {
+        $person = $this->managers->accept(basename($this->managers->invite($this->site, 'ayse@example.com', null, 'ops')['url']), self::PASSWORD)->manager;
+        $this->managers->revoke($this->site, $person, 'ops');
+        $this->managers->invite($this->site, 'ayse@example.com', null, 'ops');
+
+        $person->forceFill(['disabled_at' => now()])->save();
+        $this->assertNull($this->managers->createReset('ayse@example.com'));
+        $person->forceFill(['disabled_at' => null])->save();
+        $this->site->forceFill(['status' => SiteStatus::Stopped])->save();
+        $this->assertNull($this->managers->createReset('ayse@example.com'));
+        $this->site->forceFill(['status' => SiteStatus::Active])->save();
+        $this->assertNotNull($this->managers->createReset('ayse@example.com'));
+        $this->travel(8)->days();
+        $this->assertNull($this->managers->createReset('ayse@example.com'));
+    }
 }

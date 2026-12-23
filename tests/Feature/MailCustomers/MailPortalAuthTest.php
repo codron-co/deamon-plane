@@ -13,6 +13,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\MailCustomers\Support\PortalBrowser;
 use Tests\TestCase;
@@ -222,6 +223,78 @@ class MailPortalAuthTest extends TestCase
         $this->signInTo()->assertStatus(429);
     }
 
+    public function test_one_ipv6_network_counts_as_one_address(): void
+    {
+        $this->manager($this->site);
+        foreach (range(1, 5) as $i) {
+            $this->from6('2001:db8:1:1::'.$i, 'ayse@example.com')->assertStatus(422);
+        }
+        $this->from6('2001:db8:1:1:ffff::9', 'ayse@example.com')->assertStatus(429);
+        $this->from6('2001:db8:1:2::1', 'ayse@example.com')->assertStatus(422);
+
+        // The per-address ceilings of the pages, too.
+        foreach (range(1, 10) as $i) {
+            $this->browse('POST', self::PORTAL.'/sifremi-unuttum', ['email' => "k{$i}@example.com"], ['X-Forwarded-For' => '2001:db8:1:3::'.$i])->assertOk();
+        }
+        $this->browse('POST', self::PORTAL.'/sifremi-unuttum', ['email' => 'k11@example.com'], ['X-Forwarded-For' => '2001:db8:1:3::11'])->assertStatus(429);
+        foreach (range(1, 20) as $i) {
+            $this->browse('POST', self::PORTAL.'/sifre/x', [], ['X-Forwarded-For' => '2001:db8:1:4::'.dechex($i)])->assertGone();
+        }
+        $this->browse('POST', self::PORTAL.'/sifre/x', [], ['X-Forwarded-For' => '2001:db8:1:4::ff'])->assertStatus(429);
+    }
+
+    public function test_guessing_from_many_networks_is_stopped_without_locking_the_owner_out(): void
+    {
+        $this->manager($this->site);
+        $home = '2001:db8:aaaa:1::1';
+        $this->from6($home, 'ayse@example.com', self::PASSWORD)->assertRedirect('/kutular');
+
+        $answers = [];
+        foreach (['ayse@example.com', 'kimse@example.com'] as $email) {
+            foreach (range(1, 60) as $i) {
+                $answers[$email][] = $this->from6('2001:db8:2:'.dechex($i).'::1', $email)->getStatusCode();
+            }
+        }
+        // Unknown accounts behave the same.
+        $this->assertSame($answers['ayse@example.com'], $answers['kimse@example.com']);
+        $this->assertSame([422 => 50, 429 => 10], array_count_values($answers['ayse@example.com']));
+        // A new network waits even with the right password; it is told nothing.
+        $this->from6('2001:db8:3:1::1', 'ayse@example.com', self::PASSWORD)->assertStatus(429)->assertSee('Çok fazla deneme');
+
+        // The owner's own network goes on, from another device as well.
+        $this->jar = [];
+        $this->from6('2001:db8:aaaa:1::99', 'ayse@example.com', self::PASSWORD)->assertRedirect('/kutular');
+
+        // An hour later new networks may try again.
+        $this->travel(61)->minutes();
+        $this->jar = [];
+        $this->from6('2001:db8:3:2::1', 'ayse@example.com', self::PASSWORD)->assertRedirect('/kutular');
+    }
+
+    public function test_a_known_network_is_forgotten_after_thirty_days(): void
+    {
+        $this->manager($this->site);
+        $this->from6('2001:db8:aaaa:1::1', 'ayse@example.com', self::PASSWORD)->assertRedirect('/kutular');
+        $this->travel(31)->days();
+        foreach (range(1, 50) as $i) {
+            $this->from6('2001:db8:2:'.dechex($i).'::1', 'ayse@example.com');
+        }
+        $this->jar = [];
+        $this->from6('2001:db8:aaaa:1::1', 'ayse@example.com', self::PASSWORD)->assertStatus(429);
+    }
+
+    public function test_after_a_reset_with_only_an_invitation_the_page_says_what_to_do(): void
+    {
+        $manager = $this->manager($this->site);
+        $managers = app(MailManagers::class);
+        $managers->revoke($this->site, $manager, 'ops');
+        $managers->invite($this->site, 'ayse@example.com', null, 'ops');
+        $url = $managers->createReset('ayse@example.com')['url'];
+        $this->browse('POST', $url, ['password' => 'yepyeni-uzun-sifre', 'password_confirmation' => 'yepyeni-uzun-sifre'])->assertRedirect('/giris');
+        $this->browse('GET', self::PORTAL.'/giris')->assertSee('davet');
+        $this->signInTo('ayse@example.com', 'yepyeni-uzun-sifre')->assertStatus(422);
+    }
+
     public function test_writes_need_the_page_token(): void
     {
         $this->manager($this->site);
@@ -364,5 +437,10 @@ class MailPortalAuthTest extends TestCase
         preg_match('/name="_token" value="([^"]+)"/', (string) $html, $found);
 
         return $found[1] ?? '';
+    }
+
+    private function from6(string $ip, string $email, string $password = 'yanlis'): TestResponse
+    {
+        return $this->browse('POST', self::PORTAL.'/giris', ['email' => $email, 'password' => $password], ['X-Forwarded-For' => $ip]);
     }
 }

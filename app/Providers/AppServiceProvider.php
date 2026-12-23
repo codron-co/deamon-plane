@@ -23,6 +23,7 @@ use App\Services\Comail\DnsResolver;
 use App\Services\Comail\NativeDnsResolver;
 use App\Services\Coolify\CoolifyDeployGate;
 use App\Services\Coolify\CoolifyRateGuard;
+use App\Services\MailCustomers\MailPortal;
 use App\Support\OpsAppearance;
 use App\Support\ProductionDebugGuard;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -125,14 +126,14 @@ class AppServiceProvider extends ServiceProvider
         // Customer host, everything with a session: a coarse ceiling per IP. Sign-in and reset
         // have their own (AuthController), the mail API the per-customer one above.
         RateLimiter::for('mail-portal', static fn (Request $request): Limit => Limit::perMinute(300)
-            ->by('mail-portal:'.$request->ip())
+            ->by('mail-portal:'.MailPortal::network($request))
             ->response(static fn (Request $request, array $headers): Response|JsonResponse => $request->is('api/*', 'favoriler')
                 ? response()->json(['ok' => false, 'error' => 'rate_limited', 'message' => 'Çok fazla istek gönderildi. Biraz sonra yeniden deneyin.'], 429, $headers)
                 : response()->view('mail-portal.message', ['title' => 'Çok fazla istek gönderildi', 'text' => 'Bir dakika bekleyip sayfayı yeniden açın.'], 429, $headers)));
 
         // Customer host, pages without sign-in (mailbox password link). An office shares one IP.
         RateLimiter::for('mail-portal-open', static fn (Request $request): Limit => Limit::perMinute($request->isMethodSafe() ? 60 : 20)
-            ->by('mail-portal-open:'.($request->isMethodSafe() ? 'read:' : 'write:').$request->ip())
+            ->by('mail-portal-open:'.($request->isMethodSafe() ? 'read:' : 'write:').MailPortal::network($request))
             ->response(static fn (Request $request, array $headers): Response => response()->view('mail-portal.message', [
                 'title' => 'Çok fazla deneme yapıldı',
                 'text' => 'Bir dakika bekleyip sayfayı yeniden açın.',

@@ -132,6 +132,23 @@ final class MailManagers
     }
 
     /**
+     * Invitations the person can still accept.
+     *
+     * @return Collection<int, MailManagerAccess>
+     */
+    private function invited(MailManager $manager): Collection
+    {
+        return MailManagerAccess::query()
+            ->with(['manager', 'site'])
+            ->where('mail_manager_id', $manager->id)
+            ->whereNull('accepted_at')
+            ->where('invite_expires_at', '>', now())
+            ->get()
+            ->filter(static fn (MailManagerAccess $access): bool => $access->isOpen())
+            ->values();
+    }
+
+    /**
      * The person behind an address and password, else null. A password hash is compared in every
      * case, so the answer takes as long for an unknown address.
      */
@@ -211,14 +228,15 @@ final class MailManagers
 
     /**
      * Called by the worker: a fresh reset link (cancels the earlier one), or null when nobody
-     * with this address can sign in.
+     * with this address can sign in or accept an open invitation with the password they had.
      *
      * @return array{manager: MailManager, url: string}|null
      */
     public function createReset(string $email): ?array
     {
         $manager = MailManager::query()->where('email', self::normalize($email))->first();
-        if (! $manager instanceof MailManager || $manager->password === null || $this->usable($manager)->isEmpty()) {
+        if (! $manager instanceof MailManager || $manager->password === null || $manager->disabled_at !== null
+            || ($this->usable($manager)->isEmpty() && $this->invited($manager)->isEmpty())) {
             return null;
         }
 
@@ -264,7 +282,7 @@ final class MailManagers
             throw self::invalid();
         }
 
-        foreach ($this->usable($manager) as $access) {
+        foreach ($this->usable($manager)->concat($this->invited($manager)) as $access) {
             $this->audit($access->site, 'mail_manager.password_reset', $manager);
         }
     }
