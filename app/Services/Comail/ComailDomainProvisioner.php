@@ -21,6 +21,7 @@ class ComailDomainProvisioner
         private readonly ComailLimits $limits,
         private readonly DnsResolver $resolver,
         private readonly ComailRateLimits $rateLimits,
+        private readonly ComailPackageLock $lock,
     ) {}
 
     /**
@@ -88,8 +89,11 @@ class ComailDomainProvisioner
      * taken over as it is: Plane reads its state and DKIM key and sends no active flag,
      * limits, rate limit, routing or DKIM key. A missing DKIM key is reported in
      * `last_error`. Limits follow when the operator applies the package.
+     *
+     * A new domain is counted against the package under the site's lock. Not for a primary
+     * domain, which Plane enrols on its own, unless the caller asks with `$countPrimary`.
      */
-    public function ensure(Site $site, string $domain, bool $primary, bool $adopt = false): SiteComailDomain
+    public function ensure(Site $site, string $domain, bool $primary, bool $adopt = false, bool $countPrimary = false): SiteComailDomain
     {
         $adopt = $adopt || $site->isMailOnly();
         $domain = strtolower(trim($domain));
@@ -105,13 +109,17 @@ class ComailDomainProvisioner
 
         $taken = ! $row instanceof SiteComailDomain;
         if (! $row instanceof SiteComailDomain) {
-            $row = new SiteComailDomain([
+            $create = static fn (): SiteComailDomain => SiteComailDomain::query()->create([
                 'site_id' => $site->id,
                 'domain' => $domain,
                 'is_primary' => $primary,
                 'status' => SiteComailDomain::STATUS_PENDING,
             ]);
-            $row->save();
+            $row = $primary && ! $countPrimary ? $create() : $this->lock->run((string) $site->id, function () use ($site, $create): SiteComailDomain {
+                $this->limits->assertCanAddDomain($site);
+
+                return $create();
+            });
         } elseif ($primary && ! $row->is_primary) {
             $row->is_primary = true;
             $row->save();

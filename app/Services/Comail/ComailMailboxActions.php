@@ -2,12 +2,15 @@
 
 namespace App\Services\Comail;
 
+use App\Services\MailCustomers\MailPasswordLinks;
+
 /**
  * One mailbox change for the bulk actions (CMS `POST /mailboxes/bulk` and the
  * Super Admin mailbox page): activate, deactivate, password, delete, and
  * (CMS only, after the package check in the controller) quota. A password may
  * come with `force_pw_update` ("must change on next webmail login", docs:
- * CONTRACT-bulk-mailboxes). Passwords are never logged here.
+ * CONTRACT-bulk-mailboxes). Passwords are never logged here. A new password and
+ * a delete also cancel the mailbox's open password link.
  */
 class ComailMailboxActions
 {
@@ -37,6 +40,8 @@ class ComailMailboxActions
     private const LETTERS = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
 
     private const DIGITS = '23456789';
+
+    public function __construct(private readonly MailPasswordLinks $passwordLinks) {}
 
     /**
      * Turkish reason the password is refused, null when it is fine (same rule
@@ -101,6 +106,10 @@ class ComailMailboxActions
             self::QUOTA => $client->editMailbox($username, ['quota' => (int) $quotaMb]),
             default => throw new \InvalidArgumentException('Unknown mailbox action.'),
         };
+
+        if (in_array($action, [self::PASSWORD, self::DELETE], true)) {
+            $this->passwordLinks->cancel($username);
+        }
     }
 
     /**

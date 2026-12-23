@@ -18,7 +18,10 @@ class ComailCollector
 {
     public const COPY_TYPE = 'sender';
 
-    public function __construct(private readonly ComailLimits $limits) {}
+    public function __construct(
+        private readonly ComailLimits $limits,
+        private readonly ComailPackageLock $lock,
+    ) {}
 
     /**
      * GET /collector body: reachable domains with their catch-all, the outgoing
@@ -113,15 +116,18 @@ class ComailCollector
             }
             $this->assertOwnTargets($directory, [$target]);
 
-            try {
-                $this->limits->assertCanAddAlias($directory->forDomain($domain));
-            } catch (ComailException $exception) {
-                throw $exception->error === 'limit_aliases'
-                    ? new ComailException('limit_alias', $exception->getMessage(), $exception->status)
-                    : $exception;
-            }
+            $this->lock->run((string) $directory->forDomain($domain)->site->id, function () use ($directory, $domain, $target): void {
+                $directory->forget();
+                try {
+                    $this->limits->assertCanAddAlias($directory->forDomain($domain));
+                } catch (ComailException $exception) {
+                    throw $exception->error === 'limit_aliases'
+                        ? new ComailException('limit_alias', $exception->getMessage(), $exception->status)
+                        : $exception;
+                }
 
-            $directory->client->addAlias('@'.$domain, $target);
+                $directory->client->addAlias('@'.$domain, $target);
+            });
             $directory->forget();
 
             return [

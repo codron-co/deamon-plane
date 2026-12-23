@@ -261,7 +261,7 @@ class SiteComailApiTest extends TestCase
     {
         $site = $this->comailSite();
         $this->comailDomain($site);
-        $package = \App\Models\MailPackage::query()->where('slug', 'starter')->firstOrFail();
+        $package = MailPackage::query()->where('slug', 'starter')->firstOrFail();
         $site->forceFill(['mail_package_id' => $package->id])->save();
 
         // Five characters is below the floor of 6 (mailcow's own minimum).
@@ -518,6 +518,7 @@ class SiteComailApiTest extends TestCase
         $site = $this->comailSite();
         $this->comailDomain($site);
         $this->mailcow->addMailbox('info@acme.test');
+        $this->resolver->set('A', 'imap.hostinger.com', [['ip' => '172.65.182.103']]);
         $this->mailcow->syncjobs[950] = ['id' => 950, 'user2' => 'ceo@other.test', 'host1' => 'imap.x', 'port1' => 993, 'user1' => 'u', 'enc1' => 'SSL', 'active' => 1];
 
         $this->signed('POST', '/migrations', $site, [

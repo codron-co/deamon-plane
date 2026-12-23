@@ -75,7 +75,7 @@ class SiteComailOpsController extends Controller
             }
             $primary = $site->comailDomains()->where('is_primary', true)->doesntExist()
                 && ComailDomainProvisioner::primaryHost($site) === $domain;
-            $row = $provisioner->ensure($site, $domain, $primary);
+            $row = $provisioner->ensure($site, $domain, $primary, countPrimary: true);
             $dns->applyIfManaged($row);
         } catch (ComailException|MailcowException $exception) {
             return $this->back($site)->with('error', __('comail.site.errors.failed', ['message' => $this->message($exception)]));

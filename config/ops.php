@@ -286,6 +286,8 @@ return [
     // CoMail (shared mailcow). Server URL + API key live on the mail_servers row.
     'comail' => [
         'timeout_seconds' => (int) env('COMAIL_HTTP_TIMEOUT', 15),
+        // How long a change waits for another one of the same site (ComailPackageLock). Not an env setting.
+        'lock_wait_seconds' => 5,
         'dkim_selector' => 'dkim',
         'dkim_key_size' => 2048,
         // v3 mail security: the CoMail server's address for mta-sts.<domain>,

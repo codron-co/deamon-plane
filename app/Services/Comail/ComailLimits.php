@@ -133,7 +133,8 @@ class ComailLimits
     public function assertCanAddDomain(Site $site): void
     {
         $limit = $this->package($site)->domain_limit;
-        if ($limit !== null && $site->comailDomains()->count() >= $limit) {
+        // A locking read: it also waits for a domain another transaction has not committed yet.
+        if ($limit !== null && $site->comailDomains()->lockForUpdate()->count() >= $limit) {
             throw new ComailException('limit_domains', "Paketiniz en fazla {$limit} alan adına izin veriyor.");
         }
     }

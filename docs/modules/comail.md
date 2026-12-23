@@ -101,10 +101,18 @@ Success bodies carry `"ok": true`. A single object (mailbox, alias, migration) i
 | PATCH / DELETE | `/aliases/{id}` | `{goto?,active?}` | alias / `{ok:true}`. On a catch-all a changed `goto` must be own mailboxes (422 `target_not_owned`); an older outside target stays while only `active` changes. |
 | GET / PUT / POST / PATCH / DELETE | `/collector…` | | Toplayıcı, see [below](#toplayıcı-catch-all-and-outgoing-copy-2026-12-09) |
 | GET | `/migrations` | – | `{migrations[{id,mailbox,host,port,user,security,active,running,last_run_at,success,exit_status}]}` |
-| POST | `/migrations` | `{mailbox,host,port,user,password,security:SSL|TLS|PLAIN}` | migration, 201 |
+| POST | `/migrations` | `{mailbox,host,port,user,password,security:SSL|TLS|PLAIN}`; port 143 or 993 | migration, 201; `422 host_not_found`, `host_not_public`, `limit_migrations` |
 | DELETE | `/migrations/{id}` | – | `{ok:true}` |
 | GET | `/migrations/hposta` | – | `{available, mailboxes[{id,email,domain,in_comail,migration_id}]}` |
 | POST | `/migrations/hposta` | `{mailbox_ids[]}` | `{results[{email,ok,error?,message?,password?}]}` |
+
+### Migration target and number
+
+mailcow opens the IMAP connection, so `PublicMailHost` resolves the host (A and AAAA) first and refuses it when it has no address or any address that is not public ([security.md](../security.md)). Active jobs: 3 per mailbox; per site twice the package's mailboxes, at least 5. A job counts until it is deleted. The H-Posta one-click migration has a fixed host and at most one job per mailbox, and is not capped.
+
+### One change at a time per package
+
+`ComailPackageLock` runs the package check and the write under one cache lock per site, the one that owns the domain: mailbox create (also H-Posta), quota change, bulk quota, alias/forward, new catch-all, new domain, migration. A second request waits `ops.comail.lock_wait_seconds` (5), then gets `409 busy`. The lock is not re-entrant: take it around the check and the write only. Plane's own enrolment of a primary domain is not counted and takes no lock.
 
 ### H-Posta one-click migration
 

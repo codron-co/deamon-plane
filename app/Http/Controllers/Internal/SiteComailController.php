@@ -18,12 +18,14 @@ use App\Services\Comail\ComailForward;
 use App\Services\Comail\ComailLimits;
 use App\Services\Comail\ComailMailboxActions;
 use App\Services\Comail\ComailMailboxService;
+use App\Services\Comail\ComailPackageLock;
 use App\Services\Comail\ComailSiteConfigurer;
 use App\Services\Comail\ComailSmtpCredentials;
 use App\Services\Comail\ComailWebmailHost;
 use App\Services\Comail\ComailWebmailSso;
 use App\Services\Comail\MailcowClient;
 use App\Services\Comail\MailcowException;
+use App\Services\Comail\PublicMailHost;
 use App\Services\Hostinger\HostingerMailClient;
 use App\Services\Hostinger\HostingerMailException;
 use App\Services\MailCustomers\MailActor;
@@ -49,6 +51,14 @@ class SiteComailController extends Controller
 {
     private const LOCAL_PART = '/\A[a-z0-9](?:[a-z0-9._+-]{0,62}[a-z0-9])?\z/';
 
+    /** IMAP, plain or STARTTLS, and IMAPS. */
+    private const MIGRATION_PORTS = [143, 993];
+
+    private const MIGRATIONS_PER_MAILBOX = 3;
+
+    /** Lowest ceiling of active migrations for one customer, else twice the package's mailboxes. */
+    private const MIGRATIONS_PER_SITE = 5;
+
     private const HOSTNAME = '/\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\z/';
 
     public function __construct(
@@ -62,6 +72,7 @@ class SiteComailController extends Controller
         private readonly ComailMailboxService $mailboxes,
         private readonly ComailCollector $collector,
         private readonly MailPasswordLinks $passwordLinks,
+        private readonly ComailPackageLock $lock,
     ) {}
 
     // ── Overview ────────────────────────────────────────────────────────
@@ -138,7 +149,7 @@ class SiteComailController extends Controller
 
             $primary = $site->comailDomains()->where('is_primary', true)->doesntExist()
                 && ComailDomainProvisioner::primaryHost($site) === $domain;
-            $row = $this->provisioner->ensure($site, $domain, $primary);
+            $row = $this->provisioner->ensure($site, $domain, $primary, countPrimary: true);
             $this->applyDnsQuietly($row);
             $this->configurer->queue($site);
 
@@ -248,8 +259,6 @@ class SiteComailController extends Controller
                 filter_var($data['send_welcome'] ?? true, FILTER_VALIDATE_BOOLEAN),
             );
 
-            // A link made for an earlier mailbox of this name must not open the new one.
-            $this->passwordLinks->cancel($address);
             $this->audit($site, $request, 'comail.mailbox_created', ['address' => $address, 'quota_mb' => $created['quota_mb'], 'welcome_mail' => $created['welcome_mail']]);
 
             return $this->ok($this->mailboxRow($created['row']), 201, 'mailbox');
@@ -280,8 +289,6 @@ class SiteComailController extends Controller
                 $changed[] = 'password';
             }
             if (array_key_exists('quota_mb', $data)) {
-                $owner = $directory->forDomain(ComailDirectory::domainOf((string) $mailbox['username']));
-                $this->limits->assertQuotaChange($owner, $mailbox, (int) $data['quota_mb']);
                 $attributes['quota'] = (int) $data['quota_mb'];
                 $changed[] = 'quota_mb';
             }
@@ -296,7 +303,16 @@ class SiteComailController extends Controller
 
             $username = (string) $mailbox['username'];
             if ($attributes !== []) {
-                $directory->client->editMailbox($username, $attributes);
+                $write = static fn (): array => $directory->client->editMailbox($username, $attributes);
+                if (isset($attributes['quota'])) {
+                    $this->lock->run(self::ownerId($directory, $username), function () use ($directory, $username, $attributes, $write): void {
+                        $directory->forget();
+                        $this->limits->assertQuotaChange($directory->forDomain(ComailDirectory::domainOf($username)), $this->ownedMailbox($directory, $username), $attributes['quota']);
+                        $write();
+                    });
+                } else {
+                    $write();
+                }
                 if (isset($attributes['password'])) {
                     $this->passwordLinks->cancel($username);
                 }
@@ -365,45 +381,60 @@ class SiteComailController extends Controller
                 ? filter_var($data['force_password_change'], FILTER_VALIDATE_BOOLEAN)
                 : null;
 
-            $results = [];
-            foreach ($items as $address => $password) {
-                $mailbox = $directory->mailbox($address);
-                if ($mailbox === null) {
-                    $this->denied($site, 'mailbox', $address);
-                    $results[] = ['address' => $address, 'ok' => false, 'error' => 'not_found', 'message' => 'Posta kutusu bulunamadı.'];
+            $apply = function () use ($site, $directory, $request, $actions, $items, $action, $force, $quotaMb): array {
+                $results = [];
+                foreach ($items as $address => $password) {
+                    $mailbox = $directory->mailbox($address);
+                    if ($mailbox === null) {
+                        $this->denied($site, 'mailbox', $address);
+                        $results[] = ['address' => $address, 'ok' => false, 'error' => 'not_found', 'message' => 'Posta kutusu bulunamadı.'];
 
-                    continue;
-                }
+                        continue;
+                    }
 
-                $username = (string) $mailbox['username'];
-                try {
+                    $username = (string) $mailbox['username'];
+                    try {
+                        if ($quotaMb !== null) {
+                            $owner = $directory->forDomain(ComailDirectory::domainOf($username));
+                            $this->limits->assertQuotaChange($owner, $mailbox, $quotaMb);
+                        }
+                        $actions->apply($directory->client, $username, $action, $password, $action === ComailMailboxActions::PASSWORD ? $force : null, $quotaMb);
+                    } catch (ComailException $exception) {
+                        $results[] = ['address' => $address, 'ok' => false, 'error' => $exception->error, 'message' => $exception->getMessage()];
+
+                        continue;
+                    } catch (MailcowException $exception) {
+                        if ($exception->isUnreachable()) {
+                            throw $exception;
+                        }
+                        $results[] = ['address' => $address, 'ok' => false, 'error' => 'provider_error', 'message' => $exception->turkishMessage()];
+
+                        continue;
+                    }
+
                     if ($quotaMb !== null) {
-                        $owner = $directory->forDomain(ComailDirectory::domainOf($username));
-                        $this->limits->assertQuotaChange($owner, $mailbox, $quotaMb);
+                        // The next row's storage check must see this box's new quota.
+                        $directory->rememberQuota($username, $quotaMb);
                     }
-                    $actions->apply($directory->client, $username, $action, $password, $action === ComailMailboxActions::PASSWORD ? $force : null, $quotaMb);
-                } catch (ComailException $exception) {
-                    $results[] = ['address' => $address, 'ok' => false, 'error' => $exception->error, 'message' => $exception->getMessage()];
-
-                    continue;
-                } catch (MailcowException $exception) {
-                    if ($exception->isUnreachable()) {
-                        throw $exception;
-                    }
-                    $results[] = ['address' => $address, 'ok' => false, 'error' => 'provider_error', 'message' => $exception->turkishMessage()];
-
-                    continue;
+                    $this->audit($site, $request, ...self::bulkAudit($username, $action, $force, $quotaMb));
+                    $results[] = ['address' => $address, 'ok' => true];
                 }
 
-                if (in_array($action, [ComailMailboxActions::DELETE, ComailMailboxActions::PASSWORD], true)) {
-                    $this->passwordLinks->cancel($username);
-                }
-                if ($quotaMb !== null) {
-                    // The next row's storage check must see this box's new quota.
-                    $directory->rememberQuota($username, $quotaMb);
-                }
-                $this->audit($site, $request, ...self::bulkAudit($username, $action, $force, $quotaMb));
-                $results[] = ['address' => $address, 'ok' => true];
+                return $results;
+            };
+            if ($quotaMb === null) {
+                $results = $apply();
+            } else {
+                // One lock for the whole request: the storage check counts the boxes done before.
+                $owners = array_map(
+                    static fn (string|int $address): string => self::ownerId($directory, (string) $address),
+                    array_values(array_filter(array_keys($items), static fn (string|int $address): bool => $directory->ownsAddress((string) $address))),
+                );
+                $results = $this->lock->run($owners, static function () use ($directory, $apply): array {
+                    $directory->forget();
+
+                    return $apply();
+                }, ComailPackageLock::BULK_SECONDS);
             }
             $directory->forget();
 
@@ -670,25 +701,28 @@ class SiteComailController extends Controller
                 throw ComailException::domainNotOwned();
             }
 
-            foreach ($directory->aliases() as $existing) {
-                if (strtolower((string) ($existing['address'] ?? '')) === $address) {
-                    throw ComailException::validation('Bu adres için zaten bir yönlendirme var.');
-                }
-            }
             $goto = ComailDirectory::gotoList($data['goto']);
-            // A catch-all only delivers into the site's own mailboxes (Toplayıcı rule, 09.12).
-            if ($catchAll) {
-                $this->collector->assertOwnTargets($directory, $goto);
-            }
-            $this->limits->assertCanAddAlias($directory->forDomain($domain));
+            $this->lock->run(self::ownerId($directory, $address), function () use ($directory, $address, $domain, $catchAll, $goto): void {
+                $directory->forget();
+                foreach ($directory->aliases() as $existing) {
+                    if (strtolower((string) ($existing['address'] ?? '')) === $address) {
+                        throw ComailException::validation('Bu adres için zaten bir yönlendirme var.');
+                    }
+                }
+                // A catch-all only delivers into the site's own mailboxes (Toplayıcı rule, 09.12).
+                if ($catchAll) {
+                    $this->collector->assertOwnTargets($directory, $goto);
+                }
+                $this->limits->assertCanAddAlias($directory->forDomain($domain));
 
-            // A mailbox's own address: mailcow has no alias for that (see ComailForward).
-            if (! $catchAll && $directory->mailbox($address) !== null) {
-                $this->assertForward($directory, $address, $goto);
-                $directory->client->addFilter($address, ComailForward::DESCRIPTION, ComailForward::script($address, $goto), true, ComailForward::FILTER_TYPE);
-            } else {
-                $directory->client->addAlias($address, implode(',', $goto));
-            }
+                // A mailbox's own address: mailcow has no alias for that (see ComailForward).
+                if (! $catchAll && $directory->mailbox($address) !== null) {
+                    $this->assertForward($directory, $address, $goto);
+                    $directory->client->addFilter($address, ComailForward::DESCRIPTION, ComailForward::script($address, $goto), true, ComailForward::FILTER_TYPE);
+                } else {
+                    $directory->client->addAlias($address, implode(',', $goto));
+                }
+            });
             $directory->forget();
 
             $created = null;
@@ -890,9 +924,9 @@ class SiteComailController extends Controller
         });
     }
 
-    public function storeMigration(Request $request): JsonResponse
+    public function storeMigration(Request $request, PublicMailHost $publicHost): JsonResponse
     {
-        return $this->run($request, function (Site $site, ComailDirectory $directory) use ($request): JsonResponse {
+        return $this->run($request, function (Site $site, ComailDirectory $directory) use ($request, $publicHost): JsonResponse {
             $request->merge([
                 'mailbox' => strtolower(trim((string) $request->input('mailbox', ''))),
                 'host' => strtolower(trim((string) $request->input('host', ''))),
@@ -915,15 +949,24 @@ class SiteComailController extends Controller
                 throw ComailException::notFound('Posta kutusu bulunamadı.');
             }
 
+            if (! in_array((int) $data['port'], self::MIGRATION_PORTS, true)) {
+                throw ComailException::validation('Port 993 (SSL/TLS) ya da 143 (STARTTLS) olmalı.');
+            }
+            // The mail server opens this connection from inside our network.
+            $publicHost->assertPublic((string) $data['host']);
+
             $username = (string) $mailbox['username'];
-            $directory->client->addSyncJob(self::syncJobAttributes(
-                $username,
-                (string) $data['host'],
-                (int) $data['port'],
-                (string) $data['user'],
-                (string) $data['password'],
-                (string) $data['security'],
-            ));
+            $this->lock->run(self::ownerId($directory, $username), function () use ($directory, $username, $data): void {
+                $this->assertCanAddMigration($directory, $username);
+                $directory->client->addSyncJob(self::syncJobAttributes(
+                    $username,
+                    (string) $data['host'],
+                    (int) $data['port'],
+                    (string) $data['user'],
+                    (string) $data['password'],
+                    (string) $data['security'],
+                ));
+            });
             $this->audit($site, $request, 'comail.migration_created', [
                 'mailbox' => $username,
                 'host' => $data['host'],
@@ -951,6 +994,27 @@ class SiteComailController extends Controller
                 'active' => 1,
             ]), 201, 'migration');
         });
+    }
+
+    /**
+     * Active jobs only: each keeps running every 20 minutes until it is deleted.
+     */
+    private function assertCanAddMigration(ComailDirectory $directory, string $username): void
+    {
+        $owner = $directory->forDomain(ComailDirectory::domainOf($username));
+        $active = array_values(array_filter(
+            $this->ownedSyncJobs($owner),
+            static fn (array $row): bool => (int) ($row['active_int'] ?? $row['active'] ?? 0) === 1,
+        ));
+        $here = array_filter($active, static fn (array $row): bool => strtolower((string) ($row['user2'] ?? '')) === strtolower($username));
+        if (count($here) >= self::MIGRATIONS_PER_MAILBOX) {
+            throw new ComailException('limit_migrations', 'Bir posta kutusunda aynı anda en fazla '.self::MIGRATIONS_PER_MAILBOX.' taşıma olabilir. Biten bir taşımayı silip yeniden deneyin.');
+        }
+
+        $limit = max(self::MIGRATIONS_PER_SITE, 2 * (int) $this->limits->package($owner->site)->mailbox_limit);
+        if (count($active) >= $limit) {
+            throw new ComailException('limit_migrations', "Hesabınızda aynı anda en fazla {$limit} taşıma olabilir. Biten taşımaları silip yeniden deneyin.");
+        }
     }
 
     public function destroyMigration(Request $request, string $id): JsonResponse
@@ -1059,34 +1123,41 @@ class SiteComailController extends Controller
 
         try {
             $existing = $directory->mailbox($email);
-            // Limits first, so a full package never leaves a changed H-Posta password behind.
-            $quota = $existing === null ? $this->limits->quotaForNewMailbox($directory->forDomain(ComailDirectory::domainOf($email)), null) : null;
-
-            $password = self::generatePassword();
-            HostingerMailClient::forSite($site, ComailDirectory::domainOf($email))
-                ->changePassword((string) $box['id'], $password);
+            $changeHposta = static function () use ($site, $email, $box, &$password): void {
+                $new = self::generatePassword();
+                HostingerMailClient::forSite($site, ComailDirectory::domainOf($email))->changePassword((string) $box['id'], $new);
+                $password = $new;
+            };
 
             if ($existing === null) {
-                $local = (string) strstr($email, '@', true);
-                $directory->client->addMailbox([
-                    'local_part' => $local,
-                    'domain' => ComailDirectory::domainOf($email),
-                    'name' => $local,
-                    'quota' => $quota,
-                    'password' => $password,
-                    'password2' => $password,
-                    'active' => 1,
-                    'force_pw_update' => 0,
-                    'tls_enforce_in' => 0,
-                    'tls_enforce_out' => 0,
-                ]);
+                $this->lock->run(self::ownerId($directory, $email), function () use ($directory, $email, $changeHposta, &$password): void {
+                    // Limits first, so a full package never leaves a changed H-Posta password behind.
+                    $directory->forget();
+                    $quota = $this->limits->quotaForNewMailbox($directory->forDomain(ComailDirectory::domainOf($email)), null);
+                    $changeHposta();
+                    $local = (string) strstr($email, '@', true);
+                    $directory->client->addMailbox([
+                        'local_part' => $local,
+                        'domain' => ComailDirectory::domainOf($email),
+                        'name' => $local,
+                        'quota' => $quota,
+                        'password' => $password,
+                        'password2' => $password,
+                        'active' => 1,
+                        'force_pw_update' => 0,
+                        'tls_enforce_in' => 0,
+                        'tls_enforce_out' => 0,
+                    ]);
+                });
                 $directory->forget();
             } else {
+                $changeHposta();
                 $directory->client->editMailbox((string) $existing['username'], [
                     'password' => $password,
                     'password2' => $password,
                 ]);
             }
+            $this->passwordLinks->cancel($email);
 
             if (! isset($this->syncJobsByMailbox($directory)[$email])) {
                 $directory->client->addSyncJob(self::syncJobAttributes($email, 'imap.hostinger.com', 993, $email, $password, 'SSL'));
@@ -1413,6 +1484,14 @@ class SiteComailController extends Controller
         }
 
         return $copy;
+    }
+
+    /**
+     * The site whose package an address counts against (ComailPackageLock).
+     */
+    private static function ownerId(ComailDirectory $directory, string $address): string
+    {
+        return (string) $directory->forDomain(ComailDirectory::domainOf($address))->site->id;
     }
 
     /**

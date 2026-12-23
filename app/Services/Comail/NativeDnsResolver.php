@@ -11,6 +11,7 @@ class NativeDnsResolver implements DnsResolver
     {
         $flag = match ($type) {
             'A' => DNS_A,
+            'AAAA' => DNS_AAAA,
             'MX' => DNS_MX,
             'TXT' => DNS_TXT,
             'CNAME' => DNS_CNAME,
@@ -30,6 +31,7 @@ class NativeDnsResolver implements DnsResolver
 
             $out[] = match ($type) {
                 'A' => ['ip' => (string) ($record['ip'] ?? '')],
+                'AAAA' => ['ip' => (string) ($record['ipv6'] ?? '')],
                 'MX' => ['target' => self::host($record['target'] ?? ''), 'priority' => (int) ($record['pri'] ?? 0)],
                 'TXT' => ['value' => is_array($record['entries'] ?? null)
                     ? implode('', array_map('strval', $record['entries']))

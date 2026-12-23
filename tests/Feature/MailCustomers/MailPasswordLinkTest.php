@@ -4,6 +4,7 @@ namespace Tests\Feature\MailCustomers;
 
 use App\Enums\SiteStatus;
 use App\Models\AuditLog;
+use App\Models\MailPackage;
 use App\Models\MailPasswordLink;
 use App\Models\Site;
 use App\Models\SiteComailDomain;
@@ -261,5 +262,31 @@ class MailPasswordLinkTest extends TestCase
         } catch (ComailException $exception) {
             $this->assertSame($error, $exception->error);
         }
+    }
+
+    public function test_staff_actions_outside_the_cms_cancel_the_link_too(): void
+    {
+        $bulk = fn (array $data) => $this->actingAs($this->opsUser())
+            ->post(route('ops.comail.mailboxes.bulk'), $data + ['mailbox_ids' => ['info@acme.test']])->assertRedirect();
+
+        $url = $this->link();
+        $bulk(['action' => 'deactivate']);
+        $this->get($url)->assertOk();
+        $bulk(['action' => 'password', 'password_mode' => 'same', 'password' => 'personel-sifresi']);
+        $this->assertSame('personel-sifresi', $this->mailcow->passwords['info@acme.test']);
+        $this->submit($url)->assertGone();
+        $this->assertSame('personel-sifresi', $this->mailcow->passwords['info@acme.test']);
+
+        // Deleted by staff, then created again by staff.
+        $url = $this->link();
+        $bulk(['action' => 'delete']);
+        $this->assertSame(0, MailPasswordLink::query()->count());
+
+        $this->mailcow->addMailbox('info@acme.test');
+        $url = $this->link();
+        unset($this->mailcow->mailboxes['info@acme.test']);
+        $this->site->forceFill(['mail_package_id' => MailPackage::query()->where('slug', 'business')->value('id')])->save();
+        $this->actingAs($this->opsUser())->postJson(route('ops.sites.comail.mailboxes.store', $this->site), ['local_part' => 'info'])->assertCreated();
+        $this->submit($url)->assertGone();
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Services\Comail;
 
+use App\Services\MailCustomers\MailPasswordLinks;
+
 /**
  * Creating a CoMail mailbox, shared by the CMS site API (SiteComailController)
  * and the ops/MCP route (SiteComailOpsController::storeMailbox): package limits
@@ -10,7 +12,11 @@ namespace App\Services\Comail;
  */
 class ComailMailboxService
 {
-    public function __construct(private readonly ComailLimits $limits) {}
+    public function __construct(
+        private readonly ComailLimits $limits,
+        private readonly ComailPackageLock $lock,
+        private readonly MailPasswordLinks $passwordLinks,
+    ) {}
 
     /**
      * The caller has checked that the domain is reachable and the address is free.
@@ -31,23 +37,30 @@ class ComailMailboxService
         $domain = strtolower(trim($domain));
         $address = $localPart.'@'.$domain;
 
-        // Counted on the package of the site that owns the domain.
-        $quota = $this->limits->quotaForNewMailbox($directory->forDomain($domain), $quotaMb);
         $name = trim((string) $name);
 
-        $directory->client->addMailbox([
-            'local_part' => $localPart,
-            'domain' => $domain,
-            'name' => $name !== '' ? $name : $localPart,
-            'quota' => $quota,
-            'password' => $password,
-            'password2' => $password,
-            'active' => 1,
-            'force_pw_update' => $forcePasswordChange ? 1 : 0,
-            'tls_enforce_in' => 0,
-            'tls_enforce_out' => 0,
-        ]);
+        // Counted on the package of the site that owns the domain.
+        $quota = $this->lock->run((string) $directory->forDomain($domain)->site->id, function () use ($directory, $localPart, $domain, $name, $password, $quotaMb, $forcePasswordChange): int {
+            $directory->forget();
+            $quota = $this->limits->quotaForNewMailbox($directory->forDomain($domain), $quotaMb);
+            $directory->client->addMailbox([
+                'local_part' => $localPart,
+                'domain' => $domain,
+                'name' => $name !== '' ? $name : $localPart,
+                'quota' => $quota,
+                'password' => $password,
+                'password2' => $password,
+                'active' => 1,
+                'force_pw_update' => $forcePasswordChange ? 1 : 0,
+                'tls_enforce_in' => 0,
+                'tls_enforce_out' => 0,
+            ]);
+
+            return $quota;
+        });
         $directory->forget();
+        // A link made for an earlier mailbox of this name must not open the new one.
+        $this->passwordLinks->cancel($address);
 
         // Setup guide to the new mailbox (queued, off unless switched on; never the password).
         $welcome = $sendWelcome && app(ComailWelcome::class)->queue($address, $name !== '' ? $name : null, $forcePasswordChange);

@@ -5,8 +5,10 @@ namespace Tests\Feature\Comail;
 use App\Http\Controllers\Internal\SiteComailController;
 use App\Models\AuditLog;
 use App\Models\MailPackage;
+use App\Models\MailPasswordLink;
 use App\Models\MailServer;
 use App\Models\Site;
+use App\Services\MailCustomers\MailPasswordLinks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -130,6 +132,18 @@ class HpostaMigrationTest extends TestCase
         // A second run keeps the existing sync job.
         $this->signed('POST', '/migrations/hposta', $site, ['mailbox_ids' => ['HBinfo']])->assertOk()->assertJsonPath('results.0.ok', true);
         $this->assertCount(2, $this->mailcow->syncjobs);
+    }
+
+    public function test_a_migrated_mailbox_loses_its_open_password_link(): void
+    {
+        $site = $this->hpostaSite();
+        $this->comailDomain($site);
+        $this->starterPackage($site);
+        $this->mailcow->addMailbox('info@acme.test');
+        app(MailPasswordLinks::class)->create($site, 'info@acme.test', 'cms');
+
+        $this->signed('POST', '/migrations/hposta', $site, ['mailbox_ids' => ['HBinfo']])->assertOk()->assertJsonPath('results.0.ok', true);
+        $this->assertSame(0, MailPasswordLink::query()->count());
     }
 
     public function test_domain_must_already_be_in_comail_and_nothing_changes_otherwise(): void
