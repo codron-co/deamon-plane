@@ -6,6 +6,7 @@ use App\Models\SeoProSetting;
 use App\Models\SiteAddon;
 use App\Services\SitePackages\ModuleCatalog;
 use App\Services\SitePackages\SiteEntitlements;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 class SeoProAddonMigrationTest extends SeoProTestCase
@@ -31,6 +32,13 @@ class SeoProAddonMigrationTest extends SeoProTestCase
         $this->assertSame($before, SiteAddon::query()->orderBy('slug')->get()->toArray());
         $this->assertSame(9.0, SeoProSetting::current()->daily_cap_usd);
         $this->assertTrue(Schema::hasIndex('seo_pro_calls', 'seo_pro_calls_request_unique'));
+    }
+
+    public function test_a_table_from_before_the_cap_per_site_gets_the_column(): void
+    {
+        Schema::table('seo_pro_settings', fn (Blueprint $table) => $table->dropColumn('site_daily_cap_usd'));
+        (require database_path('migrations/2026_12_25_100000_create_seo_pro_tables.php'))->up();
+        $this->assertSame([5.0, 1.0], [SeoProSetting::current()->daily_cap_usd, SeoProSetting::current()->site_daily_cap_usd]);
     }
 
     public function test_down_keeps_an_add_on_in_use(): void

@@ -164,6 +164,12 @@ final class DataForSeo implements ProviderCheck, SearchData
             throw new ProviderException($exception->error, self::sum($summary['cost'], $exception->costUsd));
         }
 
+        // Counted before cleaning. A list shorter than asked for is complete whatever total_count
+        // says: the docs do not tell whether that counts domains or all links in this mode.
+        $raw = is_array($list['result']['items'] ?? null) ? count($list['result']['items']) : 0;
+        $total = Clean::whole($list['result']['total_count'] ?? null);
+        $more = $list['partial'] || ($raw >= $limit && ($total === null || $total > $limit)) || $raw > $limit;
+
         $rows = [];
         foreach (array_slice(Clean::rows($list['result']['items'] ?? null), 0, $limit) as $item) {
             $from = Clean::url($item['url_from'] ?? null);
@@ -191,12 +197,13 @@ final class DataForSeo implements ProviderCheck, SearchData
                 'broken' => Clean::whole($summary['result']['broken_backlinks'] ?? null),
             ],
             'rows' => $rows,
+            'truncated' => $more || count($rows) < $raw,
         ], self::sum($summary['cost'], $list['cost']));
     }
 
     /**
      * @param  array<string, mixed>|null  $task  null sends a GET
-     * @return array{result: array<mixed>, cost: float|null}
+     * @return array{result: array<mixed>, cost: float|null, partial: bool}
      *
      * @throws ProviderException
      */
@@ -215,7 +222,7 @@ final class DataForSeo implements ProviderCheck, SearchData
             }
         }
 
-        return ['result' => Clean::rows($first['result'] ?? null)[0] ?? [], 'cost' => $cost];
+        return ['result' => Clean::rows($first['result'] ?? null)[0] ?? [], 'cost' => $cost, 'partial' => ($first['status_code'] ?? null) === self::PARTIAL];
     }
 
     private static function problem(mixed $code): string

@@ -41,11 +41,16 @@
             @csrf
             @method('PUT')
             <h2>{{ __('seo_pro.cap_title') }}</h2>
-            <div class="field">
-                <label class="field-label" for="seo-pro-cap">{{ __('seo_pro.fields.daily_cap_usd') }}</label>
-                <input id="seo-pro-cap" class="field-input seo-pro-cap" type="number" name="daily_cap_usd" value="{{ old('daily_cap_usd', $settings->daily_cap_usd) }}" min="0" max="1000" step="0.01" required @disabled(! $canEdit)>
-                <p class="field-hint">{{ __('seo_pro.cap_hint') }}</p>
+            <div class="seo-pro-caps">
+                @foreach (['daily_cap_usd', 'site_daily_cap_usd'] as $field)
+                    <div class="field">
+                        <label class="field-label" for="seo-pro-{{ $field }}">{{ __('seo_pro.fields.'.$field) }}</label>
+                        <input id="seo-pro-{{ $field }}" class="field-input" type="number" name="{{ $field }}" value="{{ old($field, number_format($settings->{$field}, 2, '.', '')) }}" min="0" max="1000" step="0.01" required @disabled(! $canEdit)>
+                    </div>
+                @endforeach
             </div>
+            <p class="field-hint">{{ __('seo_pro.cap_hint') }}</p>
+            <p class="field-hint">{{ $package['credits'] === null ? __('seo_pro.worst_unlimited', ['cost' => $usd($package['worst_micros'])]) : __('seo_pro.worst_package', ['credits' => number_format($package['credits'], 0, ',', '.'), 'cost' => $usd($package['worst_micros'])]) }}</p>
             @if ($canEdit)
                 <div class="form-actions"><button type="submit" class="btn btn-secondary" data-pending-label="{{ __('ops.actions.working') }}">{{ __('ops.actions.save') }}</button></div>
             @endif
@@ -64,6 +69,7 @@
                                 <th>{{ __('seo_pro.usage.calls') }}</th>
                                 <th>{{ __('seo_pro.usage.credits') }}</th>
                                 <th>{{ __('seo_pro.usage.cost') }}</th>
+                                <th>{{ __('seo_pro.usage.worst') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -79,6 +85,7 @@
                                     <td data-label="{{ __('seo_pro.usage.calls') }}"><span>{{ number_format($row['calls'], 0, ',', '.') }}@if ($row['failed'] > 0) <small class="muted">{{ __('seo_pro.usage.failed', ['count' => $row['failed']]) }}</small>@endif</span></td>
                                     <td data-label="{{ __('seo_pro.usage.credits') }}">{{ number_format($row['credits'], 0, ',', '.') }} / {{ $row['limit'] === null ? __('seo_pro.usage.unlimited') : number_format($row['limit'], 0, ',', '.') }}</td>
                                     <td data-label="{{ __('seo_pro.usage.cost') }}">{{ $usd($row['cost_micros']) }}</td>
+                                    <td data-label="{{ __('seo_pro.usage.worst') }}">{{ $usd($row['worst_micros']) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -88,6 +95,7 @@
                                 <td data-label="{{ __('seo_pro.usage.calls') }}">{{ number_format(array_sum(array_column($usage, 'calls')), 0, ',', '.') }}</td>
                                 <td data-label="{{ __('seo_pro.usage.credits') }}">{{ number_format(array_sum(array_column($usage, 'credits')), 0, ',', '.') }}</td>
                                 <td data-label="{{ __('seo_pro.usage.cost') }}">{{ $usd(array_sum(array_column($usage, 'cost_micros'))) }}</td>
+                                <td data-label="{{ __('seo_pro.usage.worst') }}">{{ $usd(array_sum(array_column($usage, 'worst_micros'))) }}</td>
                             </tr>
                         </tfoot>
                     </table>

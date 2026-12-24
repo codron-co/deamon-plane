@@ -135,6 +135,40 @@ final class SeoPro
     }
 
     /**
+     * The most a month of this many credits can cost: all of them spent on the dearest measurement
+     * that is open now, or the daily share of the site used up every day, whichever is less.
+     */
+    public static function worstMonthMicros(?int $credits): int
+    {
+        $settings = SeoProSetting::current();
+        $days = 31 * $settings->siteCapMicros();
+        if ($credits === null) {
+            return $days;
+        }
+
+        $dearest = 0;
+        foreach (self::openMeasurements($settings->spends()) as [$kind, $account, $rows]) {
+            $price = (int) config('seo_pro.credits.'.$kind);
+            $dearest = $price > 0 ? max($dearest, self::estimate($kind, $account, $rows) / $price) : $dearest;
+        }
+
+        return (int) min($days, ceil($credits * $dearest));
+    }
+
+    /** @return list<array{string, SeoProProvider, int}> paid measurement, its account, the most rows it can ask for */
+    private static function openMeasurements(bool $spends): array
+    {
+        $accounts = SeoProProvider::everyone();
+        $data = $accounts[SeoProProvider::DATAFORSEO];
+        $all = [['rank', $data, 0], ['map_point', $data, 0], ['keywords', $data, SeoProInput::MAX_KEYWORDS], ['backlinks', $data, SeoProInput::MAX_BACKLINKS]];
+        foreach (SeoProProvider::ENGINES as $engine) {
+            $all[] = ['ai_answer', $accounts[$engine], 0];
+        }
+
+        return array_values(array_filter($all, static fn (array $row): bool => self::isOpen($row[1], $spends)));
+    }
+
+    /**
      * Same order for every measurement: a stored answer first, then everything that costs nothing to
      * check, then the reservation, and only then the provider.
      *
@@ -194,6 +228,10 @@ final class SeoPro
             $this->ledger->release($reserved, $exception->costUsd);
             if ($exception->error === 'page_failed') {
                 throw SeoProException::provider('Google bu sayfayı açıp ölçemedi. Sayfanın herkese açık olduğundan emin olup yeniden deneyin.');
+            }
+            // Paid and answered, only without text: nothing is wrong with the account.
+            if ($exception->error === ProviderException::EMPTY_ANSWER) {
+                throw SeoProException::noAnswer();
             }
             $account->recordError($exception->error);
 

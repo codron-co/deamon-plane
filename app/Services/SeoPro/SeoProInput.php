@@ -8,6 +8,10 @@ use Illuminate\Http\Request;
 /** Strict reading of the request bodies: an unknown field is refused, never ignored. */
 final class SeoProInput
 {
+    public const MAX_KEYWORDS = 200;
+
+    public const MAX_BACKLINKS = 500;
+
     /** A GET call carries nothing; the signature does not cover the address, so its query string is refused. */
     public static function nothing(Request $request): void
     {
@@ -26,7 +30,7 @@ final class SeoProInput
         }
         $seeds = array_values(array_unique(array_map(static fn (mixed $seed): string => self::text($seed, 80, 'Kelime'), $seeds)));
 
-        return self::request($body, ['seeds' => $seeds, 'limit' => self::whole($body['limit'] ?? null, 1, 200, 'Satır sayısı')]);
+        return self::request($body, ['seeds' => $seeds, 'limit' => self::whole($body['limit'] ?? null, 1, self::MAX_KEYWORDS, 'Satır sayısı')]);
     }
 
     /** @return array{request_id: string, params: array{keyword: string, device: string}} */
@@ -42,7 +46,7 @@ final class SeoProInput
     {
         $body = self::body($request, ['limit']);
 
-        return self::request($body, ['limit' => self::whole($body['limit'] ?? null, 1, 500, 'Satır sayısı')]);
+        return self::request($body, ['limit' => self::whole($body['limit'] ?? null, 1, self::MAX_BACKLINKS, 'Satır sayısı')]);
     }
 
     /** @return array{request_id: string, params: array{keyword: string, lat: float, lng: float, zoom: int, place_id: string|null, name: string|null}} */

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Credits of the sites and money of Plane (docs/modules/seo-pro.md). Both are reserved before a
  * provider is called and corrected afterwards. The settings row is the one lock: whoever holds it
- * sees every reservation made before, so neither limit can be passed by calls at the same time.
+ * sees every reservation made before, so no limit can be passed by calls at the same time.
  * The provider is never called while it is held.
  */
 final class SeoProLedger
@@ -79,7 +79,8 @@ final class SeoProLedger
             if ($limit !== null && ($limit === 0 || ($credits > 0 && $this->used($site) + $credits > $limit))) {
                 throw SeoProException::creditsExhausted();
             }
-            if ($estimateMicros > 0 && $this->spentToday() + $estimateMicros > $settings->capMicros()) {
+            if ($estimateMicros > 0 && ($this->spentToday($site) + $estimateMicros > $settings->siteCapMicros()
+                || $this->spentToday() + $estimateMicros > $settings->capMicros())) {
                 throw SeoProException::budgetReached();
             }
 
@@ -122,10 +123,11 @@ final class SeoProLedger
             ->sum('credits');
     }
 
-    /** Failed and died calls count as well: the provider may have charged them. */
-    public function spentToday(): int
+    /** Of one site or of all. Failed and died calls count as well: the provider may have charged them. */
+    public function spentToday(?Site $site = null): int
     {
-        return (int) SeoProCall::query()->where('day', self::now()->format('Y-m-d'))->sum('cost_micros');
+        return (int) SeoProCall::query()->where('day', self::now()->format('Y-m-d'))
+            ->when($site !== null, fn ($query) => $query->where('site_id', $site?->id))->sum('cost_micros');
     }
 
     public function resetsAt(): string

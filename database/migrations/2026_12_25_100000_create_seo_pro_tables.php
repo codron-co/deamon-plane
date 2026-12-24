@@ -20,11 +20,15 @@ return new class extends Migration
             Schema::create('seo_pro_settings', function (Blueprint $table): void {
                 $table->unsignedTinyInteger('id')->primary();
                 $table->decimal('daily_cap_usd', 8, 2)->default(5);
+                $table->decimal('site_daily_cap_usd', 8, 2)->default(1);
                 $table->timestamps();
             });
         }
+        if (! Schema::hasColumn('seo_pro_settings', 'site_daily_cap_usd')) {
+            Schema::table('seo_pro_settings', fn (Blueprint $table) => $table->decimal('site_daily_cap_usd', 8, 2)->default(1));
+        }
         // The one row is also the lock of the ledger (SeoProLedger), so it has to exist.
-        DB::table('seo_pro_settings')->insertOrIgnore(['id' => 1, 'daily_cap_usd' => 5, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('seo_pro_settings')->insertOrIgnore(['id' => 1, 'daily_cap_usd' => 5, 'site_daily_cap_usd' => 1, 'created_at' => now(), 'updated_at' => now()]);
 
         if (! Schema::hasTable('seo_pro_providers')) {
             Schema::create('seo_pro_providers', function (Blueprint $table): void {
@@ -66,7 +70,7 @@ return new class extends Migration
         $this->index(['site_id', 'request_id'], 'seo_pro_calls_request_unique', unique: true);
         $this->index(['site_id', 'month'], 'seo_pro_calls_site_month_index');
         $this->index(['month'], 'seo_pro_calls_month_index');
-        $this->index(['day'], 'seo_pro_calls_day_index');
+        $this->index(['day', 'site_id'], 'seo_pro_calls_day_index');
         $this->index(['created_at'], 'seo_pro_calls_created_index');
         if (Schema::getForeignKeys('seo_pro_calls') === []) {
             Schema::table('seo_pro_calls', fn (Blueprint $table) => $table->foreign('site_id', 'seo_pro_calls_site_fk')->references('id')->on('sites')->cascadeOnDelete());

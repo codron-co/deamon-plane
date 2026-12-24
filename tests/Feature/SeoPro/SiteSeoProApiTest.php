@@ -294,6 +294,41 @@ class SiteSeoProApiTest extends SeoProTestCase
         $this->assertError($inside, 503, 'budget_reached');
     }
 
+    public function test_one_site_cannot_use_up_the_day_of_the_others(): void
+    {
+        $this->configure(5, 0.05);
+        $site = $this->customer();
+        $other = $this->customer('baska', 'baska.com.tr');
+        $inside = null;
+        $this->api[self::RANK] = fn () => Http::response($this->data(cost: 0.02));
+        $this->rank($site)->assertOk();
+        $this->api[self::RANK] = function () use ($site, &$inside) {
+            // 0.020 spent and 0.022 booked: another one at the same time does not fit.
+            $inside ??= $this->rank($site);
+
+            return Http::response($this->data(cost: 0.02));
+        };
+        $this->rank($site)->assertOk();
+        $this->assertError($inside, 503, 'budget_reached');
+        $this->assertError($this->rank($site), 503, 'budget_reached');
+        $this->cms('GET', '/status', $site)->assertJsonPath('credits.used', 2);
+
+        $this->rank($other)->assertOk();
+        $this->assertSame([40000, 60000], [app(SeoProLedger::class)->spentToday($site), app(SeoProLedger::class)->spentToday()]);
+        $this->travelTo(now()->addDay()->startOfDay()->addMinute());
+        $this->rank($site)->assertOk();
+    }
+
+    public function test_the_share_of_a_site_never_passes_the_platform_cap_and_zero_closes_it(): void
+    {
+        $this->configure(0.03, 9);
+        $this->assertSame(30_000, SeoProSetting::current()->siteCapMicros());
+        $site = $this->customer();
+        SeoProSetting::query()->whereKey(1)->update(['daily_cap_usd' => 5, 'site_daily_cap_usd' => 0]);
+        $this->cms('GET', '/status', $site)->assertJsonPath('providers.keywords', false)->assertJsonPath('providers.pagespeed', true);
+        $this->assertError($this->rank($site), 409, 'not_configured');
+    }
+
     public function test_a_measurement_is_about_the_sites_own_proven_host(): void
     {
         $this->configure();

@@ -29,7 +29,11 @@ final class GeminiEngine implements AnswerEngine
             'systemInstruction' => ['parts' => [['text' => EngineAnswer::INSTRUCTION]]],
             'contents' => [['role' => 'user', 'parts' => [['text' => $question]]]],
             'tools' => [['google_search' => (object) []]],
-            'generationConfig' => ['maxOutputTokens' => EngineAnswer::MAX_TOKENS, 'thinkingConfig' => ['thinkingLevel' => 'low']],
+            'generationConfig' => [
+                'maxOutputTokens' => EngineAnswer::MAX_TOKENS,
+                // The least each model takes: flash-lite knows minimal, the others start at low.
+                'thinkingConfig' => ['thinkingLevel' => str_contains($model, 'flash-lite') ? 'minimal' : 'low'],
+            ],
         ]);
 
         $candidate = Clean::rows($answer['candidates'] ?? null)[0] ?? [];

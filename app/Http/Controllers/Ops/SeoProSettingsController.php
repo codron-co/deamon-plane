@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\SeoProProvider;
 use App\Models\SeoProSetting;
+use App\Models\SiteAddon;
 use App\Services\SeoPro\ProviderException;
 use App\Services\SeoPro\ProviderRegistry;
 use App\Services\SeoPro\SeoPro;
@@ -25,10 +26,16 @@ class SeoProSettingsController extends Controller
         $usage = array_map(static function (array $row): array {
             $limits = $row['site'] === null ? [] : SiteEntitlements::forSite($row['site'])?->moduleLimits[SeoPro::MODULE] ?? [];
 
-            return $row + ['limit' => array_key_exists('credits_monthly', $limits) ? $limits['credits_monthly'] : 0];
+            $limit = array_key_exists('credits_monthly', $limits) ? $limits['credits_monthly'] : 0;
+
+            return $row + ['limit' => $limit, 'worst_micros' => SeoPro::worstMonthMicros($limit)];
         }, $ledger->month());
 
+        $offered = SiteAddon::query()->where('slug', SeoPro::MODULE)->first()?->moduleLimits()[SeoPro::MODULE] ?? [];
+        $credits = array_key_exists('credits_monthly', $offered) ? $offered['credits_monthly'] : 0;
+
         return view('ops.seo-pro.edit', [
+            'package' => ['credits' => $credits, 'worst_micros' => SeoPro::worstMonthMicros($credits)],
             'settings' => SeoProSetting::current(),
             'providers' => SeoProProvider::everyone(),
             'spentToday' => $ledger->spentToday(),
@@ -40,13 +47,18 @@ class SeoProSettingsController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $this->authorize('ops.danger');
-        $data = $request->validate(['daily_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:1000']], [], (array) __('seo_pro.fields'));
+        $data = $request->validate([
+            'daily_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:1000'],
+            'site_daily_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'lte:daily_cap_usd'],
+        ], ['site_daily_cap_usd.lte' => __('seo_pro.site_cap_too_high')], (array) __('seo_pro.fields'));
 
         $settings = SeoProSetting::current();
-        $before = ['daily_cap_usd' => $settings->daily_cap_usd];
+        $caps = static fn (): array => ['daily_cap_usd' => $settings->daily_cap_usd, 'site_daily_cap_usd' => $settings->site_daily_cap_usd];
+        $before = $caps();
         $settings->daily_cap_usd = (float) $data['daily_cap_usd'];
+        $settings->site_daily_cap_usd = (float) $data['site_daily_cap_usd'];
         $settings->save();
-        $this->audit($request, 'seo_pro.settings_updated', SeoProSetting::class, '1', $before, ['daily_cap_usd' => $settings->daily_cap_usd]);
+        $this->audit($request, 'seo_pro.settings_updated', SeoProSetting::class, '1', $before, $caps());
 
         return $this->back('status', __('seo_pro.flash.cap_saved'));
     }

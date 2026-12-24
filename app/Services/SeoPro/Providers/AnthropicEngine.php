@@ -71,6 +71,8 @@ final class AnthropicEngine implements AnswerEngine
         return ProviderHttp::send(self::API.'messages', $this->headers(), [
             'model' => $this->account->modelName(),
             'max_tokens' => EngineAnswer::MAX_TOKENS,
+            // Haiku 5.5 can switch thinking off; the newer models refuse that with a 400.
+            ...($this->account->modelName() === 'claude-haiku-5-5' ? ['thinking' => ['type' => 'disabled']] : []),
             'output_config' => ['effort' => 'low'],
             'system' => EngineAnswer::INSTRUCTION,
             'tools' => [[

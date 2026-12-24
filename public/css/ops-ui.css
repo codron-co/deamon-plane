@@ -2904,7 +2904,7 @@ a.site-tag:hover {
 .seo-pro-form { gap: 14px; }
 .seo-pro-form > * { margin: 0; min-width: 0; }
 .seo-pro-form a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
-.seo-pro-cap { max-width: 160px; }
+.seo-pro-caps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 16px; }
 .seo-pro-usage { overflow-x: auto; }
 .seo-pro-usage td:not(:first-child) { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .seo-pro-usage + .field-hint { margin-top: 12px; }

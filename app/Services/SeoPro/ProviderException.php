@@ -10,6 +10,9 @@ use RuntimeException;
  */
 final class ProviderException extends RuntimeException
 {
+    /** An answer engine worked and was paid, but there is no text. */
+    public const EMPTY_ANSWER = 'empty_answer';
+
     /**
      * @param  float|null  $costUsd  what the failed call cost; null when nobody knows, so the estimate stays booked
      */

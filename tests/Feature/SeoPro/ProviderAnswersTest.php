@@ -168,10 +168,54 @@ class ProviderAnswersTest extends SeoProTestCase
         // Which customer asks is nobody's business.
         $this->assertStringNotContainsString('firma', $sent);
 
-        // An empty answer is a failure.
-        $this->api[$url] = [];
-        $this->assertError($this->question($engine), 502, 'provider_error');
-        $this->assertSame('empty_answer', SeoProProvider::named($engine)->last_error);
+        // Without text: no credits, but the cost stays and the account is not to blame.
+        $this->api[$url] = array_intersect_key($body, ['usage' => 1, 'usageMetadata' => 1]);
+        $this->assertError($this->question($engine), 502, 'no_answer');
+        $this->assertSame([3, 'released'], [$this->cms('GET', '/status', $this->firma)->json('credits.used'), $this->lastCall()->state]);
+        $this->assertGreaterThan(1000, $this->lastCall()->cost_micros);
+        $this->assertNull(SeoProProvider::named($engine)->last_error);
+    }
+
+    public function test_thinking_leaves_room_for_the_answer(): void
+    {
+        foreach (['openai' => self::OPENAI, 'gemini' => self::GEMINI, 'anthropic' => self::ANTHROPIC, 'perplexity' => self::PERPLEXITY] as $engine => $url) {
+            $this->api[$url] = [];
+            $this->question($engine);
+        }
+        $this->assertSame([8000, 'low'], [$this->sent(self::OPENAI)[0]['max_output_tokens'], $this->sent(self::OPENAI)[0]['reasoning']['effort']]);
+        $this->assertSame(['maxOutputTokens' => 8000, 'thinkingConfig' => ['thinkingLevel' => 'minimal']], $this->sent(self::GEMINI)[0]['generationConfig']);
+        $this->assertSame([8000, ['type' => 'disabled']], [$this->sent(self::ANTHROPIC)[0]['max_tokens'], $this->sent(self::ANTHROPIC)[0]['thinking']]);
+        $this->assertSame(8000, $this->sent(self::PERPLEXITY)[0]['max_output_tokens']);
+
+        // Newer models refuse a request that switches thinking off.
+        SeoProProvider::named('anthropic')->update(['model' => 'claude-sonnet-5-6']);
+        $this->question('anthropic');
+        $this->assertArrayNotHasKey('thinking', $this->sent(self::ANTHROPIC)[1]);
+    }
+
+    public function test_a_backlink_list_says_when_it_is_not_complete(): void
+    {
+        $this->api[self::SUMMARY] = $this->data();
+        $rows = fn (int $count, string $to = 'https://firma.com.tr/'): array => array_map(fn (int $i): array => ['url_from' => 'https://a'.$i.'.com/', 'url_to' => $to], range(1, $count));
+        $cases = [
+            'full, no more' => [$rows(3), ['total_count' => 3], 20000, false],
+            'full, more' => [$rows(3), ['total_count' => 90], 20000, true],
+            'full, total unknown' => [$rows(3), [], 20000, true],
+            'more than asked' => [$rows(4), ['total_count' => 4], 20000, true],
+            'short' => [$rows(2), ['total_count' => 90], 20000, false],
+            'row dropped' => [[...$rows(1), ...$rows(1, 'https://rakip.com/')], ['total_count' => 2], 20000, true],
+            'junk dropped' => [[...$rows(1), 'junk'], ['total_count' => 2], 20000, true],
+            'none' => [[], ['total_count' => 0], 20000, false],
+        ];
+        foreach ($cases as $name => [$items, $result, $code, $truncated]) {
+            $this->api[self::BACKLINKS] = $this->data($items, 0.02, $result, $code);
+            $answer = $this->cms('POST', '/backlinks', $this->firma, ['request_id' => (string) Str::uuid(), 'limit' => 3])->assertOk();
+            $this->assertSame($truncated, $answer->json('truncated'), $name);
+        }
+        $partial = $this->data($rows(1), 0.02);
+        $partial['tasks'][0]['status_code'] = 40106;
+        $this->api[self::BACKLINKS] = $partial;
+        $this->cms('POST', '/backlinks', $this->firma, ['request_id' => (string) Str::uuid(), 'limit' => 3])->assertOk()->assertJsonPath('truncated', true);
     }
 
     public function test_long_answers_are_cut_and_control_characters_go(): void

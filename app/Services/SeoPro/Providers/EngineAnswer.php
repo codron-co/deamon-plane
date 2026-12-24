@@ -9,8 +9,12 @@ use App\Services\SeoPro\ProviderException;
 /** What the answer engines share: the same instruction, the same shape of answer, the same sums. */
 final class EngineAnswer
 {
-    /** Room for 6,000 characters of Turkish and some thinking. */
-    public const MAX_TOKENS = 2500;
+    /**
+     * 6,000 characters of Turkish need about 2,500 tokens. Thinking counts against the same limit
+     * with every engine and can use it up before the first word, so there is room for it; only
+     * tokens really written are paid.
+     */
+    public const MAX_TOKENS = 8000;
 
     public const MAX_SEARCHES = 2;
 
@@ -30,7 +34,7 @@ final class EngineAnswer
     {
         $text = Clean::paragraphs($text, self::MAX_TEXT);
         if ($text === '') {
-            throw new ProviderException('empty_answer', $costUsd);
+            throw new ProviderException(ProviderException::EMPTY_ANSWER, $costUsd);
         }
 
         $clean = [];

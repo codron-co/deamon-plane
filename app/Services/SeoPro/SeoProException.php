@@ -42,6 +42,12 @@ final class SeoProException extends RuntimeException
         return new self('rate_limited', $message, 429, $retryAfter);
     }
 
+    /** The engine replied without usable text; asking again would only cost again. */
+    public static function noAnswer(): self
+    {
+        return new self('no_answer', 'Yanıt motoru bu soruya kullanılabilir bir yanıt vermedi.', 502);
+    }
+
     public static function provider(string $message = 'Ölçüm sağlayıcısı şu anda yanıt vermedi. Biraz sonra yeniden deneyin.'): self
     {
         return new self('provider_error', $message, 502);

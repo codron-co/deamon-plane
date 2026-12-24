@@ -55,7 +55,7 @@
                 <div class="field">
                     <label class="field-label" for="{{ $id }}-model">{{ __('seo_pro.fields.model') }}</label>
                     <input id="{{ $id }}-model" class="field-input" type="text" name="model" value="{{ $account->modelName() }}" maxlength="80" autocomplete="off" spellcheck="false" @disabled(! $canEdit)>
-                    <p class="field-hint">{{ __('seo_pro.model_hint', ['model' => config('seo_pro.engines.'.$slug.'.model')]) }}</p>
+                    <p class="field-hint">{{ __('seo_pro.model_hint', ['model' => config('seo_pro.engines.'.$slug.'.model'), 'cost' => number_format((float) config('seo_pro.unknown_model_estimate'), 2, ',', '.')]) }}</p>
                 </div>
             @endif
         </form>

@@ -137,5 +137,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn () => route('ops.fleet'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // A form that fails validation puts its fields into the session. Secrets never go there.
+        $exceptions->dontFlash([
+            'secret', 'login', 'token', 'api_key', 'api_token', 'app_secret', 'client_secret', 'webhook_secret', 'admin_password',
+            'iyzico_api_key', 'iyzico_secret', 'paytr_merchant_key', 'paytr_merchant_salt',
+        ]);
     })->create();

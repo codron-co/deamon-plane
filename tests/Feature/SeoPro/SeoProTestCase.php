@@ -93,9 +93,9 @@ abstract class SeoProTestCase extends SitePackageTestCase
     }
 
     /** Every provider with a made-up key. */
-    protected function configure(float $cap = 5): void
+    protected function configure(float $cap = 5, ?float $siteCap = null): void
     {
-        SeoProSetting::query()->whereKey(1)->update(['daily_cap_usd' => $cap]);
+        SeoProSetting::query()->whereKey(1)->update(['daily_cap_usd' => $cap, 'site_daily_cap_usd' => $siteCap ?? $cap]);
         foreach (SeoProProvider::SLUGS as $slug) {
             SeoProProvider::query()->create(['slug' => $slug, 'enabled' => true, 'secret' => 'fake-'.$slug.'-secret'] + ($slug === 'dataforseo' ? ['login' => 'fake-login@example.test'] : []));
         }

@@ -6,6 +6,7 @@ use App\Enums\OpsRole;
 use App\Models\AuditLog;
 use App\Models\SeoProProvider;
 use App\Models\SeoProSetting;
+use App\Services\SeoPro\SeoPro;
 use Illuminate\Support\Facades\Http;
 
 class SeoProSettingsTest extends SeoProTestCase
@@ -57,6 +58,33 @@ class SeoProSettingsTest extends SeoProTestCase
         $this->put('/seo-pro/providers/grok', ['enabled' => 1])->assertNotFound();
     }
 
+    public function test_a_refused_form_leaves_no_secret_in_the_session(): void
+    {
+        $this->actingAs($this->user(OpsRole::SuperAdmin));
+        $this->from(route('ops.seo-pro.edit'))
+            ->put(route('ops.seo-pro.provider', 'dataforseo'), ['enabled' => 1, 'login' => 'fake-login@example.test', 'secret' => 'fake-dataforseo-secret', 'model' => 'x y'])
+            ->assertRedirect(route('ops.seo-pro.edit'))->assertSessionHasErrors('model');
+        $this->assertSame('x y', session()->getOldInput('model'));
+        $this->assertNoSecret((string) json_encode(session()->all()));
+
+        $this->from(route('ops.search-console.edit'))
+            ->put(route('ops.search-console.update'), ['client_id' => 'x y', 'client_secret' => 'fake-openai-secret'])->assertSessionHasErrors('client_id');
+        $this->assertNoSecret((string) json_encode(session()->all()));
+    }
+
+    public function test_the_worst_month_is_the_dearest_open_measurement_or_the_daily_share(): void
+    {
+        $this->assertSame(0, SeoPro::worstMonthMicros(500));
+        $this->configure(5, 1);
+        $this->assertSame([11_000_000, 31_000_000, 31_000_000, 0], [SeoPro::worstMonthMicros(500), SeoPro::worstMonthMicros(5000), SeoPro::worstMonthMicros(null), SeoPro::worstMonthMicros(0)]);
+        SeoProProvider::named('openai')->update(['model' => 'chat-latest']);
+        $this->assertSame(31_000_000, SeoPro::worstMonthMicros(500));
+        SeoProProvider::query()->whereKeyNot('perplexity')->update(['enabled' => false]);
+        $this->assertSame(6_666_667, SeoPro::worstMonthMicros(500));
+        $this->actingAs($this->user(OpsRole::Operator));
+        $this->get(route('ops.seo-pro.edit'))->assertSee(__('seo_pro.worst_package', ['credits' => '500', 'cost' => '$6,67']));
+    }
+
     public function test_gemini_stays_off_until_somebody_turns_it_on(): void
     {
         $this->assertFalse(SeoProProvider::named('gemini')->enabled);
@@ -70,12 +98,15 @@ class SeoProSettingsTest extends SeoProTestCase
     {
         $this->actingAs($this->user(OpsRole::SuperAdmin));
         foreach ([-1, 1001, 'x', '', 1.234] as $bad) {
-            $this->put(route('ops.seo-pro.update'), ['daily_cap_usd' => $bad])->assertSessionHasErrors('daily_cap_usd');
+            $this->put(route('ops.seo-pro.update'), ['daily_cap_usd' => $bad, 'site_daily_cap_usd' => 0])->assertSessionHasErrors('daily_cap_usd');
         }
-        $this->put(route('ops.seo-pro.update'), ['daily_cap_usd' => '12.50'])->assertSessionHasNoErrors();
+        $this->put(route('ops.seo-pro.update'), ['daily_cap_usd' => 2, 'site_daily_cap_usd' => 2.01])->assertSessionHasErrors(['site_daily_cap_usd' => __('seo_pro.site_cap_too_high')]);
+        $this->put(route('ops.seo-pro.update'), ['daily_cap_usd' => 2])->assertSessionHasErrors('site_daily_cap_usd');
+        $this->put(route('ops.seo-pro.update'), ['daily_cap_usd' => '12.50', 'site_daily_cap_usd' => '1.50'])->assertSessionHasNoErrors();
         $this->assertSame(12_500_000, SeoProSetting::current()->capMicros());
-        $this->assertSame([5, 12.5], [AuditLog::query()->sole()->before['daily_cap_usd'], AuditLog::query()->sole()->after['daily_cap_usd']]);
-        $this->put(route('ops.seo-pro.update'), ['daily_cap_usd' => '0'])->assertSessionHasNoErrors();
+        $this->assertSame(1_500_000, SeoProSetting::current()->siteCapMicros());
+        $this->assertEquals([['daily_cap_usd' => 5, 'site_daily_cap_usd' => 1], ['daily_cap_usd' => 12.5, 'site_daily_cap_usd' => 1.5]], [AuditLog::query()->sole()->before, AuditLog::query()->sole()->after]);
+        $this->put(route('ops.seo-pro.update'), ['daily_cap_usd' => '0', 'site_daily_cap_usd' => '0'])->assertSessionHasNoErrors();
         $this->get(route('ops.seo-pro.edit'))->assertSee(__('seo_pro.today_hint.closed'));
     }
 

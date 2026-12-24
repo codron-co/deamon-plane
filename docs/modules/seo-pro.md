@@ -8,8 +8,8 @@ Panel: **SEO Pro** (`/seo-pro`). Operators and Super Admins see it; only a Super
 
 - **Providers** (`seo_pro_providers`, one row each): on/off, key, DataForSEO also a login, answer engines also a model name. Login and key are encrypted at rest and never echoed; blank keeps the stored value. A new key or model clears the last error.
 - **Bağlantıyı dene** makes the cheapest call that looks at the key: DataForSEO account data (free, also shows an empty balance), `GET models/{model}` at OpenAI, Gemini and Anthropic, `GET models` at Perplexity (proves the key, not the balance), one performance-only test of `example.com` at PageSpeed (free, up to 45 seconds).
-- **Harcama sınırı** (`seo_pro_settings.daily_cap_usd`, default 5): for all sites together and the calendar day in Istanbul. `0` switches everything paid off: the sites see those providers as closed (`not_configured`).
-- **Bu ayki kullanım**: calls, credits and estimated dollars per site.
+- **Harcama sınırı**, per calendar day in Istanbul: for all sites together (`seo_pro_settings.daily_cap_usd`, default 5) and per site (`site_daily_cap_usd`, default 1, never above the first), so one site cannot use up the day of the others. `0` in either switches everything paid off: the sites see those providers as closed (`not_configured`).
+- **Bu ayki kullanım**: calls, credits and dollars per site, and the most its package can cost in a month (see [Worst case](#worst-case)).
 
 Audit: `seo_pro.settings_updated`, `.provider_updated` (names the changed fields, never a value), `.provider_tested`.
 
@@ -24,7 +24,7 @@ Prefix `/internal/site/v1/seo-pro`, same signature and order as the search data:
 | `GET status` | none | `providers`, `credits` (with `resets_at`), `costs` |
 | `POST keywords` | `seeds` (1 to 5), `limit` (1 to 200) | `rows`: `keyword`, `volume`, `cpc` (USD), `competition`, `trend` |
 | `POST rank` | `keyword`, `device` | `position`, `url`, `title`, `top` (10), `features`, `checked_at` |
-| `POST backlinks` | `limit` (1 to 500) | `summary`, `rows` |
+| `POST backlinks` | `limit` (1 to 500) | `summary`, `rows`, `truncated` |
 | `POST map-point` | `keyword`, `lat`, `lng`, `zoom` (10 to 17), `place_id` or `name` | `position`, `top` (20), `checked_at` |
 | `POST ai-answer` | `engine`, `question` | `text`, `sources` (20), `model`, `checked_at` |
 | `POST pagespeed` | `url` (https, own host), `strategy` | `scores`, `metrics`, `audits` (30), `checked_at` |
@@ -38,13 +38,14 @@ Prefix `/internal/site/v1/seo-pro`, same signature and order as the search data:
 | 422 | `validation_failed` | Bad or unknown field, foreign address, a `request_id` used for another body, or no proven domain of its own |
 | 429 | `rate_limited` | Too many calls, the same `request_id` still running, or no free place (`Retry-After` is set) |
 | 502 | `provider_error` | The provider failed, or the site's host could not be checked just now |
-| 503 | `budget_reached` | Daily cap of Plane |
+| 502 | `no_answer` | An answer engine replied without usable text. No credits, but Plane paid for it; asking again would pay again |
+| 503 | `budget_reached` | Daily cap of all sites or of this site. The CMS goes on the next day with the same request ids |
 
 What the numbers mean:
 
 - **rank**: Google Turkey, Turkish, 100 results. The place among organic results; host or `www` must match exactly, a subdomain does not count.
 - **map-point**: place among the first 100 non-paid results around the point. With a `place_id` only that id counts; the name alone is compared without case, spaces and punctuation.
-- **backlinks**: one link per linking domain, lost ones included. The target covers subdomains, because links to `www` would be missing otherwise. The summary counts live links only.
+- **backlinks**: one link per linking domain, lost ones included. The target covers subdomains, because links to `www` would be missing otherwise. The summary counts live links only. `truncated` is true when the list was full and there was more, when DataForSEO only delivered a part, or when a row was dropped while cleaning. A list shorter than `limit` counts as complete, because the docs do not say whether `total_count` counts domains or links in this mode. Nothing may be called lost by comparing a truncated list.
 - **keywords**: DataForSEO picks related words from the same categories, so some are only loosely related.
 - Search operators (`site:` and the like) in a keyword are refused: they multiply the price.
 
@@ -82,7 +83,22 @@ Read on 25.12.2026, before tax. Credits are in `config/seo_pro.php`.
 | `ai_answer`, Perplexity `perplexity/sonar` | 3 | $0.0065 to $0.011 | up to $0.0036 |
 | `pagespeed` | 0 | free | |
 
-AI answers are estimates for one search with 8,000 input tokens up to two searches with 15,000, and 800 output tokens. A rank check is the dearest credit: **500 credits cost Plane at most about $11 a month** (all rank checks), and at the default cap of $5 a day all sites together at most about $155 in a month of 31 days. 50 keywords checked daily on one device would need 1,500 credits ($33), so 500 credits mean about ten checks a month per keyword.
+AI answers are estimates for one search with 8,000 input tokens up to two searches with 15,000, and 800 output tokens. A rank check is the dearest credit. At the default cap of $5 a day all sites together cost at most about $155 in a month of 31 days. 50 keywords checked daily on one device would need 1,500 credits ($33).
+
+### Worst case
+
+The most a full package can cost Plane in a month is the smaller of two numbers:
+
+- all credits spent on the dearest measurement that is open, at its booked estimate: 500 credits as rank checks are **$11.00**;
+- the daily cap per site used up on all 31 days: **$31.00** at the default of $1.
+
+So the credits of the add-on (500) cost at most **$11.00** a month with the default models, and an unlimited package at most $31.00. Dearer models change it: an answer of `chat-latest` is booked with $0.34, or $0.113 per credit, and then the cap of $31.00 decides. Failed calls that a provider charged come on top of the credits, never on top of the daily cap. The panel works both numbers out from the current settings.
+
+The CMS spreads its weekly runs over the week, weekday and time worked out from the site's address, so the sites do not all ask on the same day. 50 keywords once a week are about 220 credits a month.
+
+### Output limits
+
+Every engine counts thinking against the output limit and may then stop before the first word ([OpenAI](https://developers.openai.com/api/docs/guides/reasoning.md), [Gemini](https://aistudio.google.com/docs/thinking.md.txt), [Anthropic](https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration)). The limit is therefore 8,000 tokens, three times what 6,000 characters need, with thinking off (Haiku 5.5) or at the lowest documented level (Gemini `minimal` or `low`, OpenAI `low`). What still comes back empty is `no_answer`.
 
 Prices change: DataForSEO raised most of these by about 20% on 01.07.2026. The numbers in `config/seo_pro.php` only drive the estimate; the ledger shows what was really charged where the provider says so.
 
