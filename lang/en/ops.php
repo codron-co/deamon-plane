@@ -26,6 +26,7 @@ return [
         'trusted_ips' => 'Trusted agent IPs',
         'instagram' => 'Instagram',
         'search_console' => 'Search Console',
+        'seo_pro' => 'SEO Pro',
         'push_gateway' => 'Mobile push',
         'deamon_mcp' => 'Deamon MCP',
         'themes' => 'Themes',
@@ -463,6 +464,11 @@ return [
                 'disconnected' => 'Search Console disconnected',
                 'connect_failed' => 'Search Console connect failed',
                 'connection_failed' => 'Search Console connection lost',
+            ],
+            'seo_pro' => [
+                'settings_updated' => 'SEO Pro spend cap changed',
+                'provider_updated' => 'SEO Pro provider updated',
+                'provider_tested' => 'SEO Pro provider tested',
             ],
             'theme' => [
                 'ci_promoted' => 'Theme CI green: catalog moved',

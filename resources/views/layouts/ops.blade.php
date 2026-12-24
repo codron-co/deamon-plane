@@ -159,6 +159,12 @@
                     <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="m10.2 10.2 3.3 3.3M5.4 8.2V7M7 8.2V5.4M8.6 8.2V6.2" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>
                     {{ __('ops.nav.search_console') }}
                 </a>
+                @if (in_array($role, [\App\Enums\OpsRole::SuperAdmin, \App\Enums\OpsRole::Operator], true))
+                    <a class="ops-nav-item {{ request()->routeIs('ops.seo-pro*') ? 'is-active' : '' }}" href="{{ route('ops.seo-pro.edit') }}">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.75 12.75h10.5M4 10.5l3-3.25 2.25 2L13 4.5M10.25 4.5H13v2.75" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        {{ __('ops.nav.seo_pro') }}
+                    </a>
+                @endif
                 <a class="ops-nav-item {{ request()->routeIs('ops.push-gateway*') ? 'is-active' : '' }}" href="{{ route('ops.push-gateway.edit') }}">
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11V7.25a4 4 0 0 1 8 0V11l1 1.25H3L4 11Zm2.75 1.5a1.25 1.25 0 0 0 2.5 0" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/></svg>
                     {{ __('ops.nav.push_gateway') }}

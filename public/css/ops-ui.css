@@ -2898,3 +2898,22 @@ a.site-tag:hover {
 .ig-live-card > :is(h2, p, .form-actions) { margin: 0; }
 .ig-live-card h2 { font-size: 15px; }
 .ig-live-allow .field-input { flex: 1 1 auto; min-width: 0; }
+
+/* SEO Pro: providers and use (docs/modules/seo-pro.md). */
+.site-technical-card summary > .seo-pro-summary-end { display: inline-flex; flex: none; align-items: center; gap: 12px; }
+.seo-pro-form { gap: 14px; }
+.seo-pro-form > * { margin: 0; min-width: 0; }
+.seo-pro-form a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.seo-pro-cap { max-width: 160px; }
+.seo-pro-usage { overflow-x: auto; }
+.seo-pro-usage td:not(:first-child) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.seo-pro-usage + .field-hint { margin-top: 12px; }
+.seo-pro-usage tfoot :is(th, td) { border-top: 1px solid var(--border); border-bottom: 0; color: var(--text); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+@media (max-width: 640px) {
+    .seo-pro-usage thead { display: none; }
+    .seo-pro-usage :is(tbody, tfoot) tr { display: grid; gap: 4px; padding: 12px; border-bottom: 1px solid var(--border); }
+    .seo-pro-usage tfoot tr { border-bottom: 0; }
+    .seo-pro-usage :is(tbody, tfoot) :is(th, td) { padding: 0; border: 0; }
+    .seo-pro-usage td[data-label] { display: flex; justify-content: space-between; gap: 12px; }
+    .seo-pro-usage td[data-label]::before { content: attr(data-label); color: var(--text-muted); font-weight: 400; }
+}

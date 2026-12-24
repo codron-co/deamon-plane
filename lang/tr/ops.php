@@ -26,6 +26,7 @@ return [
         'trusted_ips' => 'Güvenilir ajan IP\'leri',
         'instagram' => 'Instagram',
         'search_console' => 'Search Console',
+        'seo_pro' => 'SEO Pro',
         'push_gateway' => 'Mobil bildirim',
         'deamon_mcp' => 'Deamon MCP',
         'themes' => 'Temalar',
@@ -467,6 +468,11 @@ return [
                 'disconnected' => 'Search Console bağlantısı kesildi',
                 'connect_failed' => 'Search Console bağlanamadı',
                 'connection_failed' => 'Search Console bağlantısı koptu',
+            ],
+            'seo_pro' => [
+                'settings_updated' => 'SEO Pro harcama sınırı değişti',
+                'provider_updated' => 'SEO Pro sağlayıcısı güncellendi',
+                'provider_tested' => 'SEO Pro sağlayıcısı denendi',
             ],
             'theme' => [
                 'ci_promoted' => 'Tema CI yeşil: katalog ilerledi',

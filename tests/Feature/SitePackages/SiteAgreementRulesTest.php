@@ -358,7 +358,7 @@ class SiteAgreementRulesTest extends SitePackageTestCase
         $attach(1000);
         $pricing = SiteAgreementPricing::for($site->agreement()->firstOrFail());
         $this->assertSame([true, false, '0.00'], [$pricing['complete'], $pricing['too_large'], $pricing['total']]);
-        $this->assertSame('170009999829.99', $pricing['subtotal']);
+        $this->assertSame('180009999819.99', $pricing['subtotal']);
 
         $attach(10000);
         $this->assertTrue(SiteAgreementPricing::for($site->agreement()->firstOrFail())['too_large']);

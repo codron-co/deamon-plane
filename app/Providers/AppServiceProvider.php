@@ -7,6 +7,7 @@ use App\Http\Controllers\Internal\SiteAutomationMarketController;
 use App\Http\Controllers\Internal\SitePackageRequestController;
 use App\Http\Controllers\Internal\SitePushController;
 use App\Http\Controllers\Internal\SiteSearchConsoleController;
+use App\Http\Controllers\Internal\SiteSeoProController;
 use App\Models\AutomationMarketListing;
 use App\Models\CoolifyConnection;
 use App\Models\Site;
@@ -25,6 +26,7 @@ use App\Services\Comail\NativeDnsResolver;
 use App\Services\Coolify\CoolifyDeployGate;
 use App\Services\Coolify\CoolifyRateGuard;
 use App\Services\MailCustomers\MailPortal;
+use App\Services\SeoPro\SeoProException;
 use App\Support\OpsAppearance;
 use App\Support\ProductionDebugGuard;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -119,6 +121,17 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('site-search-console-ip', static fn (Request $request): Limit => Limit::perMinute((int) config('ops.search_console.site_api_ip_per_minute', 1200))
             ->by('site-search-console-ip:'.$request->ip())
             ->response($tooManySearch));
+
+        // Paid measurements of a site (docs/modules/seo-pro.md): the same two ceilings.
+        $tooManySeo = static fn (): JsonResponse => SiteSeoProController::error(SeoProException::rateLimited());
+        RateLimiter::for('site-seo-pro', static function (Request $request) use ($tooManySeo): Limit {
+            $site = $request->attributes->get('mailSite');
+
+            return Limit::perMinute((int) config('seo_pro.site_per_minute'))->by('site-seo-pro:'.($site instanceof Site ? (string) $site->id : 'ip:'.$request->ip()))->response($tooManySeo);
+        });
+        RateLimiter::for('site-seo-pro-ip', static fn (Request $request): Limit => Limit::perMinute((int) config('seo_pro.ip_per_minute'))
+            ->by('site-seo-pro-ip:'.$request->ip())
+            ->response($tooManySeo));
 
         // Push notifications of a site (docs/modules/push-gateway.md), after its signature is checked;
         // forged requests have their own ceiling (LimitForgedPush).

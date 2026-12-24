@@ -49,6 +49,9 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::prefix('internal/site/v1/search-console')
                 ->group(base_path('routes/internal-site-search-console.php'));
 
+            Route::prefix('internal/site/v1/seo-pro')
+                ->group(base_path('routes/internal-site-seo-pro.php'));
+
             Route::prefix('internal/site/v1/push')
                 ->group(base_path('routes/internal-site-push.php'));
 

@@ -43,6 +43,7 @@
 - [Site admins](modules/site-admins.md) — CMS admin list/create/reset/deactivate/delete via agent
 - [Arama & Analitik](modules/search-integrations.md) — per-site Search Console / Bing / Yandex verification + GA4 / GTM / Metrica / Clarity pushed over the agent; fleet column + filter; operator steps
 - [Search Console data](modules/search-console.md) — Plane's one Google connection and the signed API that gives each site with Deamon SEO+ its own search data
+- [SEO Pro](modules/seo-pro.md) — paid measurements (ranks, maps, backlinks, keywords, AI answers, page speed) with Plane's provider keys, credits per site and a daily spend cap
 - [Push gateway](modules/push-gateway.md) — mobile app record of each site, the central Apple / Google push keys and the signed API the sites send notifications through
 - [Instagram live check](modules/instagram-live.md) — Facebook Login per site and the signed API that tells a site whether its Instagram account is live
 - [Theme catalog](modules/theme-catalog.md) — Git connections under Themes (Manifest + all/selected; no ZIP)

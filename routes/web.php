@@ -85,6 +85,7 @@ Route::middleware('auth')->group(function () {
     require __DIR__.'/ops/instagram.php';
     require __DIR__.'/ops/instagram-live.php';
     require __DIR__.'/ops/search-console.php';
+    require __DIR__.'/ops/seo-pro.php';
     require __DIR__.'/ops/push-gateway.php';
     require __DIR__.'/ops/deamon-mcp.php';
     require __DIR__.'/ops/themes.php';

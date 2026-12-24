@@ -1,0 +1,187 @@
+<?php
+
+namespace App\Services\SeoPro;
+
+use App\Models\SeoProCall;
+use App\Models\SeoProSetting;
+use App\Models\Site;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Credits of the sites and money of Plane (docs/modules/seo-pro.md). Both are reserved before a
+ * provider is called and corrected afterwards. The settings row is the one lock: whoever holds it
+ * sees every reservation made before, so neither limit can be passed by calls at the same time.
+ * The provider is never called while it is held.
+ */
+final class SeoProLedger
+{
+    /** Longer than a call can take (nginx and PHP stop at 120 seconds); after this it has died. */
+    public const RUN_SECONDS = 150;
+
+    public const KEEP_HOURS = 24;
+
+    public const KEEP_MONTHS = 13;
+
+    private const ZONE = 'Europe/Istanbul';
+
+    /**
+     * The answer this request id already has; null when it may run.
+     *
+     * @return array<string, mixed>|null
+     *
+     * @throws SeoProException
+     */
+    public function known(Site $site, string $requestId, string $hash): ?array
+    {
+        $call = $this->find($site, $requestId);
+        if ($call === null) {
+            return null;
+        }
+        if (! hash_equals($call->body_hash, $hash)) {
+            throw SeoProException::validation('Bu istek kimliği başka bir istek için kullanıldı.');
+        }
+        if ($call->state === SeoProCall::SETTLED) {
+            return $call->answer ?? [];
+        }
+        if ($call->state === SeoProCall::RESERVED && $call->running_until?->isFuture()) {
+            throw SeoProException::rateLimited('Bu ölçüm hâlâ sürüyor. Biraz sonra yeniden deneyin.', 15);
+        }
+
+        return null;
+    }
+
+    /**
+     * Takes the credits and the estimated money, or refuses. An array is the stored answer of a
+     * call that finished in the meantime.
+     *
+     * @return SeoProCall|array<string, mixed>
+     *
+     * @throws SeoProException
+     */
+    public function reserve(Site $site, string $requestId, string $hash, string $kind, string $provider, int $credits, ?int $limit, int $estimateMicros): SeoProCall|array
+    {
+        return DB::transaction(function () use ($site, $requestId, $hash, $kind, $provider, $credits, $limit, $estimateMicros): SeoProCall|array {
+            // First statement on purpose: MySQL takes its snapshot at the first plain read, which
+            // must come after the lock.
+            $settings = SeoProSetting::query()->whereKey(1)->lockForUpdate()->first() ?? throw SeoProException::notConfigured();
+
+            $known = $this->known($site, $requestId, $hash);
+            if ($known !== null) {
+                return $known;
+            }
+            // Failed, died or too old: the row stays for the books, the id is free again.
+            SeoProCall::query()->where('site_id', $site->id)->where('request_id', $requestId)->where('state', SeoProCall::RESERVED)
+                ->update(['state' => SeoProCall::RELEASED, 'running_until' => null]);
+            SeoProCall::query()->where('site_id', $site->id)->where('request_id', $requestId)->update(['request_id' => null, 'answer' => null]);
+
+            // A site without any credits gets nothing, the free measurements included.
+            if ($limit !== null && ($limit === 0 || ($credits > 0 && $this->used($site) + $credits > $limit))) {
+                throw SeoProException::creditsExhausted();
+            }
+            if ($estimateMicros > 0 && $this->spentToday() + $estimateMicros > $settings->capMicros()) {
+                throw SeoProException::budgetReached();
+            }
+
+            $now = self::now();
+
+            return SeoProCall::query()->create([
+                'site_id' => $site->id,
+                'request_id' => $requestId,
+                'body_hash' => $hash,
+                'kind' => $kind,
+                'provider' => $provider,
+                'state' => SeoProCall::RESERVED,
+                'credits' => $credits,
+                'cost_micros' => $estimateMicros,
+                'month' => $now->format('Y-m'),
+                'day' => $now->format('Y-m-d'),
+                'running_until' => now()->addSeconds(self::RUN_SECONDS),
+            ]);
+        }, 3);
+    }
+
+    /** @param  array<string, mixed>  $answer */
+    public function settle(SeoProCall $call, array $answer, ?float $costUsd): void
+    {
+        $this->close($call, ['state' => SeoProCall::SETTLED, 'answer' => json_encode($answer, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION)], $costUsd);
+    }
+
+    /** Gives the credits back. Money the provider took, or may have taken, stays counted. */
+    public function release(SeoProCall $call, ?float $costUsd): void
+    {
+        $this->close($call, ['state' => SeoProCall::RELEASED], $costUsd);
+    }
+
+    /** Credits of this calendar month, running calls included; a call that died does not count. */
+    public function used(Site $site): int
+    {
+        return (int) SeoProCall::query()->where('site_id', $site->id)->where('month', self::now()->format('Y-m'))
+            ->where(fn ($query) => $query->where('state', SeoProCall::SETTLED)
+                ->orWhere(fn ($running) => $running->where('state', SeoProCall::RESERVED)->where('running_until', '>', now())))
+            ->sum('credits');
+    }
+
+    /** Failed and died calls count as well: the provider may have charged them. */
+    public function spentToday(): int
+    {
+        return (int) SeoProCall::query()->where('day', self::now()->format('Y-m-d'))->sum('cost_micros');
+    }
+
+    public function resetsAt(): string
+    {
+        return self::now()->startOfMonth()->addMonth()->toIso8601String();
+    }
+
+    /**
+     * Calls, credits and money per site in this month, the most expensive first.
+     *
+     * @return list<array{site: Site|null, calls: int, failed: int, credits: int, cost_micros: int}>
+     */
+    public function month(): array
+    {
+        $rows = SeoProCall::query()->where('month', self::now()->format('Y-m'))
+            ->selectRaw('site_id, count(*) as calls, sum(case when state = ? then 1 else 0 end) as failed, sum(case when state = ? then credits else 0 end) as used, sum(cost_micros) as micros', [SeoProCall::RELEASED, SeoProCall::SETTLED])
+            ->groupBy('site_id')->orderByDesc('micros')->orderByDesc('calls')->toBase()->get();
+        $sites = Site::withTrashed()->with('agreement')->whereKey($rows->pluck('site_id')->all())->get()->keyBy('id');
+
+        return $rows->map(static fn (object $row): array => [
+            'site' => $sites->get($row->site_id),
+            'calls' => (int) $row->calls,
+            'failed' => (int) $row->failed,
+            'credits' => (int) $row->used,
+            'cost_micros' => (int) $row->micros,
+        ])->values()->all();
+    }
+
+    /** Drops stored answers after a day and the rows after 13 months. */
+    public function prune(): void
+    {
+        SeoProCall::query()->where('created_at', '<', now()->subHours(self::KEEP_HOURS))
+            ->where(fn ($query) => $query->whereNotNull('answer')->orWhereNotNull('request_id'))
+            ->update(['answer' => null, 'request_id' => null]);
+        SeoProCall::query()->where('created_at', '<', now()->subMonths(self::KEEP_MONTHS))->delete();
+    }
+
+    private function find(Site $site, string $requestId): ?SeoProCall
+    {
+        return SeoProCall::query()->where('site_id', $site->id)->where('request_id', $requestId)
+            ->where('created_at', '>', now()->subHours(self::KEEP_HOURS))->first();
+    }
+
+    /**
+     * Once only: a call that was already taken for dead is not booked again.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function close(SeoProCall $call, array $values, ?float $costUsd): void
+    {
+        SeoProCall::query()->whereKey($call->id)->where('state', SeoProCall::RESERVED)->update($values + ['running_until' => null]
+            + ($costUsd === null ? [] : ['cost_micros' => max(0, (int) ceil(round($costUsd * 1_000_000, 3)))]));
+    }
+
+    private static function now(): CarbonImmutable
+    {
+        return CarbonImmutable::now(self::ZONE);
+    }
+}

@@ -54,6 +54,14 @@ final class SiteSearchHosts
         return null;
     }
 
+    /** The primary domain when it sits in one of Plane's shared zones and is this site's alone. */
+    public function platformHost(Site $site): ?string
+    {
+        $host = CloudflareHostname::normalize((string) $site->primary_domain);
+
+        return $host !== '' && SharedDnsZones::covers($host) && ! self::heldByAnotherSite($site, $host) ? $host : null;
+    }
+
     /**
      * The host and its www twin, unless another site has the twin.
      *

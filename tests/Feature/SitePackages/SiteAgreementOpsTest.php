@@ -262,7 +262,7 @@ class SiteAgreementOpsTest extends SitePackageTestCase
         $viewer = $this->user(OpsRole::Viewer);
 
         $this->assertCount(6, $this->mcp($viewer, 'list_site_packages', [], ['read'])['structuredContent']['packages']);
-        $this->assertCount(17, $this->mcp($viewer, 'list_site_addons', [], ['read'])['structuredContent']['addons']);
+        $this->assertCount(18, $this->mcp($viewer, 'list_site_addons', [], ['read'])['structuredContent']['addons']);
         $agreement = $this->mcp($viewer, 'get_site_agreement', ['site' => 'shop'], ['read'])['structuredContent'];
         $this->assertSame('kurumsal', $agreement['agreement']['package']['slug']);
         $this->assertSame(4, $agreement['usage'][0]['used']);

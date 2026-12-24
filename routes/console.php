@@ -176,6 +176,12 @@ Schedule::command('model:prune', ['--model' => [PushRequest::class, PushDailyCou
     ->name('ops-prune-push')
     ->withoutOverlapping();
 
+// SEO Pro: answers are kept for a day, usage rows for 13 months. Hourly, so a day stays a day.
+Schedule::command('seo-pro:prune')
+    ->hourlyAt(5)
+    ->name('ops-seo-pro-prune')
+    ->withoutOverlapping();
+
 // Bank receipts of decided package requests: approved 1 year, declined 30 days
 // (ops.package_requests). Before the nightly dump, so it does not hold them again.
 Schedule::command('model:prune', ['--model' => [SitePackageRequestReceipt::class]])
