@@ -22,8 +22,8 @@ class SitePackageCatalogTest extends SitePackageTestCase
         );
         $this->assertSame(18, SiteAddon::query()->count());
         $this->assertSame(0, SitePackage::query()->where(fn ($query) => $query->whereNotNull('price_monthly')->orWhereNotNull('price_yearly'))->count());
-        // Only seo-plus came with prices, in its own migration.
-        $this->assertSame(['seo-plus'], SiteAddon::query()->where(fn ($query) => $query->whereNotNull('price_monthly')->orWhereNotNull('price_yearly'))->pluck('slug')->all());
+        // Only the SEO add-ons came with prices, in their own migrations.
+        $this->assertSame(['seo-plus', 'seo-pro'], SiteAddon::query()->where(fn ($query) => $query->whereNotNull('price_monthly')->orWhereNotNull('price_yearly'))->orderBy('sort')->pluck('slug')->all());
 
         $limits = fn (string $slug): array => array_values($this->package($slug)->limits());
         $this->assertSame([1, 1, 0, 0, 0, 1, 1, 1024], $limits('tek-sayfa'));

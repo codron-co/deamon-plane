@@ -14,7 +14,7 @@ class SeoProAddonMigrationTest extends SeoProTestCase
     public function test_the_add_on_has_no_price_and_is_not_offered(): void
     {
         $addon = $this->addon('seo-pro');
-        $this->assertSame(['Deamon SEO Pro', null, null, true, true], [$addon->name, $addon->price_monthly, $addon->price_yearly, $addon->is_internal, $addon->is_active]);
+        $this->assertSame(['Deamon SEO Pro', '1490.00', '14900.00', true, true], [$addon->name, $addon->price_monthly, $addon->price_yearly, $addon->is_internal, $addon->is_active]);
         $this->assertSame(['seo-plus', 'seo-pro'], $addon->moduleSlugs());
         $this->assertSame(['seo-pro' => ['ai_questions' => 10, 'credits_monthly' => 500, 'keywords' => 50, 'map_keywords' => 5]], collect($addon->moduleLimits())->map(fn (array $limits) => collect($limits)->sortKeys()->all())->all());
         $this->assertSame(['seo-plus'], ModuleCatalog::all()['seo-pro']['requires']);

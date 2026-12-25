@@ -123,7 +123,7 @@ No provider was called while this was built. To look at once the keys are in:
 
 ## Offering the add-on
 
-The migration adds **Deamon SEO Pro** as an **internal** add-on **without a price** (`seo-plus` and `seo-pro`, 500 credits, 50 keywords, 10 AI questions, 5 map keywords). To sell it: enter the keys and test them, live CMS module, then a Super Admin sets price and **Sitelerde gizli** off in **Site paketleri → Eklentiler**. The migration never touches a row that is already there.
+The migration adds **Deamon SEO Pro** as an **internal** add-on at 1,490 TRY a month or 14,900 TRY a year, VAT excluded (`seo-plus` and `seo-pro`, 500 credits, 50 keywords, 10 AI questions, 5 map keywords). To sell it: enter the keys and test them, live CMS module, then a Super Admin turns **Sitelerde gizli** off in **Site paketleri → Eklentiler**. The migration never touches a row that is already there.
 
 ### Accounts and keys
 
