@@ -2926,6 +2926,14 @@ a.site-tag:hover {
 .site-order-picks .field-check { align-items: flex-start; line-height: 1.4; }
 .site-order-picks .field-check input { flex: 0 0 auto; margin-top: 2px; }
 .site-order-picks .field-check > span { min-width: 0; overflow-wrap: anywhere; }
+.site-order-picks > legend { margin-bottom: 8px; padding: 0; }
+.site-order-picks + .field-hint { margin-top: 8px; }
+.site-order-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 720px) { .site-order-chips { justify-content: flex-end; } }
+.site-order-checks { margin-top: 14px; }
+.mc-form .site-card > .field-hint + .field { margin-top: 14px; }
+[data-site-order-step][data-state="done"] .market-step-number { border-color: var(--success-border); background: var(--success-surface); color: var(--success-text); }
+[data-site-order-step][data-state="failed"] .market-step-number { border-color: var(--danger-border); background: var(--danger-surface); color: var(--danger-text); }
 .site-order-picks.is-scroll { max-height: 260px; margin-top: 10px; overflow-y: auto; }
 .mc-form .field + .package-request-limits { margin-top: 16px; }
 .mc-form .package-request-limits + .field { margin-top: 16px; }

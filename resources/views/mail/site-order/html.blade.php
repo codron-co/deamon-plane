@@ -15,7 +15,7 @@
     <style>
         :root { color-scheme: light dark; supported-color-schemes: light dark; }
         body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; }
-        table { border-collapse: collapse; mso-table-lspace: 0; mso-table-rspace: 0; }
+        table { border-collapse: separate; border-spacing: 0; mso-table-lspace: 0; mso-table-rspace: 0; }
         @media only screen and (max-width: 600px) {
             .dm-page { padding: 16px 10px 8px !important; }
             .dm-card { padding: 28px 20px !important; }
@@ -57,7 +57,7 @@
                                 </td>
                             </tr>
                         </table>
-                        <p class="dm-muted" style="margin:0 0 12px; font-family:{{ $font }}; font-size:13px; line-height:20px; color:#6e6e73; word-break:break-all;">Düğme çalışmazsa bu adresi tarayıcınızda açın: <a href="{{ $m['url'] }}" target="_blank" class="dm-link" style="color:#0066cc; text-decoration:none;">{{ $m['url'] }}</a></p>
+                        <p class="dm-muted" style="margin:0 0 12px; font-family:{{ $font }}; font-size:13px; line-height:20px; color:#6e6e73; overflow-wrap:anywhere;">Düğme çalışmazsa bu adresi tarayıcınızda açın: <a href="{{ $m['url'] }}" target="_blank" class="dm-link" style="color:#0066cc; text-decoration:none;">{{ $m['url'] }}</a></p>
                         @if ($m['note'])
                             <p class="dm-muted" style="margin:0; font-family:{{ $font }}; font-size:13px; line-height:20px; color:#6e6e73;">{{ $m['note'] }}</p>
                         @endif

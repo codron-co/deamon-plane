@@ -37,10 +37,11 @@
                         </td>
                         <td data-label="{{ __('site_orders.columns.package') }}"><span>{{ $order->package?->name ?? __('ops.none') }} <span class="muted">{{ __('site_packages.periods.'.$order->period) }}</span></span></td>
                         <td data-label="{{ __('site_orders.columns.status') }}">
-                            @include('ops.site-orders._status', ['status' => $order->status])
+                            <span class="site-order-chips">@include('ops.site-orders._status', ['status' => $order->status])
                             @if ($order->deletion_pending_at !== null)
                                 <span class="status-chip status-warning">{{ __('site_orders.statuses.deletion_pending') }}</span>
                             @endif
+                            </span>
                         </td>
                         <td data-label="{{ __('site_orders.columns.period_end') }}">{{ $order->period_end?->format('d.m.Y') ?? __('ops.none') }}</td>
                     </tr>

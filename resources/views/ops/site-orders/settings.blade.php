@@ -13,7 +13,10 @@
 
     $pickedPackages = (array) old('package_ids', $settings->package_ids ?? []);
     $pickedThemes = (array) old('theme_ids', $settings->theme_ids ?? []);
-    $price = static fn (?string $amount, string $currency): string => $amount === null ? __('site_packages.no_price') : Money::short($amount, $currency);
+    $prices = static fn ($package): string => implode(', ', array_filter([
+        $package->price_monthly === null ? null : Money::short($package->price_monthly, $package->currency).' '.__('site_packages.card.per_month'),
+        $package->price_yearly === null ? null : Money::short($package->price_yearly, $package->currency).' '.__('site_packages.card.per_year'),
+    ])) ?: __('site_packages.no_price');
 @endphp
 
 @section('content')
@@ -34,7 +37,7 @@
                 <label class="field-check"><input type="checkbox" name="enabled" value="1" @checked(old('enabled', $settings->enabled))> <span>{{ __('site_orders.settings.fields.enabled') }}</span></label>
                 <p class="field-hint">{{ __('site_orders.settings.enabled_hint') }}</p>
             </div>
-            <dl class="site-fact-list">
+            <dl class="site-fact-list site-order-checks">
                 @foreach ($checks as $key => $ok)
                     <div data-site-order-check="{{ $key }}" data-ok="{{ $ok ? '1' : '0' }}"><dt>{{ __('site_orders.settings.checks.'.$key) }}</dt><dd><span class="status-chip {{ $ok ? 'status-ok' : 'status-warning' }}">{{ __('site_orders.settings.'.($ok ? 'ready' : 'missing')) }}</span></dd></div>
                 @endforeach
@@ -57,7 +60,7 @@
             <fieldset class="field site-order-picks">
                 <legend class="field-label">{{ __('site_orders.settings.fields.package_ids') }}</legend>
                 @forelse ($packages as $package)
-                    <label class="field-check"><input type="checkbox" name="package_ids[]" value="{{ $package->id }}" @checked(in_array($package->id, $pickedPackages, true))> <span>{{ $package->name }} <span class="muted">{{ $price($package->price_monthly, $package->currency) }} {{ __('site_packages.card.per_month') }}, {{ $price($package->price_yearly, $package->currency) }} {{ __('site_packages.card.per_year') }}@if ($package->is_internal), {{ __('site_orders.settings.internal') }}@endif</span></span></label>
+                    <label class="field-check"><input type="checkbox" name="package_ids[]" value="{{ $package->id }}" @checked(in_array($package->id, $pickedPackages, true))> <span>{{ $package->name }} <span class="muted">{{ $prices($package) }}@if ($package->is_internal), {{ __('site_orders.settings.internal') }}@endif</span></span></label>
                 @empty
                     <p class="field-hint">{{ __('site_orders.settings.no_packages') }}</p>
                 @endforelse
