@@ -8,6 +8,7 @@ use App\Models\Site;
 use App\Models\SiteOrder;
 use App\Models\SiteOrderPayment;
 use App\Models\SiteOrderSetting;
+use App\Models\SitePackage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -69,12 +70,22 @@ class SiteOrderWebhookTest extends SiteOrderTestCase
 
     public function test_a_changed_body_breaks_the_signature(): void
     {
-        $raw = (string) json_encode($this->body());
-        $signed = $this->body(['amount' => '1.00']);
-        $response = $this->hook($signed);
-        $response->assertStatus(422);
-        $this->assertNotSame($raw, json_encode($signed));
+        $this->hook($this->body(), sent: $this->body(['amount' => '1.00']))->assertStatus(401)->assertJsonPath('error', 'unauthorized');
         $this->assertSame(0, SiteOrder::query()->count());
+    }
+
+    public function test_an_internal_package_is_sold_only_when_it_is_ticked(): void
+    {
+        $pro = SitePackage::query()->create([
+            'name' => 'Site Oluşturucu Pro', 'slug' => 'site-olusturucu-pro', 'all_modules' => false, 'modules' => ['blog'],
+            'price_monthly' => '699.00', 'price_yearly' => '6990.00', 'currency' => 'TRY', 'is_active' => true, 'is_internal' => true,
+        ]);
+        $body = $this->body(['package' => 'site-olusturucu-pro', 'period' => 'yearly', 'amount' => '8388.00']);
+
+        $this->hook($body)->assertStatus(422)->assertJsonPath('error', 'package_unavailable');
+        $this->settings(['package_ids' => [$this->basic->id, $pro->id]]);
+        $this->hook($body)->assertCreated();
+        $this->assertSame($pro->id, SiteOrder::query()->sole()->site_package_id);
     }
 
     public function test_the_address_does_not_exist_without_a_secret(): void

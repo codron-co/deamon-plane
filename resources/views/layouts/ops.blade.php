@@ -90,12 +90,12 @@
                     {{ __('ops.nav.site_packages') }}
                     @include('ops.site-packages._waiting-count')
                 </a>
-                @can('ops.packages')
+                @if (auth()->user()?->canRunDangerousOps())
                     <a class="ops-nav-item {{ request()->routeIs('ops.site-orders*') ? 'is-active' : '' }}" href="{{ route('ops.site-orders.index') }}">
                         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h1.75l1.5 7h6.5l1.5-5H4.4M6 13.25h.01M11 13.25h.01" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         {{ __('ops.nav.site_orders') }}
                     </a>
-                @endcan
+                @endif
                 <a class="ops-nav-item {{ request()->routeIs('ops.automation-market.*') ? 'is-active' : '' }}" href="{{ route('ops.automation-market.index') }}">
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8.75 2 4 9h3.25L6.75 14 12 6.75H8.5L8.75 2Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>
                     {{ __('ops.nav.automation_market') }}

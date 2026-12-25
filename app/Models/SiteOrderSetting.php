@@ -73,9 +73,13 @@ class SiteOrderSetting extends Model
         return CloudflareHostname::host((string) $this->base_domain);
     }
 
+    /**
+     * Only what is ticked here is sold. A package marked internal may be ticked too: internal keeps it off the
+     * package screens of the sites, and these packages are offered in the shop alone.
+     */
     public function sells(SitePackage $package): bool
     {
-        return $package->is_active && ! $package->is_internal && in_array((string) $package->id, $this->package_ids ?? [], true);
+        return $package->is_active && in_array((string) $package->id, $this->package_ids ?? [], true);
     }
 
     /** @return Collection<int, SitePackage> */

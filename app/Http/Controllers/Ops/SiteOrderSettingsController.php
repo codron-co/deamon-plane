@@ -26,7 +26,7 @@ class SiteOrderSettingsController extends Controller
         return view('ops.site-orders.settings', [
             'settings' => $settings,
             'checks' => SiteOrderReadiness::checks($settings),
-            'packages' => SitePackage::query()->where('is_active', true)->where('is_internal', false)->orderBy('sort')->orderBy('name')->get(),
+            'packages' => SitePackage::query()->where('is_active', true)->orderBy('sort')->orderBy('name')->get(),
             'themes' => Theme::query()->orderBy('name')->get(['id', 'theme_id', 'name']),
             'cloudflare' => CloudflareSetting::query()->orderBy('id')->get(),
         ]);
@@ -43,7 +43,7 @@ class SiteOrderSettingsController extends Controller
             'theme_ids' => ['nullable', 'array'],
             'theme_ids.*' => ['string', Rule::exists('themes', 'theme_id')],
             'package_ids' => ['nullable', 'array'],
-            'package_ids.*' => ['string', Rule::exists('site_packages', 'id')->where(static fn ($query) => $query->where('is_internal', false))],
+            'package_ids.*' => ['string', Rule::exists('site_packages', 'id')],
             'vat_rate' => ['required', 'integer', 'min:0', 'max:100'],
             'support_email' => ['nullable', 'email:rfc', 'max:190'],
             'account_url' => ['nullable', 'url:https', 'max:255'],

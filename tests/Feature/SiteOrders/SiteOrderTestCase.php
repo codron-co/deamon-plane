@@ -44,7 +44,7 @@ abstract class SiteOrderTestCase extends TestCase
 
         $this->basic = SitePackage::query()->create([
             'name' => 'Site Oluşturucu', 'slug' => 'site-olusturucu', 'all_modules' => false, 'modules' => ['blog'],
-            'price_monthly' => '349.00', 'price_yearly' => '3490.00', 'currency' => 'TRY', 'is_active' => true, 'is_internal' => false, 'sort' => 1,
+            'price_monthly' => '349.00', 'price_yearly' => '3490.00', 'currency' => 'TRY', 'is_active' => true, 'is_internal' => true, 'sort' => 1,
         ]);
         $this->starter = Theme::factory()->create(['theme_id' => 'baslangic', 'name' => 'Başlangıç']);
         PlatformMailSetting::query()->create([
@@ -91,7 +91,7 @@ abstract class SiteOrderTestCase extends TestCase
         return $changes + ['event' => 'order.renewed', 'order_no' => 'SH-1001', 'payment_no' => 'PAY-2', 'period' => 'monthly', 'amount' => '418.80', 'currency' => 'TRY'];
     }
 
-    protected function hook(array $body, ?string $secret = self::SECRET, ?int $time = null, ?string $nonce = null): TestResponse
+    protected function hook(array $body, ?string $secret = self::SECRET, ?int $time = null, ?string $nonce = null, ?array $sent = null): TestResponse
     {
         $raw = (string) json_encode($body);
         $time = (string) ($time ?? now()->timestamp);
@@ -103,7 +103,7 @@ abstract class SiteOrderTestCase extends TestCase
             VerifySiteOrderWebhook::HEADER_TIMESTAMP => $time,
             VerifySiteOrderWebhook::HEADER_NONCE => $nonce,
             VerifySiteOrderWebhook::HEADER_SIGNATURE => ControlPlaneAgentSignature::sign((string) $secret, $time, $nonce, $raw),
-        ]), $raw);
+        ]), $sent === null ? $raw : (string) json_encode($sent));
     }
 
     /** An order as the webhook records it; nothing is built yet. */

@@ -93,7 +93,7 @@ $signature = hash_hmac('sha256', $time.'.'.$nonce.'.'.$body, $secret);
 |-------|----------|------|
 | `event` | yes | `order.paid` |
 | `order_no`, `payment_no` | yes | see above |
-| `package` | yes | slug (or id) of a package that is on sale |
+| `package` | yes | slug (or id) of a package ticked in the settings: `site-olusturucu`, `site-olusturucu-pro` |
 | `period` | yes | `monthly` or `yearly` |
 | `amount` | yes | what was paid, **VAT included**, at most two decimals, string or number |
 | `currency` | yes | currency of the package, `TRY` |
@@ -151,6 +151,8 @@ X-Site-Order-Signature: e35e0895fc403ad4b150c82bee2e034088608166fc9146dc13851995
 A signed order that is refused with 4xx is money without a site: it is written to the activity list (`site_order.rejected`), except for `validation_failed`. The shop should keep every order until it gets 200 or 201.
 
 ## Panel
+
+Only the packages ticked in the settings are sold. They may be internal (`is_internal`): that keeps them off the package screens of the sites and does not stop an order.
 
 Super Admin only (`ops.packages`): list with search and status filter, detail with steps, payments, "Yeniden dene" and "Ödeme gir", opening a site by hand (no payment is recorded), settings. The switch can only be turned on when the secret, a priced package, the starter theme, the software mail and a Coolify connection are there.
 

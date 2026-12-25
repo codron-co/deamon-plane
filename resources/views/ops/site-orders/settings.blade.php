@@ -57,7 +57,7 @@
             <fieldset class="field site-order-picks">
                 <legend class="field-label">{{ __('site_orders.settings.fields.package_ids') }}</legend>
                 @forelse ($packages as $package)
-                    <label class="field-check"><input type="checkbox" name="package_ids[]" value="{{ $package->id }}" @checked(in_array($package->id, $pickedPackages, true))> <span>{{ $package->name }} <span class="muted">{{ $price($package->price_monthly, $package->currency) }} {{ __('site_packages.card.per_month') }}, {{ $price($package->price_yearly, $package->currency) }} {{ __('site_packages.card.per_year') }}</span></span></label>
+                    <label class="field-check"><input type="checkbox" name="package_ids[]" value="{{ $package->id }}" @checked(in_array($package->id, $pickedPackages, true))> <span>{{ $package->name }} <span class="muted">{{ $price($package->price_monthly, $package->currency) }} {{ __('site_packages.card.per_month') }}, {{ $price($package->price_yearly, $package->currency) }} {{ __('site_packages.card.per_year') }}@if ($package->is_internal), {{ __('site_orders.settings.internal') }}@endif</span></span></label>
                 @empty
                     <p class="field-hint">{{ __('site_orders.settings.no_packages') }}</p>
                 @endforelse
