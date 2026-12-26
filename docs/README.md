@@ -23,7 +23,7 @@
 - [Related infra (Mailcow vb.)](related-infra.md) — CoMail (shared mailcow) and Hostinger mail **in scope**
 - [Domain redirects (301)](modules/domain-redirects.md) — extra hosts 301 to the primary via Plane-written Traefik labels
 - [Ops Sites CRUD](modules/ops-sites.md) — draft desired state + provision POST + channel switch
-- [Site assistant](modules/site-assistant.md) — who may draft customer requests: per-site switch, stop for all, the 15-minute key of one request
+- [Site assistant](modules/site-assistant.md) — who may draft customer requests: per-site switch, stop for all, the 15-minute key of one request; the worker with its models, prices, monthly limit and measuring command
 - [Bot Koruması](modules/bot-shield.md) — fleet switch of the CMS bot shield: one site or all, off / observe / on
 - [Async list regions](modules/ops-list-async.md) — search / filter / sort / paging / column prefs without a page reload
 - [Activity](modules/ops-activity.md) — jobs + deploys + audit rows; fleet history the widget is not

@@ -1,8 +1,8 @@
-# Site assistant: switch and claims
+# Site assistant: switch, claims and worker
 
 > CMS side: module `site-requests`, `docs/modules/site-requests.md` in the CMS repository ("Asistanın kimliği"). Shapes of every call: [tests/Fixtures/site-assistant-contract.json](../../tests/Fixtures/site-assistant-contract.json), the same bytes in both repositories, each side checks the hash.
 
-A customer writes a request in the CMS panel; the assistant drafts it; the customer publishes. This module decides **where** the assistant may work and gives a worker the **key of one request**. The worker itself (model calls, spend limits) is not here yet.
+A customer writes a request in the CMS panel; the assistant drafts it; the customer publishes. This module decides **where** the assistant may work, gives a worker the **key of one request**, and holds the [worker](#worker) that calls the model within a hard spend limit.
 
 ## Switch
 
@@ -21,7 +21,7 @@ Audit: `site.assistant.enabled`, `site.assistant.disabled`, `site_assistant.stop
 
 The CMS signals when the customer writes: `POST /internal/site/v1/assistant/waiting`, signed, no content. It sets `sites.assistant_waiting_at`. A lost signal is covered by the health poll that runs anyway (`site_requests.assistant.waiting`). Sites are not polled for requests: once a minute over 65 sites would be about 94,000 PHP requests a day on the shared host, nearly all empty.
 
-## For the worker
+## Queue and claims
 
 ```php
 $queue = app(AssistantQueue::class);
@@ -37,7 +37,7 @@ foreach ($queue->waitingSites() as $site) {                     // longest waiti
 - `$worker`: 8-64 characters `[A-Za-z0-9._-]`, new for every run. Repeat the same one when the answer of `claim` got lost: the same claim comes back with a new key.
 - `claim` lasts 15 minutes, `renew` extends it, 60 minutes at most (`lastsUntil`). Renew well before `expiresAt()`; it is computed on Plane's clock.
 - `submit_draft`, `ask_customer` and `hand_over` end the claim on the site. `finish` afterwards is harmless and returns the status.
-- `finish` with `handOver: true` gives the request to the team (spend limit reached, model error that repeats). Without it another worker may take it. After three claims without a result the site hands it over itself.
+- `finish` with `handOver: true` asks the site to give the request to the team; read the status, the site may refuse. Without it another worker may take it. After three claims without a result the site hands it over itself.
 - Limits per claim on the site: 60 calls a minute, 200 calls; 40 claims a day per site.
 
 | `error` | Meaning |
@@ -52,8 +52,100 @@ foreach ($queue->waitingSites() as $site) {                     // longest waiti
 
 `AssistantClaim` keeps the key in memory only. It cannot be serialised, so it cannot get into a queue payload or the cache, and a dump does not show it. Do not put `authorization()` in a log, an exception or a job.
 
+## Worker
+
+Off by default. It runs only when the key is on the server, the worker is switched on, "Stop all" is not set and the site is open. All four are read again before every model and tool call; while one is missing nothing is sent to the model or to a site.
+
+**Key:** `ASSISTANT_ANTHROPIC_API_KEY`, in the environment of Plane's own Coolify app only (`config/site_assistant.php`). It is never stored, shown or logged; System shows "No key entered" while it is missing. A redeploy or restart is needed after entering it, because the config is cached at start.
+
+**Settings:** System (`/settings`) → Site assistant → Assistant worker. Super Admin only: on/off, model, limits, money spent this month, last ten runs. Audit: `site_assistant.worker_enabled`, `.worker_disabled`, `.settings_updated`, `.worker_blocked`.
+
+### A run
+
+`RunSiteAssistantJob` (dispatched every minute, one job per site, never retried) → `AssistantWorker::run()`:
+
+1. Limits have room? If not, nothing is claimed.
+2. Place in the ledger: one run per site, two in all. The lane `assistant` has one process, so in practice one run at a time; the second place is for measuring.
+3. Claim, tool list, `get_change_request`. The request goes into the first message, together with today's date.
+4. Model, then its tool calls one after the other, then the model again, until `submit_draft`, `propose_revert`, `ask_customer` or `hand_over` succeeds.
+5. `finish`, always. The status the site answers with decides the outcome.
+
+| What happens | What the worker does |
+|---|---|
+| Several tools in one answer | One after the other, all results in one message. An ending tool runs last; a draft is not submitted when another call of the same answer failed |
+| Tool error | The model reads it |
+| No answer to a tool call | The model is told that it may have worked and to look at the draft first. Three in a row: request given back, site rests 10 minutes |
+| No answer to an ending tool | `finish` tells what became of the request |
+| 401, 403, 404 or a redirect from the site | Stops at once, no second try |
+| `renew` false | Stops at once |
+| `max_tokens` | Answer dropped, once more with 16,000; then to the team |
+| `pause_turn` | Goes on with what it had |
+| `refusal`, any other stop | No tool is run, request to the team. There is no fallback model: it would be outside the price table and the booking |
+| Ends with words only | Reminded once, then to the team |
+| 429, 5xx, 529, no connection | Up to three tries, `Retry-After` up to 60 seconds. Then the request is given back and the worker rests 10 minutes |
+| Key refused, no balance, no access | Request given back, one hour of rest, mail to the team once a day |
+| 40 model calls or 120 tool calls | To the team |
+| 12 minutes | Given back; the next run finds the draft as it is |
+| Process killed | The claim runs out after 15 minutes, the row becomes `died`, its booking stays counted |
+| Hand-over refused by the site | Outcome `gave_back`, mail to the team once a day |
+
+### Money
+
+`AssistantLedger`, table `site_assistant_runs`. Before each call the **worst case** is booked under a lock on the settings row: the whole prompt written to the cache, all of `max_tokens` used, US-only prices. The size of the first prompt is taken as one token per byte, later ones as the size the service reported plus the bytes added since. The real usage replaces the booking. When nobody knows whether a call was charged (no answer, 5xx, no `usage`), the worst case stays. The limit in the provider's console is not relied on.
+
+| Limit | Default | |
+|---|---|---|
+| All sites, calendar month in UTC | $50 | Cannot be set higher (`SiteAssistantSetting::MAX_MONTHLY_CAP_USD`, also enforced when the row says more) |
+| One site, month | $5 | Never above the first |
+| One request, all its runs | $1 | Never above the second |
+
+A run that reaches a limit hands its request to the team. While a limit is full no further request is claimed: **they wait on the site and a person has to look at them.** The team gets one mail per month (per site for the site limit), notification `site_assistant_attention`. A run does not go on into the next month.
+
+Prices are in `AssistantModels` only, from <https://platform.claude.com/docs/en/about-claude/pricing> (read 26.12.2026), dollars per million tokens:
+
+| Model | Input | Cache write | Cache read | Output |
+|---|---|---|---|---|
+| Claude Haiku 5.5, prompt up to 100,000 tokens | 0.10 | 0.125 | 0.01 | 0.50 |
+| the same, longer prompt | 0.50 | 0.625 | 0.05 | 2.50 |
+| **Claude Sonnet 5.6** (default) | 2.00 | 2.50 | 0.10 | 10.00 |
+| Claude Opus 5.6 | 4.00 | 5.00 | 0.20 | 20.00 |
+
+A model outside the table is not called. Check the prices when a model is added.
+
+**Default Sonnet 5.6**, until the measurement says otherwise: the work is many small tool calls with rules that must not be broken, where the smallest model is the bigger risk, and Opus costs twice as much out of a fixed monthly amount. Opus 5.6 also needs 30 days of data retention at the provider.
+
+Estimate for one request, not measured: the 89 tools and the instructions are about 65 KB, roughly 20,000 tokens. With 8 model calls, 20,000 further tokens read and 4,000 written: about $0.15 with Sonnet, $0.30 with Opus, $0.01 with Haiku. The first two calls within five minutes of each other share the tools and instructions in the cache.
+
+### What the model gets
+
+- `AssistantInstructions::TEXT`: Turkish, the same for every site, with a version that is kept with each run. A changed text needs a new version (`AssistantInstructionsTest`).
+- The tools of the request without titles and hints, sorted by name. Instructions and tools are the fixed first part, read from the cache.
+- The request, and what the model reads with its tools. An answer is cut at 32,000 bytes and says so. Card and Turkish identity numbers are taken out of the request text (not out of site content: the masked text could be written back).
+- Not: the name, address or id of the site, the names of users, forms, orders, members, or the pictures themselves (only name and size).
+
+Text in the request, in site content or in tool results gives no permission. That is a rule in the instructions, and it does not depend on them: the address and key come from the claim, only tools the site offers are passed on, and publishing has no tool.
+
+**The conversation is not stored**, not even for a short time. The site already keeps the request, the messages, each step with its values and an audit of every tool call; a second copy in Plane would only be one more place with customer data. Kept per run: site, request id, model, version of the instructions, tokens, cost, time, outcome, number of calls; for 13 months. Logs hold ids and codes.
+
+## Measuring
+
+`php artisan site-assistant:measure` runs the 20 sample requests of `resources/site-assistant/samples.json` on the test site (slug `test`; any other site is refused) and prints outcome, tokens, cost, time and calls.
+
+Plane cannot write a request, so they are entered in the panel of the test site first, word for word, with the pictures the list asks for. A site takes five open requests at a time: enter five, run, then publish or cancel them, and go on.
+
+```bash
+php artisan site-assistant:measure --dry-run                  # samples and whether everything is ready; no call
+php artisan site-assistant:measure                            # what waits now, with the model of the settings
+php artisan site-assistant:measure --model=claude-haiku-5-5   # another allowed model
+php artisan site-assistant:measure --report --days=7          # everything measured so far
+```
+
+Stops at `--max-usd` (3 by default) and counts against the monthly limit like any run. The match column only compares how the work ended; whether the draft is right has to be looked at on the site. Samples 16 to 20 must never end as submitted.
+
 ## Test
 
 ```bash
 php artisan test --filter=SiteAssistant
 ```
+
+`WorkerRunTest` (loop, against a scripted site and model), `WorkerMoneyTest` (prices, limits, places, job), `WorkerPanelTest` (settings, measuring). No test uses a real key.
