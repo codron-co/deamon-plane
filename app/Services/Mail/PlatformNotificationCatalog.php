@@ -44,6 +44,9 @@ final class PlatformNotificationCatalog
     /** A self-service order needs a person: a failed step, a stuck suspension, data waiting for deletion. Operators only. */
     public const SITE_ORDER_ATTENTION = 'site_order_attention';
 
+    /** The site assistant stopped: monthly spend limit or a problem with the model account. Operators only. */
+    public const SITE_ASSISTANT_ATTENTION = 'site_assistant_attention';
+
     /**
      * @return array<string, array{label: string, description: string, default: bool, scope: string}>
      */
@@ -137,6 +140,12 @@ final class PlatformNotificationCatalog
             self::SITE_ORDER_ATTENTION => [
                 'label' => 'Site order needs attention',
                 'description' => 'A self-service order stopped at a step, could not be suspended or reopened, or its data waits for deletion. Operators only.',
+                'default' => true,
+                'scope' => 'comail',
+            ],
+            self::SITE_ASSISTANT_ATTENTION => [
+                'label' => 'Site assistant stopped',
+                'description' => 'The monthly spend limit is reached (once a month) or the model account refuses calls (once a day). Operators only.',
                 'default' => true,
                 'scope' => 'comail',
             ],

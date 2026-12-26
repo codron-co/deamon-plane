@@ -44,6 +44,8 @@
         <env name="DEAMON_IMAGE_BUILDER_ALPHA" value=""/>
         <env name="DEAMON_IMAGE_BUILDER_BETA" value=""/>
         <env name="DEAMON_IMAGE_REGISTRY_URL" value=""/>
+        <!-- A key in a developer's own .env must never reach a test. -->
+        <env name="ASSISTANT_ANTHROPIC_API_KEY" value=""/>
         <!-- New sites are Docker Image apps in production; provision tests opt in per case. -->
         <env name="DEAMON_PROVISION_PACK" value="dockercompose"/>
     </php>

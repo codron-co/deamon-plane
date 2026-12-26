@@ -15,7 +15,7 @@ use Tests\TestCase;
 class JobTimeoutInvariantTest extends TestCase
 {
     /** Worker --timeout per queue (docker/supervisor/supervisord.conf). */
-    private const WORKER_TIMEOUT = ['critical' => 170, 'default' => 170, 'health' => 80, 'long' => 950];
+    private const WORKER_TIMEOUT = ['critical' => 170, 'default' => 170, 'health' => 80, 'long' => 950, 'assistant' => 910];
 
     public function test_every_job_finishes_before_its_connection_hands_it_out_again(): void
     {
@@ -31,7 +31,7 @@ class JobTimeoutInvariantTest extends TestCase
             );
 
             if ((int) $timeout > self::WORKER_TIMEOUT['default']) {
-                $this->assertSame('long', $queue, $class.' runs longer than the main worker allows; put it on OpsLane::Long.');
+                $this->assertContains($queue, ['long', 'assistant'], $class.' runs longer than the main worker allows; put it on OpsLane::Long.');
             }
         }
     }
@@ -48,14 +48,15 @@ class JobTimeoutInvariantTest extends TestCase
             $covered = [...$covered, ...explode(',', $queues)];
         }
 
-        $this->assertEqualsCanonicalizing(['critical', 'default', 'health', 'long'], $covered);
+        $this->assertEqualsCanonicalizing(['critical', 'default', 'health', 'long', 'assistant'], $covered);
         $this->assertMatchesRegularExpression('/queue:work redis-long --queue=long /', $conf);
+        $this->assertMatchesRegularExpression('/queue:work redis-long --queue=assistant /', $conf);
     }
 
     private function retryAfter(string $queue): int
     {
-        // Production runs on Redis; the long lane has its own connection there.
-        $connection = $queue === 'long' ? 'redis-long' : 'redis';
+        // Production runs on Redis; the long and assistant lanes have their own connection there.
+        $connection = in_array($queue, ['long', 'assistant'], true) ? 'redis-long' : 'redis';
 
         return (int) config('queue.connections.'.$connection.'.retry_after');
     }

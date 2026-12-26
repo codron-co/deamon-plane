@@ -2,7 +2,7 @@
     $assistantStopped = \App\Models\SiteAssistantSetting::stopped();
     $assistantSites = \App\Models\Site::query()->where('assistant_enabled', true)->count();
 @endphp
-{{-- Stop for all sites (docs/modules/site-assistant.md). Super Admin only. --}}
+{{-- Stop for all sites and the worker (docs/modules/site-assistant.md). Super Admin only. --}}
 <section
     class="settings-panel"
     aria-labelledby="site-assistant-heading"
@@ -31,4 +31,6 @@
             <button type="submit" class="btn {{ $assistantStopped ? 'btn-secondary' : 'btn-danger' }}" data-pending-label="{{ __('ops.actions.working') }}">{{ __('site_assistant.actions.'.($assistantStopped ? 'resume' : 'stop')) }}</button>
         </form>
     </div>
+
+    @include('ops.settings.partials.site-assistant-worker')
 </section>

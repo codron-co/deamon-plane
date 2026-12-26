@@ -19,4 +19,7 @@ enum OpsLane: string
 
     /** Jobs that may run for minutes; on their own connection (retry_after). */
     case Long = 'long';
+
+    /** Runs of the site assistant: minutes of waiting for the model, on the long lane's connection. */
+    case Assistant = 'assistant';
 }

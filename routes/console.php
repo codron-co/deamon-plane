@@ -15,12 +15,14 @@ use App\Jobs\ReconcileSiteTurnstileJob;
 use App\Jobs\ReconcileTrustedIpsPushJob;
 use App\Jobs\RefreshMailCustomerUsageJob;
 use App\Jobs\RefreshSearchHostProofsJob;
+use App\Jobs\RunSiteAssistantJob;
 use App\Jobs\RunSiteOrderBillingJob;
 use App\Jobs\StartWaitingDeploysJob;
 use App\Models\ComailRateLimitEvent;
 use App\Models\OpsNotification;
 use App\Models\PushDailyCount;
 use App\Models\PushRequest;
+use App\Models\SiteAssistantRun;
 use App\Models\SitePackageRequestReceipt;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -225,4 +227,16 @@ Schedule::job(new RunSiteOrderBillingJob)
     ->dailyAt('09:10')
     ->timezone(config('app.timezone'))
     ->name('ops-site-orders-billing')
+    ->withoutOverlapping();
+
+// Site assistant (docs/modules/site-assistant.md): one job per site with a waiting request. Off by default.
+Schedule::call(static fn () => RunSiteAssistantJob::dispatchWaiting())
+    ->everyMinute()
+    ->name('ops-site-assistant')
+    ->withoutOverlapping(5);
+
+Schedule::command('model:prune', ['--model' => [SiteAssistantRun::class]])
+    ->dailyAt('03:15')
+    ->timezone(config('app.timezone'))
+    ->name('ops-prune-site-assistant-runs')
     ->withoutOverlapping();

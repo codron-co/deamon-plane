@@ -20,6 +20,7 @@ final class PlatformMailUnsubscribe
         PlatformNotificationCatalog::PACKAGE_REQUEST_RECEIPT,
         PlatformNotificationCatalog::COMAIL_RATE_LIMITED,
         PlatformNotificationCatalog::SITE_ORDER_ATTENTION,
+        PlatformNotificationCatalog::SITE_ASSISTANT_ATTENTION,
     ];
 
     public function url(User $user, string $key): string

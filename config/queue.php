@@ -108,13 +108,16 @@ return [
     | Ops lanes
     |--------------------------------------------------------------------------
     |
-    | App\Enums\OpsLane. Only the long lane changes connection, and only on
+    | App\Enums\OpsLane. Only the long and assistant lanes change connection, and only on
     | Redis (production); sync and database keep one connection.
     |
     */
 
     'lanes' => [
         'long' => [
+            'connection' => env('QUEUE_CONNECTION', 'database') === 'redis' ? 'redis-long' : null,
+        ],
+        'assistant' => [
             'connection' => env('QUEUE_CONNECTION', 'database') === 'redis' ? 'redis-long' : null,
         ],
     ],
