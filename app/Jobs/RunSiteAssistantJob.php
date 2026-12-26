@@ -5,7 +5,10 @@ namespace App\Jobs;
 use App\Enums\OpsLane;
 use App\Jobs\Concerns\OnOpsLane;
 use App\Models\Site;
+use App\Models\SiteAssistantSetting;
 use App\Services\SiteAssistant\AssistantQueue;
+use App\Services\SiteAssistant\Worker\AssistantAlerts;
+use App\Services\SiteAssistant\Worker\AssistantLedger;
 use App\Services\SiteAssistant\Worker\AssistantPause;
 use App\Services\SiteAssistant\Worker\AssistantWorker;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -52,7 +55,7 @@ class RunSiteAssistantJob implements ShouldBeUnique, ShouldQueue
         }
     }
 
-    public function handle(AssistantQueue $queue, AssistantWorker $worker): void
+    public function handle(AssistantQueue $queue, AssistantWorker $worker, AssistantLedger $ledger, AssistantAlerts $alerts): void
     {
         $site = Site::query()->find($this->siteId);
         if ($site === null || AssistantWorker::blocked() !== null || AssistantPause::reason() !== null || AssistantPause::holds($site)) {
@@ -64,13 +67,23 @@ class RunSiteAssistantJob implements ShouldBeUnique, ShouldQueue
 
             return;
         }
-        $first = $requests->data['requests'][0]['id'] ?? null;
-        if ($first === null) {
+        if ($requests->data['requests'] === []) {
             return;
         }
-        $outcome = $worker->run($site, $first);
-        // The site takes no claim now (limit of the day, switched off there): no use asking every minute.
-        if ($outcome->requestText === null && in_array($outcome->reason, ['daily_limit', 'assistant_disabled', 'not_there', 'timeout', 'already_claimed'], true)) {
+
+        $model = SiteAssistantSetting::current()->modelId();
+        // A request that used up its own limit is not claimed again, also when the site did not hand it over.
+        $limits = array_map(static fn (array $row): ?string => $ledger->full($site, $model, $row['id']), $requests->data['requests']);
+        $first = array_search(null, $limits, true);
+        if ($first === false) {
+            $alerts->limit($site, (string) $limits[0]);
+            AssistantPause::site($site);
+
+            return;
+        }
+        $outcome = $worker->run($site, $requests->data['requests'][$first]['id']);
+        // No claim, or the request could not be read: no use asking again every minute.
+        if ($outcome->run !== null && $outcome->requestText === null) {
             AssistantPause::site($site);
         }
     }

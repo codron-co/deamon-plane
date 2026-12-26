@@ -18,8 +18,12 @@ final class AssistantAlerts
 {
     public function __construct(private readonly PlatformOpsMailer $mailer) {}
 
+    /** The limit of a single request is no news for the team: the request itself goes to it. */
     public function limit(Site $site, string $limit): void
     {
+        if ($limit === AssistantLedger::LIMIT_REQUEST) {
+            return;
+        }
         $forSite = $limit === AssistantLedger::LIMIT_SITE;
         $cap = SiteAssistantSetting::current();
         $dollars = number_format(($forSite ? $cap->siteCapMicros() : $cap->monthlyCapMicros()) / 1_000_000, 2, ',', '.');
@@ -30,14 +34,19 @@ final class AssistantAlerts
             $limit,
             'Site asistanı: aylık harcama sınırı doldu',
             $forSite
-                ? $site->name.' için bu ayki sınır ('.$dollars.' dolar) doldu. Bu sitenin yeni istekleri ay sonuna kadar ekibe geçer.'
-                : 'Bütün siteler için bu ayki sınır ('.$dollars.' dolar) doldu. Yeni istekler ay sonuna kadar ekibe geçer, model çağrılmaz.',
+                ? $site->name.' için bu ayki sınır ('.$dollars.' dolar) doldu. Bu sitede bekleyen ve yeni gelen istekleri ay sonuna kadar asistan almaz; ekibin bakması gerekir.'
+                : 'Bütün siteler için bu ayki sınır ('.$dollars.' dolar) doldu. Ay sonuna kadar model çağrılmaz ve istek alınmaz; bekleyen ve yeni gelen isteklere ekibin bakması gerekir.',
         );
     }
 
     public function problem(Site $site, string $error): void
     {
         $this->once('problem:'.$error, 86400, $site, $error, 'Site asistanı çalışamıyor', 'Model servisi çağrıyı kabul etmedi (kod: '.$error.'). Anahtarı, bakiyeyi ve hesabın harcama sınırını kontrol edin.');
+    }
+
+    public function notHandedOver(Site $site): void
+    {
+        $this->once('not-handed-over:'.$site->id, 86400, $site, 'not_handed_over', 'Site asistanı: bir istek sahipsiz kaldı', $site->name.' sitesinde asistan bir isteği bitiremedi, site de ekibe geçirmedi. Site İstekleri ekranından bakın.');
     }
 
     private function once(string $key, int $seconds, Site $site, string $reason, string $subject, string $text): void

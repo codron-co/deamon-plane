@@ -51,7 +51,7 @@ return [
             'on' => 'Bekleyen istekleri sırayla hazırlar.',
             'off' => 'Hiçbir istek alınmaz, model çağrılmaz.',
             'paused' => 'Model servisi cevap vermedi; kendiliğinden yeniden dener.',
-            'limit' => 'Yeni istekler ay sonuna kadar ekibe geçer.',
+            'limit' => 'Ay sonuna kadar istek alınmaz. Bekleyen isteklere ekibin bakması gerekir.',
         ],
         'no_key_hint' => 'Anahtar yalnız sunucuda ASSISTANT_ANTHROPIC_API_KEY adıyla girilir. Girilene kadar işçi çalışmaz.',
         'turn_on' => 'İşçiyi aç',
@@ -67,7 +67,7 @@ return [
             'request_cap_usd' => 'İstek başına ($)',
         ],
         'default_model' => ':name (önerilen)',
-        'caps_hint' => 'Aylık sınır en çok :max dolar olabilir. Her çağrının en yüksek tutarı önceden ayrılır; sığmayan çağrı yapılmaz, istek ekibe geçer. Ay, UTC takvimine göredir.',
+        'caps_hint' => 'Aylık sınır en çok :max dolar olabilir. Her çağrının en yüksek tutarı önceden ayrılır; sığmayan çağrı yapılmaz, süren istek ekibe geçer. Ay, UTC takvimine göredir.',
         'runs' => [
             'title' => 'Son çalışmalar',
             'empty' => 'Henüz çalışma yok.',

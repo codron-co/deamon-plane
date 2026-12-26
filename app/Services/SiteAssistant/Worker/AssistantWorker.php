@@ -53,7 +53,7 @@ final class AssistantWorker
     /** The site allows 200 per claim. */
     private const MAX_TOOL_CALLS = 120;
 
-    private const MAX_TOKENS = 8_000;
+    public const MAX_TOKENS = 8_000;
 
     /** Second try after an answer that was cut off. */
     private const MORE_TOKENS = 16_000;
@@ -98,6 +98,12 @@ final class AssistantWorker
         $blocked = self::blocked() ?? (AssistantModels::knows($model) ? null : 'unknown_model');
         if ($blocked !== null) {
             return new AssistantOutcome(null, $blocked);
+        }
+        $limit = $this->ledger->full($site, $model, $request);
+        if ($limit !== null) {
+            $this->alerts->limit($site, $limit);
+
+            return new AssistantOutcome(null, $limit);
         }
         $run = $this->ledger->start($site, $request, $model, $source);
         if ($run === null) {
@@ -237,9 +243,7 @@ final class AssistantWorker
                 throw new RunEnded($limit);
             }
             if ($limit !== null) {
-                if ($limit !== AssistantLedger::LIMIT_REQUEST) {
-                    $this->alerts->limit($site, $limit);
-                }
+                $this->alerts->limit($site, $limit);
                 throw new RunEnded($limit, handOver: true);
             }
 
@@ -366,6 +370,11 @@ final class AssistantWorker
         }
         $result = $done
             ?? ($answer->ok ? self::STATUSES[$answer->data['status']] ?? SiteAssistantRun::LOST : SiteAssistantRun::LOST);
+
+        // The site may refuse the hand-over (time up, taken by somebody else); then nobody has the request.
+        if ($handOver && $result === SiteAssistantRun::GAVE_BACK) {
+            $this->alerts->notHandedOver($site);
+        }
 
         $this->ledger->finish($run, $result, $ended?->reason);
         Log::info('Site assistant run', ['run_id' => $run->id, 'site_id' => $site->id, 'result' => $result, 'reason' => $ended?->reason, 'model_calls' => $run->model_calls, 'tool_calls' => $run->tool_calls, 'cost_micros' => $run->bookedMicros()]);

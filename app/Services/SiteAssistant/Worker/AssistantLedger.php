@@ -33,6 +33,21 @@ final class AssistantLedger
     /** The run began in another month; its row belongs to that one. */
     public const MONTH_OVER = 'month_over';
 
+    /** What the first call of a run books: the tools and instructions of a site, counted a byte a token. */
+    private const FIRST_PROMPT_TOKENS = 80_000;
+
+    /**
+     * Which limit leaves no room for even the first call; null when a run may begin. Asked before a request
+     * is claimed, so nothing is taken from a site that could not be worked on.
+     */
+    public function full(Site $site, string $model, ?string $request = null): ?string
+    {
+        $settings = SiteAssistantSetting::current();
+        $first = AssistantModels::worstMicros($model, self::FIRST_PROMPT_TOKENS, AssistantWorker::MAX_TOKENS);
+
+        return $this->limit($settings, (string) $site->id, $request, $first);
+    }
+
     /** Null: no free place, or the site already has a run. */
     public function start(Site $site, string $request, string $model, string $source): ?SiteAssistantRun
     {
@@ -68,12 +83,7 @@ final class AssistantLedger
             if ($run->month !== self::month()) {
                 return self::MONTH_OVER;
             }
-            $limit = match (true) {
-                $this->spentMicros() + $worstMicros > $settings->monthlyCapMicros() => self::LIMIT_MONTH,
-                $this->spentMicros($run->site_id) + $worstMicros > $settings->siteCapMicros() => self::LIMIT_SITE,
-                $this->spentOnRequest($run) + $worstMicros > $settings->requestCapMicros() => self::LIMIT_REQUEST,
-                default => null,
-            };
+            $limit = $this->limit($settings, $run->site_id, $run->request, $worstMicros);
             if ($limit === null) {
                 SiteAssistantRun::query()->whereKey($run->id)->increment('reserved_micros', $worstMicros, ['model_calls' => DB::raw('model_calls + 1')]);
                 $run->refresh();
@@ -124,10 +134,21 @@ final class AssistantLedger
         return CarbonImmutable::now('UTC')->format('Y-m');
     }
 
-    /** All runs of the request, whenever they were: tries after an error and after an answer count together. */
-    private function spentOnRequest(SiteAssistantRun $run): int
+    /** The limit that `$micros` more would pass. */
+    private function limit(SiteAssistantSetting $settings, string $siteId, ?string $request, int $micros): ?string
     {
-        return self::sum(SiteAssistantRun::query()->where('site_id', $run->site_id)->where('request', $run->request));
+        return match (true) {
+            $this->spentMicros() + $micros > $settings->monthlyCapMicros() => self::LIMIT_MONTH,
+            $this->spentMicros($siteId) + $micros > $settings->siteCapMicros() => self::LIMIT_SITE,
+            $request !== null && $this->spentOnRequest($siteId, $request) + $micros > $settings->requestCapMicros() => self::LIMIT_REQUEST,
+            default => null,
+        };
+    }
+
+    /** All runs of the request, whenever they were: tries after an error and after an answer count together. */
+    private function spentOnRequest(string $siteId, string $request): int
+    {
+        return self::sum(SiteAssistantRun::query()->where('site_id', $siteId)->where('request', $request));
     }
 
     private function close(SiteAssistantRun $run, int $worstMicros, int $costMicros, ?ModelUsage $usage = null): void

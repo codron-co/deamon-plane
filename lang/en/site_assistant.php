@@ -51,7 +51,7 @@ return [
             'on' => 'Prepares waiting requests one after the other.',
             'off' => 'No request is taken and the model is not called.',
             'paused' => 'The model service did not answer; it tries again by itself.',
-            'limit' => 'New requests go to the team until the end of the month.',
+            'limit' => 'No request is taken until the end of the month. The team has to look at those that wait.',
         ],
         'no_key_hint' => 'The key is entered on the server only, as ASSISTANT_ANTHROPIC_API_KEY. Until then the worker does not run.',
         'turn_on' => 'Switch worker on',
@@ -67,7 +67,7 @@ return [
             'request_cap_usd' => 'Per request ($)',
         ],
         'default_model' => ':name (recommended)',
-        'caps_hint' => 'The monthly limit is :max dollars at most. The highest price of a call is set aside before it; a call that does not fit is not made and the request goes to the team. Months follow UTC.',
+        'caps_hint' => 'The monthly limit is :max dollars at most. The highest price of a call is set aside before it; a call that does not fit is not made and the request in progress goes to the team. Months follow UTC.',
         'runs' => [
             'title' => 'Recent runs',
             'empty' => 'No runs yet.',

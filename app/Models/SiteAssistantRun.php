@@ -86,7 +86,7 @@ class SiteAssistantRun extends Model
             : (string) $this->result;
     }
 
-    /** @return Builder<self> */
+    /** @return Builder<static> */
     public function prunable(): Builder
     {
         return static::query()->where('started_at', '<', now()->subMonths(self::KEEP_MONTHS));
