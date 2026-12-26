@@ -84,7 +84,8 @@ return [
                 'path' => '/up',
                 'interval' => 5,
                 'timeout' => 5,
-                'retries' => 36,
+                // 5 + 180 × (5 + 5) ≈ 900 sn: a first boot with many pending migrations must not be rolled back.
+                'retries' => 180,
                 'start_period' => 5,
             ],
             // Persistent volumes: name => mount path in the container.
