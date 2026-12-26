@@ -74,7 +74,7 @@ Off by default. It runs only when the key is on the server, the worker is switch
 |---|---|
 | Several tools in one answer | One after the other, all results in one message. An ending tool runs last; a draft is not submitted when another call of the same answer failed |
 | Tool error | The model reads it |
-| No answer to a tool call | The model is told that it may have worked and to look at the draft first. Three in a row: request given back, site rests 10 minutes |
+| No answer to a tool call | The model is told that it may have worked and to look at the draft first. Three in a row: request given back, no run there for 10 minutes |
 | No answer to an ending tool | `finish` tells what became of the request |
 | 401, 403, 404 or a redirect from the site | Stops at once, no second try |
 | `renew` false | Stops at once |
@@ -87,7 +87,7 @@ Off by default. It runs only when the key is on the server, the worker is switch
 | 40 model calls or 120 tool calls | To the team |
 | 12 minutes | Given back; the next run finds the draft as it is |
 | Process killed | The claim runs out after 15 minutes, the row becomes `died`, its booking stays counted |
-| Hand-over refused by the site | Outcome `gave_back`, mail to the team once a day |
+| `handed_over` false, or no answer to `finish` with a hand-over | Not counted as handed over; mail to the team once a day per site |
 
 ### Money
 
@@ -114,7 +114,7 @@ A model outside the table is not called. Check the prices when a model is added.
 
 **Default Sonnet 5.6**, until the measurement says otherwise: the work is many small tool calls with rules that must not be broken, where the smallest model is the bigger risk, and Opus costs twice as much out of a fixed monthly amount. Opus 5.6 also needs 30 days of data retention at the provider.
 
-Estimate for one request, not measured: the 89 tools and the instructions are about 65 KB, roughly 20,000 tokens. With 8 model calls, 20,000 further tokens read and 4,000 written: about $0.15 with Sonnet, $0.30 with Opus, $0.01 with Haiku. The first two calls within five minutes of each other share the tools and instructions in the cache.
+Estimate for one request, not measured with the real model: the 89 tools and the instructions are 64 KB, roughly 19,500 tokens (3.3 bytes a token). A local run against the real CMS with a scripted model took 1 to 3 model calls and came to $0.05 to $0.07 at Sonnet prices; with 8 calls, 20,000 further tokens read and 4,000 written it is about $0.15. Opus costs twice as much, Haiku about a twentieth. Requests within five minutes of each other share the tools and instructions in the cache.
 
 ### What the model gets
 
