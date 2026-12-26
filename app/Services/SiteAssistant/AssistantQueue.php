@@ -77,10 +77,10 @@ final class AssistantQueue
             return AssistantResult::failure(self::CLOSED);
         }
 
-        $signals = (int) Site::query()->whereKey($site->id)->value('assistant_signals');
+        $signals = $this->signals($site);
         $result = $this->client->requests($site);
         if (! $result->ok) {
-            $this->pause($site);
+            $this->pause($site, $signals);
 
             return $result;
         }
@@ -103,12 +103,13 @@ final class AssistantQueue
             return AssistantResult::failure(self::CLOSED);
         }
 
+        $signals = $this->signals($site);
         $result = $this->client->claim($site, $request, $worker);
         if (! $result->ok) {
             if ($result->error === 'daily_limit') {
-                $this->pause($site, self::MAX_PAUSE_SECONDS);
+                $this->pause($site, $signals, self::MAX_PAUSE_SECONDS);
             } elseif (! in_array($result->error, self::ABOUT_THE_REQUEST, true)) {
-                $this->pause($site);
+                $this->pause($site, $signals);
             }
 
             return $result;
@@ -151,11 +152,19 @@ final class AssistantQueue
         return $this->client->finish($site, $claim->id, $claim->worker, $handOver);
     }
 
-    /** 1, 2, 4 … minutes after failures in a row, an hour at most. */
-    private function pause(Site $site, ?int $seconds = null): void
+    private function signals(Site $site): int
+    {
+        return (int) Site::query()->whereKey($site->id)->value('assistant_signals');
+    }
+
+    /**
+     * 1, 2, 4 … minutes after failures in a row, an hour at most. Not when the site signalled since `$signals` was
+     * read: a new message is asked about at once.
+     */
+    private function pause(Site $site, int $signals, ?int $seconds = null): void
     {
         $misses = (int) Site::query()->whereKey($site->id)->value('assistant_misses');
         $seconds ??= (int) min(self::MAX_PAUSE_SECONDS, self::FIRST_PAUSE_SECONDS * 2 ** min($misses, 6));
-        Site::query()->whereKey($site->id)->toBase()->update(['assistant_misses' => min($misses + 1, 1000), 'assistant_retry_at' => now()->addSeconds($seconds)]);
+        Site::query()->whereKey($site->id)->where('assistant_signals', $signals)->toBase()->update(['assistant_misses' => min($misses + 1, 1000), 'assistant_retry_at' => now()->addSeconds($seconds)]);
     }
 }
