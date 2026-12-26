@@ -39,7 +39,7 @@ return [
         'resume' => 'Yeniden çalıştır',
     ],
     'fleet' => [
-        'running' => 'Çalışıyor',
+        'running' => 'İzinli',
         'stopped' => 'Durduruldu',
         'kept' => '{0} Hiçbir site seçili değil|[1,*] Yeniden çalışınca :count sitede devam eder',
         'sites' => '{0} Hiçbir sitede açık değil|[1,*] :count sitede açık',
@@ -65,6 +65,11 @@ return [
             'monthly_cap_usd' => 'Aylık sınır ($)',
             'site_cap_usd' => 'Site başına aylık ($)',
             'request_cap_usd' => 'İstek başına ($)',
+        ],
+        'errors' => [
+            'monthly' => 'Aylık sınır en çok :max dolar olabilir.',
+            'site' => 'Site başına sınır aylık sınırdan yüksek olamaz.',
+            'request' => 'İstek başına sınır site sınırından yüksek olamaz.',
         ],
         'default_model' => ':name (önerilen)',
         'caps_hint' => 'Aylık sınır en çok :max dolar olabilir. Her çağrının en yüksek tutarı önceden ayrılır; sığmayan çağrı yapılmaz, süren istek ekibe geçer. Ay, UTC takvimine göredir.',

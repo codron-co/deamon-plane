@@ -96,8 +96,8 @@
                             <td>{{ $run->site?->name ?? __('ops.none') }}</td>
                             <td data-label="{{ __('site_assistant.worker.runs.when') }}">{{ $run->started_at?->timezone(config('app.timezone'))->format('d.m.Y H:i') }}</td>
                             <td data-label="{{ __('site_assistant.worker.runs.result') }}"><span><span class="status-chip {{ $tones[$outcome] ?? 'status-warning' }}">{{ __('site_assistant.worker.results.'.$outcome) }}</span>@if ($run->reason) <small class="muted">{{ \Illuminate\Support\Facades\Lang::has($reasonKey) ? __($reasonKey) : $run->reason }}</small>@endif</span></td>
-                            <td data-label="{{ __('site_assistant.worker.runs.model') }}">{{ AssistantModels::names()[$run->model] ?? $run->model }}</td>
-                            <td data-label="{{ __('site_assistant.worker.runs.tools') }}">{{ $run->tool_calls }}</td>
+                            <td class="is-minor" data-label="{{ __('site_assistant.worker.runs.model') }}">{{ AssistantModels::names()[$run->model] ?? $run->model }}</td>
+                            <td class="is-minor" data-label="{{ __('site_assistant.worker.runs.tools') }}">{{ $run->tool_calls }}</td>
                             <td data-label="{{ __('site_assistant.worker.runs.time') }}">{{ $run->seconds() === null ? '–' : __('site_assistant.worker.runs.seconds', ['count' => $run->seconds()]) }}</td>
                             <td data-label="{{ __('site_assistant.worker.runs.cost') }}">{{ $usd($run->bookedMicros(), 3) }}</td>
                         </tr>

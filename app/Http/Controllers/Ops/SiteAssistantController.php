@@ -85,7 +85,11 @@ class SiteAssistantController extends Controller
             'monthly_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:'.SiteAssistantSetting::MAX_MONTHLY_CAP_USD],
             'site_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'lte:monthly_cap_usd'],
             'request_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'lte:site_cap_usd'],
-        ], [], (array) __('site_assistant.worker.fields'));
+        ], [
+            'monthly_cap_usd.max' => __('site_assistant.worker.errors.monthly', ['max' => SiteAssistantSetting::MAX_MONTHLY_CAP_USD]),
+            'site_cap_usd.lte' => __('site_assistant.worker.errors.site'),
+            'request_cap_usd.lte' => __('site_assistant.worker.errors.request'),
+        ], (array) __('site_assistant.worker.fields'));
 
         $settings = SiteAssistantSetting::current();
         $shown = static fn (): array => ['model' => $settings->modelId(), ...$settings->only(['monthly_cap_usd', 'site_cap_usd', 'request_cap_usd'])];

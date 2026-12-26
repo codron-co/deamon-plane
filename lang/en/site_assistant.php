@@ -39,7 +39,7 @@ return [
         'resume' => 'Run again',
     ],
     'fleet' => [
-        'running' => 'Running',
+        'running' => 'Allowed',
         'stopped' => 'Stopped',
         'kept' => '{0} No site is chosen|{1} Goes on for :count site when run again|[2,*] Goes on for :count sites when run again',
         'sites' => '{0} Not on for any site|{1} On for :count site|[2,*] On for :count sites',
@@ -65,6 +65,11 @@ return [
             'monthly_cap_usd' => 'Monthly limit ($)',
             'site_cap_usd' => 'Per site and month ($)',
             'request_cap_usd' => 'Per request ($)',
+        ],
+        'errors' => [
+            'monthly' => 'The monthly limit is :max dollars at most.',
+            'site' => 'The limit per site cannot be above the monthly limit.',
+            'request' => 'The limit per request cannot be above the limit per site.',
         ],
         'default_model' => ':name (recommended)',
         'caps_hint' => 'The monthly limit is :max dollars at most. The highest price of a call is set aside before it; a call that does not fit is not made and the request in progress goes to the team. Months follow UTC.',
