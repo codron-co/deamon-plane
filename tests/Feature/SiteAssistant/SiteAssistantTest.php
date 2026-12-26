@@ -129,7 +129,7 @@ class SiteAssistantTest extends TestCase
 
         $token = self::contract('calls.claim.answer.claim.token');
         $dump = implode("\n", $lines).print_r($claim, true).json_encode($claim).json_encode((array) $claim, JSON_PARTIAL_OUTPUT_ON_ERROR);
-        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
+        foreach (Schema::getTableListing(Schema::getCurrentSchemaName(), false) as $table) {
             $dump .= json_encode(DB::table($table)->get());
         }
         $this->assertStringNotContainsString($token, $dump);
