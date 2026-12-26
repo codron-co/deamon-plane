@@ -57,6 +57,42 @@
         }).filter(Boolean).join(" ");
     };
 
+    // Opt-in with data-field-errors: messages go under their fields, as after a full page load. Returns the
+    // errors that have no visible field.
+    const showFieldErrors = function (form, errors) {
+        form.querySelectorAll(".field-error").forEach(function (note) {
+            note.remove();
+        });
+        form.querySelectorAll("[aria-invalid]").forEach(function (input) {
+            input.removeAttribute("aria-invalid");
+            input.removeAttribute("aria-describedby");
+        });
+
+        const rest = {};
+        let first = null;
+        Object.keys(errors || {}).forEach(function (name) {
+            const input = form.elements.namedItem(name);
+            const field = input instanceof HTMLElement ? input.closest(".field") : null;
+            if (!field) {
+                rest[name] = errors[name];
+                return;
+            }
+            const note = document.createElement("p");
+            note.className = "field-error";
+            note.id = (input.id || name) + "-error";
+            note.textContent = [].concat(errors[name]).join(" ");
+            field.append(note);
+            input.setAttribute("aria-invalid", "true");
+            input.setAttribute("aria-describedby", note.id);
+            first = first || input;
+        });
+        if (first) {
+            first.focus();
+        }
+
+        return rest;
+    };
+
     const requestFailed = function () {
         const root = document.querySelector("[data-ops-jobs]");
         return (root && root.getAttribute("data-copy-request-failed")) || "Request failed.";
@@ -112,6 +148,13 @@
             }
 
             if (response.status === 422) {
+                if (form.hasAttribute("data-field-errors") && payload.errors) {
+                    const rest = flattenErrors(showFieldErrors(form, payload.errors));
+                    if (rest) {
+                        window.PlaneJobs && window.PlaneJobs.showMessage(rest, "error");
+                    }
+                    return;
+                }
                 window.PlaneJobs && window.PlaneJobs.showMessage(flattenErrors(payload.errors) || payload.message || requestFailed(), "error");
                 return;
             }

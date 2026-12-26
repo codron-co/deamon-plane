@@ -101,7 +101,7 @@ Off by default. It runs only when the key is on the server, the worker is switch
 | One site, month | $5 | Never above the first |
 | One request, all its runs | $1 | Never above the second |
 
-None can be set below the first call of the chosen model (Haiku $0.02, Sonnet $0.31, Opus $0.62): every request would go straight to the team. To stop, there is the switch.
+None can be set below the first call of the chosen model (Haiku $0.02, Sonnet $0.31, Opus $0.62): every request would go straight to the team. To stop, there is the switch. The page saves in the background; the messages come under the fields and what was typed stays (`data-field-errors`, `ops-async.js`).
 
 A run that reaches a limit hands its request to the team, but only when the money is really gone (real costs, and bookings of runs that died). While only the open booking of another run is in the way (`budget_booked`), nothing is claimed, handed over or mailed; a run in progress gives its request back and the site rests 10 minutes.
 

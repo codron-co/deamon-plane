@@ -103,6 +103,9 @@ class WorkerPanelTest extends WorkerTestCase
             $this->put($url, $this->form($bad))->assertSessionHasErrors(array_values(array_diff(array_keys($bad), ['model'])));
         }
         $this->put($url, $this->form(['request_cap_usd' => '0.30']))->assertSessionHasErrors(['request_cap_usd' => 'Claude Sonnet 5.6 ile bu sınır en az 0,31 dolar olmalı; bir isteğin ilk çağrısı için bu kadar ayrılır. Durdurmak için işçiyi kapatın.']);
+        // The page sends the form in the background and puts the answer under the fields.
+        $this->putJson($url, $this->form(['request_cap_usd' => '0.30']))->assertUnprocessable()->assertJsonValidationErrors('request_cap_usd');
+        $this->get(route('ops.settings'))->assertSee('class="site-assistant-settings" data-field-errors', false);
         foreach ([[AssistantModels::DEFAULT, '0.31'], ['claude-opus-5-6', '0.62'], ['claude-haiku-5-5', '0.02']] as [$model, $least]) {
             $this->put($url, $this->form(['model' => $model, 'monthly_cap_usd' => $least, 'site_cap_usd' => $least, 'request_cap_usd' => $least]))->assertSessionHasNoErrors();
             $this->assertNull(app(AssistantLedger::class)->full($this->site, $model, self::REQUEST));

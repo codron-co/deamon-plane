@@ -51,7 +51,7 @@
         <progress value="{{ min($spent, $cap) }}" max="{{ max(1, $cap) }}" aria-label="{{ __('site_assistant.worker.spent_label') }}"></progress>
     </div>
 
-    <form method="POST" action="{{ route('ops.site-assistant.settings') }}" class="site-assistant-settings" data-ops-pending data-reload-on-success>
+    <form method="POST" action="{{ route('ops.site-assistant.settings') }}" class="site-assistant-settings" data-field-errors data-ops-pending data-reload-on-success>
         @csrf
         @method('PUT')
         <div class="site-assistant-fields">

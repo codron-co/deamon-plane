@@ -2528,7 +2528,7 @@ a.site-tag:hover {
 .site-assistant-settings { margin-top: 18px; }
 .site-assistant-settings > .field-hint { margin: 10px 0 14px; max-width: 75ch; }
 .site-assistant-fields .ops-select-menu { width: 100%; min-width: 0; }
-.site-assistant-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 16px; }
+.site-assistant-fields { display: grid; align-items: start; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 16px; }
 
 /* Domain list: per-host "redirect to primary (301)" switch */
 [data-domain-list] .ops-ns-row { flex-wrap: wrap; }
