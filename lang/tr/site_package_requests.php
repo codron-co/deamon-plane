@@ -45,6 +45,7 @@ return [
         'lost_observe' => 'Açık olanlar kapanmaz; kapatılan yeniden açılabilir.',
         'price_total' => 'Liste fiyatı değişti: :change',
         'price_item' => ':name liste fiyatı: :change',
+        'price_setup' => ':name kurulum ücreti: :change',
         'reset_package_price' => 'Özel paket fiyatı (:amount) liste fiyatına döner',
         'reset_unit_price' => ':name özel fiyatı (:amount) liste fiyatına döner',
         'reset_discount_value' => 'Sabit indirim (:amount) kalkar',

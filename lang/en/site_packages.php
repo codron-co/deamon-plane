@@ -184,7 +184,6 @@ return [
         'too_large' => 'Amount too large, no total',
         'per_month' => '/ month',
         'per_year' => '/ year',
-        'per_once' => 'setup',
         'setup' => 'Setup (one-time)',
         'setup_missing' => 'Not agreed yet: :list',
         'addon_taken' => ':name (remove :taken first)',

@@ -184,7 +184,6 @@ return [
         'too_large' => 'Tutar çok büyük, toplam hesaplanamadı',
         'per_month' => '/ ay',
         'per_year' => '/ yıl',
-        'per_once' => 'kurulum',
         'setup' => 'Kurulum (tek seferlik)',
         'setup_missing' => 'Belirlenmedi: :list',
         'addon_taken' => ':name (önce :taken kaldırılmalı)',

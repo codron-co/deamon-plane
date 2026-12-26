@@ -45,6 +45,7 @@ return [
         'lost_observe' => 'Open ones stay on; once turned off they can come back.',
         'price_total' => 'List price changed: :change',
         'price_item' => ':name list price: :change',
+        'price_setup' => ':name setup fee: :change',
         'reset_package_price' => 'Special package price (:amount) goes back to the list price',
         'reset_unit_price' => ':name special price (:amount) goes back to the list price',
         'reset_discount_value' => 'Fixed discount (:amount) ends',

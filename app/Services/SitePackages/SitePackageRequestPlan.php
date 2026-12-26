@@ -186,7 +186,7 @@ final class SitePackageRequestPlan
             if ($brief && $total !== [] && $row['name'] !== null && $row['now']['period'] !== 'once') {
                 continue;
             }
-            $line = (string) __('site_package_requests.detail.price_'.($row['name'] === null ? 'total' : 'item'), [
+            $line = (string) __('site_package_requests.detail.price_'.($row['name'] === null ? 'total' : ($row['now']['period'] === 'once' ? 'setup' : 'item')), [
                 'name' => $row['name'],
                 'change' => self::priceChange($row['then'], $row['now']),
             ]);
@@ -206,18 +206,14 @@ final class SitePackageRequestPlan
      */
     private static function priceChange(array $then, array $now): string
     {
-        $unit = static fn (array $side): string => $side['currency'].' '.__('site_packages.card.per_'.match ($side['period']) {
-            SiteAgreement::PERIOD_YEARLY => 'year',
-            'once' => 'once',
-            default => 'month',
-        });
+        $unit = static fn (array $side): string => $side['currency'].' '.__('site_packages.card.per_'.($side['period'] === SiteAgreement::PERIOD_YEARLY ? 'year' : 'month'));
         $amount = static fn (array $side): string => match (true) {
             $side['price'] === null => mb_strtolower((string) __('site_packages.no_price')),
-            isset($side['from']) => Money::setup($side['price'], true, (string) $side['currency']).' '.__('site_packages.card.per_once'),
+            $side['period'] === 'once' => (string) Money::setup($side['price'], isset($side['from']), (string) $side['currency']),
             default => Money::short($side['price']).' '.$unit($side),
         };
         // The unit is written once when both sides have the same one.
-        $same = $then['price'] !== null && $now['price'] !== null && ! isset($then['from']) && ! isset($now['from']) && $unit($then) === $unit($now);
+        $same = $now['period'] !== 'once' && $then['price'] !== null && $now['price'] !== null && $unit($then) === $unit($now);
 
         return ($same ? Money::short($then['price']) : $amount($then)).' → '.$amount($now);
     }

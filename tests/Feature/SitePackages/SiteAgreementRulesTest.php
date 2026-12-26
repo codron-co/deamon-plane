@@ -351,7 +351,7 @@ class SiteAgreementRulesTest extends SitePackageTestCase
         // The largest values the forms take still add up.
         $put(['package_price' => Money::MAX_AMOUNT, 'discount_type' => 'percent', 'discount_value' => 100])->assertOk();
         $attach = function (int $quantity) use ($site): void {
-            foreach (SiteAddon::query()->get() as $addon) {
+            foreach (SiteAddon::query()->whereNull('exclusive_group')->get() as $addon) {
                 $this->postJson(route('ops.sites.agreement.addons.store', [$site, $addon]), ['quantity' => $quantity, 'unit_price' => Money::MAX_AMOUNT])->assertOk();
             }
         };
