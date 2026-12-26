@@ -30,6 +30,11 @@ final class AssistantLedger
 
     public const LIMIT_REQUEST = 'limit_request';
 
+    public const LIMITS = [self::LIMIT_MONTH, self::LIMIT_SITE, self::LIMIT_REQUEST];
+
+    /** Hand-overs of a site per day because of a limit; the site allows 40 claims a day, work included. */
+    private const HAND_OVERS_PER_DAY = 20;
+
     /** The run began in another month; its row belongs to that one. */
     public const MONTH_OVER = 'month_over';
 
@@ -38,7 +43,7 @@ final class AssistantLedger
 
     /**
      * Which limit leaves no room for even the first call; null when a run may begin. Asked before a request
-     * is claimed, so nothing is taken from a site that could not be worked on.
+     * is claimed: with a full limit it is only claimed to be handed over (AssistantWorker::handOver()).
      */
     public function full(Site $site, string $model, ?string $request = null): ?string
     {
@@ -46,6 +51,18 @@ final class AssistantLedger
         $first = AssistantModels::worstMicros($model, self::FIRST_PROMPT_TOKENS, AssistantWorker::MAX_TOKENS);
 
         return $this->limit($settings, (string) $site->id, $request, $first);
+    }
+
+    /**
+     * May this request be claimed only to hand it over? Not when that was tried within a day without success (it
+     * is left alone, the team was told), and not when the site had its share of such claims.
+     */
+    public function mayHandOver(Site $site, string $request): bool
+    {
+        $today = SiteAssistantRun::query()->where('site_id', $site->id)->where('started_at', '>', now()->subDay())->whereIn('reason', self::LIMITS);
+
+        return (clone $today)->where('model_calls', 0)->count() < self::HAND_OVERS_PER_DAY
+            && ! $today->where('request', $request)->where('result', '!=', SiteAssistantRun::HANDED_OVER)->exists();
     }
 
     /** Null: no free place, or the site already has a run. */

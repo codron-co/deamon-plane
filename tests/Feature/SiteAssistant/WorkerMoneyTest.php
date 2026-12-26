@@ -9,6 +9,7 @@ use App\Models\SiteAssistantSetting;
 use App\Services\SiteAssistant\Worker\AssistantLedger;
 use App\Services\SiteAssistant\Worker\AssistantModels;
 use App\Services\SiteAssistant\Worker\AssistantPause;
+use App\Services\SiteAssistant\Worker\AssistantWorker;
 use App\Services\SiteAssistant\Worker\ModelUsage;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -121,20 +122,104 @@ class WorkerMoneyTest extends WorkerTestCase
         Http::assertNothingSent();
     }
 
-    public function test_a_full_month_takes_nothing_and_tells_the_team_once(): void
+    /** The only claim without money: to give the request to the team. */
+    public function test_a_full_month_or_site_hands_waiting_requests_over_without_the_model(): void
     {
-        $this->spend(49_950_000, site: (string) Str::ulid());
-        foreach ([1, 2] as $ignored) {
-            $this->app->call([new RunSiteAssistantJob((string) $this->site->id), 'handle']);
+        foreach ([AssistantLedger::LIMIT_MONTH => [49_950_000, (string) Str::ulid()], AssistantLedger::LIMIT_SITE => [4_950_000, null]] as $limit => [$micros, $site]) {
+            SiteAssistantRun::query()->delete();
+            $this->status = 'new';
+            $this->spend($micros, site: $site);
+            $this->job();
+            $this->job();
+            $run = SiteAssistantRun::query()->where('request', self::REQUEST)->sole();
+            $this->assertSame([SiteAssistantRun::HANDED_OVER, $limit, 0, 0, 0], [$run->result, $run->reason, $run->model_calls, $run->tool_calls, $run->bookedMicros()]);
+            $this->assertTrue($this->lastFinish()['hand_over']);
         }
-        Http::assertNothingSent();
-        $this->assertSame(['limit_month'], AuditLog::query()->where('action', 'site_assistant.worker_blocked')->get()->pluck('after.reason')->all());
+        $this->assertSame(2, $this->signedCalls('/claim'));
+        $this->assertSame([[], []], [$this->prompts, $this->toolCalls]);
+        $this->assertSame(['limit_month', 'limit_site'], AuditLog::query()->orderBy('id')->get()->pluck('after.reason')->all());
 
         // A new month has its own limit.
         $this->travelTo(now('UTC')->addMonthNoOverflow()->startOfMonth()->addHours(5));
+        $this->status = 'new';
         $this->model = [self::calls(['submit_draft', ['summary' => 'x']])];
-        $this->app->call([new RunSiteAssistantJob((string) $this->site->id), 'handle']);
-        $this->assertRun(SiteAssistantRun::SUBMITTED);
+        $this->job();
+        $this->assertSame(SiteAssistantRun::SUBMITTED, SiteAssistantRun::query()->latest('started_at')->firstOrFail()->result);
+    }
+
+    public function test_no_request_is_handed_over_while_the_worker_may_not_work(): void
+    {
+        $this->spend(49_950_000, site: (string) Str::ulid());
+        $worker = app(AssistantWorker::class);
+        foreach ([['worker_enabled' => false], ['stopped' => true]] as $change) {
+            SiteAssistantSetting::query()->whereKey(1)->update($change);
+            $this->job();
+            $this->assertFalse($worker->handOver($this->site, self::REQUEST, AssistantLedger::LIMIT_MONTH));
+            SiteAssistantSetting::query()->whereKey(1)->update(['worker_enabled' => true, 'stopped' => false]);
+        }
+        config(['site_assistant.api_key' => null]);
+        $this->job();
+        config(['site_assistant.api_key' => self::KEY]);
+        $this->site->newQuery()->whereKey($this->site->id)->update(['assistant_enabled' => false]);
+        $this->job();
+        $this->assertFalse($worker->handOver($this->site, self::REQUEST, AssistantLedger::LIMIT_MONTH));
+        Http::assertNothingSent();
+    }
+
+    /** Busy, no balance, key refused: the request waits, nobody hands it over. */
+    public function test_a_problem_of_the_model_service_is_no_full_limit(): void
+    {
+        foreach ([[429, 'rate_limit_error', '3000'], [529, 'overloaded_error', '3000'], [402, 'billing_error', ''], [401, 'authentication_error', '']] as [$status, $type, $wait]) {
+            AssistantPause::lift();
+            $this->status = 'new';
+            $this->model = [Http::response(['error' => ['type' => $type]], $status, ['Retry-After' => $wait])];
+            $this->job();
+            $this->assertFalse($this->lastFinish()['hand_over']);
+            $claims = $this->signedCalls('/claim');
+            $this->job();
+            $this->assertSame($claims, $this->signedCalls('/claim'));
+        }
+        $this->assertFalse(app(AssistantWorker::class)->handOver($this->site, self::REQUEST, 'overloaded'));
+        $this->assertSame(0, SiteAssistantRun::query()->where('result', SiteAssistantRun::HANDED_OVER)->count());
+    }
+
+    public function test_hand_overs_leave_the_claims_of_the_day_alone(): void
+    {
+        $this->spend(49_950_000, site: (string) Str::ulid());
+        $waiting = array_map(static fn (int $i): string => sprintf('01KD8Y3V5N7Q9S1T3W5X7Z%04d', $i), range(1, 30));
+        $this->signed['/requests'] = function () use (&$waiting): mixed {
+            return Http::response(['ok' => true, 'requests' => array_map(static fn (string $id): array => ['id' => $id, 'status' => 'new', 'claimed_until' => null], $waiting)]);
+        };
+        $this->signed['/finish'] = function () use (&$waiting): mixed {
+            return Http::response(['ok' => true, 'request' => ['id' => array_shift($waiting), 'status' => 'team', 'handed_over' => true]]);
+        };
+        $this->job();
+        $this->assertSame(3, $this->signedCalls('/claim'));
+        foreach (range(1, 10) as $ignored) {
+            $this->job();
+        }
+        $this->assertSame(20, $this->signedCalls('/claim'));
+        $this->assertTrue(AssistantPause::holds($this->site));
+
+        // The site says that its own limit is reached: not asked for the next one.
+        SiteAssistantRun::query()->where('site_id', $this->site->id)->delete();
+        AssistantPause::liftSite($this->site);
+        $this->signed['/claim'] = Http::response(['ok' => false, 'error' => 'daily_limit'], 409);
+        $this->job();
+        $this->assertSame(21, $this->signedCalls('/claim'));
+    }
+
+    /** A request that used up its own limit goes the same way, and does not hold up the next one. */
+    public function test_a_request_at_its_own_limit_is_handed_over_and_the_next_one_worked_on(): void
+    {
+        $old = '01KD8Y3V5N7Q9S1T3W5X7Z0001';
+        $this->spend(900_000, request: $old);
+        $this->signed['/requests'] = Http::response(['ok' => true, 'requests' => array_map(static fn (string $id): array => ['id' => $id, 'status' => 'new', 'claimed_until' => null], [$old, self::REQUEST])]);
+        $this->model = [self::calls(['submit_draft', ['summary' => 'x']])];
+        $this->signed['/finish'] = fn (): mixed => Http::response(['ok' => true, 'request' => ['id' => $old, 'status' => 'team', 'handed_over' => true]]);
+        $this->job();
+        $this->assertSame([SiteAssistantRun::HANDED_OVER], SiteAssistantRun::query()->where('request', $old)->where('reason', AssistantLedger::LIMIT_REQUEST)->pluck('result')->all());
+        $this->assertSame([SiteAssistantRun::SUBMITTED], SiteAssistantRun::query()->where('request', self::REQUEST)->pluck('result')->all());
     }
 
     public function test_a_limit_reached_on_the_way_hands_the_request_over(): void
@@ -252,6 +337,11 @@ class WorkerMoneyTest extends WorkerTestCase
         $this->work();
         $this->assertRun(SiteAssistantRun::LOST, 'refusal');
         $this->assertSame(['not_handed_over'], AuditLog::query()->get()->pluck('after.reason')->all());
+    }
+
+    private function job(): void
+    {
+        $this->app->call([new RunSiteAssistantJob((string) $this->site->id), 'handle']);
     }
 
     private function spend(int $micros, ?string $request = null, ?string $month = null, ?string $site = null): void

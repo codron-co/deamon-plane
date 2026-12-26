@@ -24,6 +24,9 @@ class RunSiteAssistantJob implements ShouldBeUnique, ShouldQueue
     use OnOpsLane;
     use Queueable;
 
+    /** The rest follows a minute later. */
+    private const HAND_OVERS_PER_TURN = 3;
+
     public int $tries = 1;
 
     public int $timeout = 900;
@@ -62,24 +65,30 @@ class RunSiteAssistantJob implements ShouldBeUnique, ShouldQueue
             return;
         }
         $model = SiteAssistantSetting::current()->modelId();
-        // Known here already: the site is not even asked.
-        $limit = $ledger->full($site, $model);
-        if ($limit !== null) {
-            $alerts->limit($site, $limit);
-
-            return;
+        $full = $ledger->full($site, $model);
+        if ($full !== null) {
+            $alerts->limit($site, $full);
         }
         // A site that does not answer steps aside by itself (AssistantQueue).
-        $requests = $queue->requests($site);
-        foreach ($requests->data['requests'] ?? [] as $row) {
-            // One that used up its own limit is not claimed again, also when the site did not hand it over.
-            if ($ledger->full($site, $model, $row['id']) === null) {
+        $left = self::HAND_OVERS_PER_TURN;
+        foreach ($queue->requests($site)->data['requests'] ?? [] as $row) {
+            $limit = $full ?? $ledger->full($site, $model, $row['id']);
+            if ($limit === null) {
                 $worker->run($site, $row['id']);
 
                 return;
             }
+            // No money for it: the team gets it instead of a customer who waits for the next month.
+            if (! $ledger->mayHandOver($site, $row['id'])) {
+                $stuck = true;
+
+                continue;
+            }
+            if ($left-- === 0 || ! $worker->handOver($site, $row['id'], $limit)) {
+                return;
+            }
         }
-        if (($requests->data['requests'] ?? []) !== []) {
+        if (isset($stuck)) {
             AssistantPause::site($site);
         }
     }

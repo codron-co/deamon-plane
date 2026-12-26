@@ -34,8 +34,8 @@ final class AssistantAlerts
             $limit,
             'Site asistanı: aylık harcama sınırı doldu',
             $forSite
-                ? $site->name.' için bu ayki sınır ('.$dollars.' dolar) doldu. Bu sitede bekleyen ve yeni gelen istekleri ay sonuna kadar asistan almaz; ekibin bakması gerekir.'
-                : 'Bütün siteler için bu ayki sınır ('.$dollars.' dolar) doldu. Ay sonuna kadar model çağrılmaz ve istek alınmaz; bekleyen ve yeni gelen isteklere ekibin bakması gerekir.',
+                ? $site->name.' için bu ayki sınır ('.$dollars.' dolar) doldu. Bu sitenin bekleyen ve yeni gelen istekleri ay sonuna kadar doğrudan ekibe geçer.'
+                : 'Bütün siteler için bu ayki sınır ('.$dollars.' dolar) doldu. Ay sonuna kadar model çağrılmaz; bekleyen ve yeni gelen istekler doğrudan ekibe geçer.',
         );
     }
 

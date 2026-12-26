@@ -64,7 +64,7 @@ Off by default. It runs only when the key is on the server, the worker is switch
 
 `RunSiteAssistantJob` (dispatched every minute, one job per site, never retried) → `AssistantWorker::run()`:
 
-1. Limits have room? If not, nothing is claimed.
+1. Limits have room? If not, see [the one exception](#money): the request is only claimed to be handed to the team.
 2. Place in the ledger: one run per site, two in all. The lane `assistant` has one process, so in practice one run at a time; the second place is for measuring.
 3. Claim, tool list, `get_change_request`. The request goes into the first message, together with today's date.
 4. Model, then its tool calls one after the other, then the model again, until `submit_draft`, `propose_revert`, `ask_customer` or `hand_over` succeeds.
@@ -99,7 +99,11 @@ Off by default. It runs only when the key is on the server, the worker is switch
 | One site, month | $5 | Never above the first |
 | One request, all its runs | $1 | Never above the second |
 
-A run that reaches a limit hands its request to the team. While a limit is full no further request is claimed: **they wait on the site and a person has to look at them.** The team gets one mail per month (per site for the site limit), notification `site_assistant_attention`. A run does not go on into the next month.
+A run that reaches a limit hands its request to the team.
+
+**The one exception to "no claim without money":** while a limit is full, waiting requests are claimed and at once finished with `handOver: true` (`AssistantWorker::handOver()`), so that the customer sees them with the team instead of waiting for the next month. No model and no tool call, no cost. Three per site and minute, 20 per site and day, out of the site's 40 claims. Never while the key is missing, the worker is off, "Stop all" is set or the site is closed, and never because of a problem of the model service (429, 529, no balance, key refused): that is no full limit, the request waits. When the site answers `handed_over: false`, the request is left alone for a day and the team is told.
+
+The team gets one mail per month (per site for the site limit), notification `site_assistant_attention`. A run does not go on into the next month.
 
 Prices are in `AssistantModels` only, from <https://platform.claude.com/docs/en/about-claude/pricing> (read 26.12.2026), dollars per million tokens:
 

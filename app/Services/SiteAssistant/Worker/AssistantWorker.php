@@ -134,6 +134,31 @@ final class AssistantWorker
         return new AssistantOutcome($run, $run->reason, $text);
     }
 
+    /**
+     * The one case in which a request is claimed although there is no money for it: to give it to the team at
+     * once, so that it does not wait for the next month. Neither the model nor a tool is called. Only for a full
+     * limit; a problem of the model service is no reason. False: nothing (more) can be handed over now.
+     */
+    public function handOver(Site $site, string $request, string $limit): bool
+    {
+        if (! in_array($limit, AssistantLedger::LIMITS, true) || self::blocked() !== null || ! AssistantSwitch::allows($site)) {
+            return false;
+        }
+        $run = $this->ledger->start($site, $request, SiteAssistantSetting::current()->modelId(), SiteAssistantRun::FROM_QUEUE);
+        if ($run === null) {
+            return false;
+        }
+        $claim = $this->claim($site, $request);
+        if (! $claim instanceof AssistantClaim) {
+            $this->ledger->finish($run, SiteAssistantRun::LOST, $claim->error);
+
+            return false;
+        }
+        $this->close($site, $claim, $run, null, new RunEnded($limit, handOver: true));
+
+        return true;
+    }
+
     /** The same worker name again when the answer got lost: the site then gives the same claim a new key. */
     private function claim(Site $site, string $request): AssistantClaim|AssistantResult
     {

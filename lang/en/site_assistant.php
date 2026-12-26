@@ -51,7 +51,7 @@ return [
             'on' => 'Prepares waiting requests one after the other.',
             'off' => 'No request is taken and the model is not called.',
             'paused' => 'The model service did not answer; it tries again by itself.',
-            'limit' => 'No request is taken until the end of the month. The team has to look at those that wait.',
+            'limit' => 'The model is not called until the end of the month; requests go straight to the team.',
         ],
         'no_key_hint' => 'The key is entered on the server only, as ASSISTANT_ANTHROPIC_API_KEY. Until then the worker does not run.',
         'turn_on' => 'Switch worker on',

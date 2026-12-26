@@ -51,7 +51,7 @@ return [
             'on' => 'Bekleyen istekleri sırayla hazırlar.',
             'off' => 'Hiçbir istek alınmaz, model çağrılmaz.',
             'paused' => 'Model servisi cevap vermedi; kendiliğinden yeniden dener.',
-            'limit' => 'Ay sonuna kadar istek alınmaz. Bekleyen isteklere ekibin bakması gerekir.',
+            'limit' => 'Ay sonuna kadar model çağrılmaz, istekler doğrudan ekibe geçer.',
         ],
         'no_key_hint' => 'Anahtar yalnız sunucuda ASSISTANT_ANTHROPIC_API_KEY adıyla girilir. Girilene kadar işçi çalışmaz.',
         'turn_on' => 'İşçiyi aç',
