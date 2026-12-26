@@ -19,7 +19,7 @@ Audit: `site.assistant.enabled`, `site.assistant.disabled`, `site_assistant.stop
 
 ## How Plane learns that a request waits
 
-The CMS signals when the customer writes: `POST /internal/site/v1/assistant/waiting`, signed, no content. It sets `sites.assistant_waiting_at` and counts the signal; the mark is taken off only when no signal came while the site was asked. A site that does not answer is left out of `waitingSites()` for 1, 2, 4 … minutes (an hour at most), one through its claims of the day for an hour; a new signal ends the pause. A lost signal is covered by the health poll that runs anyway (`site_requests.assistant.waiting`). Sites are not polled for requests: once a minute over 65 sites would be about 94,000 PHP requests a day on the shared host, nearly all empty.
+The CMS signals when the customer writes: `POST /internal/site/v1/assistant/waiting`, signed, no content. It sets `sites.assistant_waiting_at` and counts the signal; the mark is taken off only when no signal came while the site was asked. A site that does not answer is left out of `waitingSites()` for 1, 2, 4 … minutes (an hour at most), one through its claims of the day for an hour; a new signal ends the pause, also one that comes while the site is being asked. A lost signal is covered by the health poll that runs anyway (`site_requests.assistant.waiting`). Sites are not polled for requests: once a minute over 65 sites would be about 94,000 PHP requests a day on the shared host, nearly all empty.
 
 ## For the worker
 

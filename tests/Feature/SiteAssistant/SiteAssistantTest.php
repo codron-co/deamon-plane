@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use LogicException;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -378,6 +379,35 @@ class SiteAssistantTest extends TestCase
         $this->assertFalse($queue->waitingSites(50)->contains($stuck[5]));
         $this->signal($stuck[5], (string) json_encode(self::contract('signal')))->assertOk();
         $this->assertTrue($queue->waitingSites(50)->contains($stuck[5]));
+    }
+
+    #[TestWith(['requests', 503])]
+    #[TestWith(['claim', 503])]
+    #[TestWith(['claim', 409])]
+    public function test_a_signal_during_a_question_that_fails_is_not_paused_away(string $call, int $status): void
+    {
+        $site = $this->site(open: true);
+        $this->markWaiting($site);
+        $signalled = false;
+        $answer = function () use ($site, $status, &$signalled) {
+            if (! $signalled) {
+                $signalled = true;
+                $this->signal($site, (string) json_encode(self::contract('signal')))->assertOk();
+            }
+
+            return $status === 409 ? Http::response(self::contract('refusals.daily_limit.answer'), 409) : Http::response('', 503);
+        };
+        $this->fakeCms(['/'.$call => $answer]);
+        $queue = app(AssistantQueue::class);
+        $ask = static fn () => $call === 'requests' ? $queue->requests($site) : $queue->claim($site, '01KD8Y3V5N7Q9S1T3W5X7Z9ABC', 'worker-one');
+
+        $this->assertFalse($ask()->ok);
+        $this->assertTrue($signalled);
+        $this->assertCount(1, $queue->waitingSites());
+
+        // Asked again without a signal in between, the site waits out its pause.
+        $this->assertFalse($ask()->ok);
+        $this->assertCount(0, $queue->waitingSites());
     }
 
     public function test_a_refusal_about_one_request_does_not_pause_the_site(): void
