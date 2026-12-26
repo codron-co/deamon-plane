@@ -17,6 +17,15 @@ final class ModuleLimits
 
     public const MAX_KEYS = 50;
 
+    /**
+     * Keys that are switches, not amounts: 1 = on, 0 = off. The CMS allows what it gets no
+     * key for, so an off switch has to reach it as 0.
+     */
+    private const SWITCHES = [
+        'app-notifications' => ['personal'],
+        'mobile-app' => ['appearance'],
+    ];
+
     /** Words that mean "unlimited" in the form, besides the translated one. */
     private const UNLIMITED = ['sınırsız', 'sinirsiz', 'unlimited'];
 
@@ -50,7 +59,7 @@ final class ModuleLimits
 
     /**
      * Add an add-on's increments × quantity. A key the package does not have starts
-     * at 0; unlimited on either side stays unlimited.
+     * at 0; unlimited on either side stays unlimited. A switch stays 0 or 1.
      *
      * @param  array<string, array<string, int|null>>  $limits
      * @param  array<string, array<string, int|null>>  $steps
@@ -62,7 +71,8 @@ final class ModuleLimits
             foreach ($keys as $key => $step) {
                 $has = array_key_exists($key, $limits[$module] ?? []);
                 $current = $has ? $limits[$module][$key] : 0;
-                $limits[$module][$key] = $current === null || $step === null ? null : $current + $step * $quantity;
+                $sum = $current === null || $step === null ? null : $current + $step * $quantity;
+                $limits[$module][$key] = $sum !== null && self::isSwitch($module, $key) ? min(1, $sum) : $sum;
             }
         }
 
@@ -96,6 +106,9 @@ final class ModuleLimits
                 $valid = $value === null || (is_int($value) && $value >= 0 && $value <= SiteLimits::MAX);
                 if (preg_match(self::KEY_PATTERN, (string) $key) !== 1 || ! $valid) {
                     return (string) __('site_packages.errors.module_limits_entry', ['entry' => $module.'.'.$key]);
+                }
+                if (self::isSwitch((string) $module, (string) $key) && ! in_array($value, [0, 1], true)) {
+                    return (string) __('site_packages.errors.module_limits_switch', ['entry' => $module.'.'.$key]);
                 }
             }
         }
@@ -141,6 +154,11 @@ final class ModuleLimits
         }
 
         return implode("\n", $lines);
+    }
+
+    private static function isSwitch(string $module, string $key): bool
+    {
+        return in_array($key, self::SWITCHES[$module] ?? [], true);
     }
 
     /** false = not a value */

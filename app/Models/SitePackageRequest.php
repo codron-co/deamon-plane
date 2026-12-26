@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $package_slug
  * @property string|null $package_name
  * @property string|null $package_price
- * @property list<array{id: string, slug: string, name: string, quantity: int, unit_price: string|null}> $addons
+ * @property list<array{id: string, slug: string, name: string, quantity: int, unit_price: string|null, currency?: string, setup?: array{price: string, from: bool}|null}> $addons
  * @property string|null $total
  * @property string $currency
  * @property string|null $note

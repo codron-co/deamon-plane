@@ -7,7 +7,9 @@ use App\Http\Controllers\Ops\Concerns\HandlesSiteCatalogItem;
 use App\Models\SiteAddon;
 use App\Models\SitePackage;
 use App\Services\SitePackages\ModuleCatalog;
+use App\Services\SitePackages\Money;
 use App\Services\SitePackages\SiteAgreementManager;
+use App\Services\SitePackages\SiteAgreementRefused;
 use App\Services\SitePackages\SiteLimits;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -88,7 +90,11 @@ class SiteAddonController extends Controller
         if (! $this->addsSomething($siteAddon)) {
             return $this->refuseEmpty($request);
         }
-        $sites = $this->agreements->saveCatalogItem($siteAddon);
+        try {
+            $sites = $this->agreements->saveCatalogItem($siteAddon);
+        } catch (SiteAgreementRefused $refused) {
+            return $this->refuseField($request, 'exclusive_group', (string) __('site_packages.errors.group_in_use', ['reason' => $refused->getMessage()]));
+        }
         $this->auditItem($siteAddon, $request, 'site_addon.updated', $before, $this->snapshot($siteAddon) + ['sites_pushed' => $sites]);
 
         return $this->answer($request, route('ops.site-addons.edit', $siteAddon), $this->savedMessage($sites), ['addon' => self::present($siteAddon)]);
@@ -120,9 +126,13 @@ class SiteAddonController extends Controller
             'limits' => (object) $addon->limitSteps(),
             'module_limits' => (object) $addon->moduleLimits(),
             // null = no price set
+            'price_setup' => $addon->price_setup,
+            // true = the fee starts at price_setup; the amount is agreed per site
+            'price_setup_from' => $addon->price_setup_from,
             'price_monthly' => $addon->price_monthly,
             'price_yearly' => $addon->price_yearly,
             'currency' => $addon->currency,
+            'exclusive_group' => $addon->exclusive_group,
             'is_internal' => $addon->is_internal,
             'is_active' => $addon->is_active,
             'sites' => $addon->getAttribute('agreement_addons_count') ?? $addon->agreementAddons()->count(),
@@ -139,6 +149,12 @@ class SiteAddonController extends Controller
         return $request->validate($this->commonRules() + [
             'slug' => ['required', 'string', 'regex:'.SiteLimits::MODULE_PATTERN, Rule::unique('site_addons', 'slug')->ignore($addon?->id)],
             'is_internal' => ['sometimes', 'boolean'],
+            'price_setup' => [
+                Rule::requiredIf(fn (): bool => $request->boolean('price_setup_from', $addon->price_setup_from ?? false) && ($request->has('price_setup') || $addon?->price_setup === null)),
+                'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.Money::MAX_AMOUNT,
+            ],
+            'price_setup_from' => ['sometimes', 'boolean'],
+            'exclusive_group' => ['sometimes', 'nullable', 'string', 'regex:'.SiteLimits::MODULE_PATTERN],
             'limits' => ['nullable', 'array:'.implode(',', SiteLimits::keys())],
             'limits.*' => ['nullable', 'integer', 'min:0', 'max:'.SiteLimits::MAX],
         ], [], __('site_packages.fields'));
@@ -155,9 +171,12 @@ class SiteAddonController extends Controller
             'description' => $validated['description'] ?? null,
             'modules' => $this->modulesFrom($validated),
             'module_limits' => $this->moduleLimitsFrom($validated, $addon),
+            'price_setup' => array_key_exists('price_setup', $validated) ? $validated['price_setup'] : $addon->price_setup,
+            'price_setup_from' => (bool) ($validated['price_setup_from'] ?? $addon->price_setup_from ?? false),
             'price_monthly' => $validated['price_monthly'] ?? null,
             'price_yearly' => $validated['price_yearly'] ?? null,
             'currency' => strtoupper((string) $validated['currency']),
+            'exclusive_group' => array_key_exists('exclusive_group', $validated) ? $validated['exclusive_group'] : $addon->exclusive_group,
             'is_internal' => (bool) ($validated['is_internal'] ?? $addon->is_internal ?? false),
             'is_active' => (bool) ($validated['is_active'] ?? $addon->is_active ?? true),
             'sort' => (int) ($validated['sort'] ?? $addon->sort ?? 0),
@@ -176,11 +195,14 @@ class SiteAddonController extends Controller
 
     private function refuseEmpty(Request $request): JsonResponse|RedirectResponse
     {
-        $message = (string) __('site_packages.errors.addon_empty');
+        return $this->refuseField($request, 'modules', (string) __('site_packages.errors.addon_empty'));
+    }
 
+    private function refuseField(Request $request, string $field, string $message): JsonResponse|RedirectResponse
+    {
         return $request->expectsJson()
-            ? response()->json(['ok' => false, 'type' => 'validation_error', 'message' => $message, 'errors' => ['modules' => [$message]]], 422)
-            : back()->withInput()->withErrors(['modules' => $message]);
+            ? response()->json(['ok' => false, 'type' => 'validation_error', 'message' => $message, 'errors' => [$field => [$message]]], 422)
+            : back()->withInput()->withErrors([$field => $message]);
     }
 
     /**

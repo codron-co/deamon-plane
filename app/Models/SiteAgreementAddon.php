@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $site_addon_id
  * @property int $quantity
  * @property string|null $unit_price
+ * @property string|null $setup_price agreed one-time fee, null = list price
  */
 class SiteAgreementAddon extends Model
 {
@@ -21,14 +22,14 @@ class SiteAgreementAddon extends Model
     /**
      * @var list<string>
      */
-    protected $fillable = ['site_agreement_id', 'site_addon_id', 'quantity', 'unit_price'];
+    protected $fillable = ['site_agreement_id', 'site_addon_id', 'quantity', 'unit_price', 'setup_price'];
 
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
-        return ['quantity' => 'integer', 'unit_price' => 'decimal:2'];
+        return ['quantity' => 'integer', 'unit_price' => 'decimal:2', 'setup_price' => 'decimal:2'];
     }
 
     /**
