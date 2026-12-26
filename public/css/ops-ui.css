@@ -2506,13 +2506,14 @@ a.site-tag:hover {
 
 /* Site detail: the assistant row above the modules; Settings: the stop for all sites. */
 .site-assistant {
+    margin-bottom: 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
 }
 .site-assistant form { display: flex; flex: 0 0 auto; }
-.site-assistant-fleet { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.site-assistant-fleet { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .site-assistant-fleet .field-hint { margin: 0; }
 .site-assistant-fleet form { margin-left: auto; }
 

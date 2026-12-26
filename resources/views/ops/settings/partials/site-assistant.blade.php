@@ -14,7 +14,7 @@
 
     <div class="site-assistant-fleet">
         <span class="status-chip {{ $assistantStopped ? 'status-warning' : ($assistantSites > 0 ? 'status-active' : '') }}">{{ __('site_assistant.fleet.'.($assistantStopped ? 'stopped' : 'running')) }}</span>
-        <span class="field-hint">{{ trans_choice('site_assistant.fleet.sites', $assistantSites, ['count' => $assistantSites]) }}</span>
+        <span class="field-hint">{{ trans_choice('site_assistant.fleet.'.($assistantStopped ? 'kept' : 'sites'), $assistantSites, ['count' => $assistantSites]) }}</span>
         <form
             method="POST"
             action="{{ route('ops.site-assistant.stop') }}"

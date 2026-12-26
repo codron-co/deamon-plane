@@ -21,7 +21,7 @@ return [
         'opening' => 'Site onaylayınca çalışmaya başlar.',
         'closing' => 'Yeni istek almıyor. Site onaylamasa da eldeki anahtar en geç 15 dakikada ölür.',
         'failed' => 'Asistan bu sitede çalışmıyor; yeniden denenecek.',
-        'stopped' => 'Ayarlar\'dan bütün sitelerde durduruldu.',
+        'stopped' => 'Sistem ekranından bütün sitelerde durduruldu.',
         'unsupported' => 'Sitenin CMS sürümü asistanı desteklemiyor. Site güncellenince açılabilir.',
         'module_off' => 'Önce sitede Site İstekleri modülünü açın.',
         'no_agent' => 'Plane bu siteye bağlı değil.',
@@ -41,12 +41,13 @@ return [
     'fleet' => [
         'running' => 'Çalışıyor',
         'stopped' => 'Durduruldu',
+        'kept' => '{0} Hiçbir site seçili değil|[1,*] Yeniden çalışınca :count sitede devam eder',
         'sites' => '{0} Hiçbir sitede açık değil|[1,*] :count sitede açık',
     ],
     'flash' => [
         'enabled' => 'Site asistanı açıldı: :name.',
         'disabled' => 'Site asistanı kapatıldı: :name.',
-        'failed' => 'Asistan açılamadı: siteye ulaşılamadı. Yeniden denenecek.',
+        'failed' => 'Seçim kaydedildi ama siteye ulaşılamadı. Asistan henüz çalışmıyor; yeniden denenecek.',
         'stopped' => '{0} Asistan durduruldu. Açık olduğu site yoktu.|[1,*] Asistan durduruldu. :count siteye haber veriliyor.',
         'resumed' => '{0} Asistan yeniden çalışıyor. Henüz hiçbir sitede açık değil.|[1,*] Asistan yeniden çalışıyor. :count siteye haber veriliyor.',
     ],

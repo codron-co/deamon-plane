@@ -29,7 +29,7 @@ enum AssistantState: string
             self::On => 'ok',
             self::Failed => 'error',
             self::Opening, self::Closing, self::Stopped => 'warning',
-            default => 'unknown',
+            default => 'stopped',
         };
     }
 

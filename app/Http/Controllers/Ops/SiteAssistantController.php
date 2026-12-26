@@ -36,7 +36,8 @@ class SiteAssistantController extends Controller
         ]);
 
         return $state === AssistantState::Failed
-            ? $back->with('error', __('site_assistant.flash.failed'))
+            // A warning, not an error: the choice is saved, so the page has to show the new state.
+            ? $back->with('warning', __('site_assistant.flash.failed'))
             : $back->with('status', __('site_assistant.flash.'.($enabled ? 'enabled' : 'disabled'), ['name' => $site->name]));
     }
 

@@ -75,7 +75,13 @@ final class AssistantSwitch
         SiteAssistantSetting::put($stopped);
         $ids = Site::query()->where('assistant_enabled', true)->pluck('id');
         Site::query()->whereKey($ids)->toBase()->update(['assistant_revision' => DB::raw('assistant_revision + 1'), 'assistant_push_error' => null]);
-        $ids->each(static fn (string $id) => PushSiteAssistantJob::dispatch($id));
+        // One job that cannot be queued must not keep the stop from the other sites; the health poll repairs it.
+        $ids->each(static function (string $id): void {
+            // Nothing returned: the job is queued when the pending dispatch goes away, inside the rescue.
+            rescue(static function () use ($id): void {
+                PushSiteAssistantJob::dispatch($id);
+            });
+        });
 
         return $ids->count();
     }

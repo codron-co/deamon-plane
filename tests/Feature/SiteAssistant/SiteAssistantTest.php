@@ -212,6 +212,18 @@ class SiteAssistantTest extends TestCase
         $this->assertSame(['site_assistant.stopped', 'site_assistant.resumed'], AuditLog::query()->where('action', 'like', 'site_assistant.%')->orderBy('id')->pluck('action')->all());
     }
 
+    public function test_one_site_that_does_not_answer_does_not_hold_up_the_stop(): void
+    {
+        [$dead, $alive] = [$this->site('shop', true), $this->site('cafe', true)];
+        $this->fakeCms(['/configure' => fn (Request $request) => str_contains($request->url(), 'shop.test') ? Http::failedConnection()($request) : self::configured($request)]);
+
+        $this->actingAs($this->user(OpsRole::SuperAdmin))->put(route('ops.site-assistant.stop'), ['stopped' => 1])->assertSessionHas('status');
+
+        $this->assertSame(3, $alive->fresh()->assistant_pushed_revision);
+        $this->assertSame([2, 'timeout'], [$dead->fresh()->assistant_pushed_revision, $dead->fresh()->assistant_push_error]);
+        $this->assertFalse(AssistantSwitch::allows($dead));
+    }
+
     public function test_every_change_carries_a_higher_revision_and_a_restored_plane_catches_up(): void
     {
         $site = $this->site();
@@ -245,6 +257,18 @@ class SiteAssistantTest extends TestCase
             $this->get(route('ops.sites.show', $site))->assertOk()->assertSee('data-site-assistant="'.$state->value.'"', false)->assertSee(__('site_assistant.hints.'.$state->value));
         }
         Http::assertNothingSent();
+    }
+
+    public function test_opening_a_site_that_does_not_answer_is_saved_and_said(): void
+    {
+        Queue::fake();
+        $site = $this->site();
+        $this->fakeCms(['/configure' => Http::failedConnection()]);
+
+        $this->actingAs($this->user(OpsRole::SuperAdmin))->putJson(route('ops.sites.assistant.update', $site), ['enabled' => 1])
+            ->assertOk()->assertJson(['ok' => true, 'type' => 'warning', 'message' => __('site_assistant.flash.failed')]);
+        $this->assertSame(AssistantState::Failed, AssistantSwitch::state($site->fresh()));
+        Queue::assertPushed(PushSiteAssistantJob::class);
     }
 
     public function test_a_site_that_lost_the_module_can_still_be_closed(): void

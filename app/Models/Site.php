@@ -34,6 +34,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Route;
 use LogicException;
 
+/**
+ * Site assistant (docs/modules/site-assistant.md):
+ *
+ * @property bool $assistant_enabled
+ * @property int $assistant_revision
+ * @property int|null $assistant_pushed_revision
+ * @property string|null $assistant_push_error
+ */
 class Site extends Model
 {
     /** @use HasFactory<SiteFactory> */

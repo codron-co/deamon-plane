@@ -9,7 +9,7 @@ A customer writes a request in the CMS panel; the assistant drafts it; the custo
 Super Admin only, off by default.
 
 - **One site:** site page → Modules, first line. Opening needs a CMS that reports `site_requests` in its health and has the module on; otherwise the line says "Not supported" or "Module off". Closing always works.
-- **All sites:** Settings → Site assistant → **Stop all**. The choice per site is kept and comes back with **Run again**.
+- **All sites:** System (`/settings`) → Site assistant → **Stop all**. The choice per site is kept and comes back with **Run again**.
 
 `AssistantSwitch::allows()` = open for the site and not stopped, read from the database at every step. From the moment of a stop Plane asks for no key and extends none; each open site is told in its own job on the `critical` lane and ends the keys in use. A site that cannot be reached runs out by itself: a key lasts 15 minutes and only Plane can extend it.
 

@@ -41,12 +41,13 @@ return [
     'fleet' => [
         'running' => 'Running',
         'stopped' => 'Stopped',
+        'kept' => '{0} No site is chosen|{1} Goes on for :count site when run again|[2,*] Goes on for :count sites when run again',
         'sites' => '{0} Not on for any site|{1} On for :count site|[2,*] On for :count sites',
     ],
     'flash' => [
         'enabled' => 'Site assistant switched on: :name.',
         'disabled' => 'Site assistant switched off: :name.',
-        'failed' => 'The assistant could not be switched on: the site was not reached. It will be tried again.',
+        'failed' => 'The choice is saved but the site was not reached. The assistant is not working yet; it will be tried again.',
         'stopped' => '{0} Assistant stopped. It was not on for any site.|{1} Assistant stopped. Telling :count site.|[2,*] Assistant stopped. Telling :count sites.',
         'resumed' => '{0} Assistant running again. It is not on for any site yet.|{1} Assistant running again. Telling :count site.|[2,*] Assistant running again. Telling :count sites.',
     ],
