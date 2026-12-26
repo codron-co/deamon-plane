@@ -4,8 +4,12 @@ namespace Tests\Feature\SiteAssistant;
 
 use App\Jobs\RunSiteAssistantJob;
 use App\Models\AuditLog;
+use App\Models\OpsNotification;
+use App\Models\PlatformMailSetting;
 use App\Models\SiteAssistantRun;
 use App\Models\SiteAssistantSetting;
+use App\Models\User;
+use App\Services\SiteAssistant\Worker\AssistantAlerts;
 use App\Services\SiteAssistant\Worker\AssistantLedger;
 use App\Services\SiteAssistant\Worker\AssistantModels;
 use App\Services\SiteAssistant\Worker\AssistantPause;
@@ -16,6 +20,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use RuntimeException;
 
 /** Prices, limits, places and the job. */
 class WorkerMoneyTest extends WorkerTestCase
@@ -247,6 +252,74 @@ class WorkerMoneyTest extends WorkerTestCase
         $this->assertSame(1, $this->signedCalls('/claim'));
         $this->assertCount(1, $this->prompts);
         $this->assertTrue(AssistantPause::holds($this->site));
+    }
+
+    /** What another run has only booked comes back; nobody is handed over or told because of it. */
+    public function test_an_open_booking_of_another_run_is_waited_for(): void
+    {
+        SiteAssistantSetting::query()->whereKey(1)->update(['monthly_cap_usd' => 1]);
+        $ledger = app(AssistantLedger::class);
+        $other = $ledger->start($this->makeSite('other'), 'other', self::SONNET, 'queue');
+        $this->assertNull($ledger->reserve($other, 900_000));
+        $this->assertNull($ledger->full($this->site, self::SONNET, self::REQUEST));
+        $this->job();
+        $this->assertSame(0, $this->signedCalls('/claim'));
+        $this->assertDatabaseCount('audit_logs', 0);
+
+        // The same in the middle of a run: the booking appears between two calls.
+        $ledger->release($other, 900_000);
+        $this->tools['list_services'] = function () use ($ledger, $other): mixed {
+            $ledger->reserve($other, 900_000);
+
+            return self::toolAnswer('[]');
+        };
+        $this->model = [self::calls(['list_services'])];
+        $this->job();
+        $this->assertSame([SiteAssistantRun::GAVE_BACK, 'budget_booked'], array_values(SiteAssistantRun::query()->where('request', self::REQUEST)->sole()->only(['result', 'reason'])));
+        $this->assertFalse($this->lastFinish()['hand_over']);
+        $this->assertDatabaseCount('audit_logs', 0);
+
+        // A run that died never gives its booking back.
+        $this->travel(AssistantLedger::RUN_SECONDS + 1)->seconds();
+        $this->assertSame(AssistantLedger::LIMIT_MONTH, $ledger->full($this->site, self::SONNET, self::REQUEST));
+    }
+
+    /** A mail that did not get away is tried again after a while; one that did is not. */
+    public function test_a_mail_that_could_not_be_queued_is_tried_again(): void
+    {
+        User::factory()->create(['email' => 'team@plane.test']);
+        $mails = static fn (): int => OpsNotification::query()->count();
+        $tell = function (): void {
+            app(AssistantAlerts::class)->limit($this->site, AssistantLedger::LIMIT_MONTH);
+        };
+        // Mail is not set up yet.
+        $tell();
+        PlatformMailSetting::query()->updateOrCreate(['id' => 1], ['enabled' => true, 'host' => 'smtp.test', 'port' => 587, 'username' => 'u', 'password' => 'p', 'from_address' => 'plane@plane.test']);
+        $tell();
+        $this->assertSame(0, $mails());
+
+        // The next try breaks.
+        $this->travel(16)->minutes();
+        $broken = true;
+        OpsNotification::creating(static function () use (&$broken): void {
+            if ($broken) {
+                throw new RuntimeException('no mail');
+            }
+        });
+        $tell();
+        $broken = false;
+        $tell();
+        $this->assertSame(0, $mails());
+
+        $this->travel(16)->minutes();
+        $tell();
+        $sent = $mails();
+        $this->assertGreaterThan(0, $sent);
+        $this->travel(16)->minutes();
+        $tell();
+        $this->assertSame($sent, $mails());
+        // The audit has it once.
+        $this->assertDatabaseCount('audit_logs', 1);
     }
 
     public function test_a_run_does_not_spend_into_the_next_month(): void

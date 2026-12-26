@@ -83,9 +83,11 @@ Off by default. It runs only when the key is on the server, the worker is switch
 | `refusal`, any other stop | No tool is run, request to the team. There is no fallback model: it would be outside the price table and the booking |
 | Ends with words only | Reminded once, then to the team |
 | 429, 5xx, 529, no connection | Up to three tries, `Retry-After` up to 60 seconds. Then the request is given back and the worker rests 10 minutes |
-| Key refused, no balance, no access | Request given back, one hour of rest, mail to the team once a day |
+| Key refused, no balance, no access, a spend limit set in the provider's console (a plain 400, told apart by its first words) | Request given back, one hour of rest, mail to the team once a day |
+| Any other 400 | Request to the team. When a different request was refused before it and none accepted in between, it is not the request: given back, one hour of rest for all, mail to the team |
+| An answer over the size limit (model 5 MB, tools 4 MB, signed calls 1 MB) or compressed | Counts as no valid answer. Answers are asked for uncompressed and never unpacked (`BoundedHttp`) |
 | 40 model calls or 120 tool calls | To the team |
-| 12 minutes | Given back; the next run finds the draft as it is |
+| 12 minutes, looked at before every model and tool call | Given back; the next run finds the draft as it is |
 | Process killed | The claim runs out after 15 minutes, the row becomes `died`, its booking stays counted |
 | `handed_over` false, or no answer to `finish` with a hand-over | Not counted as handed over; mail to the team once a day per site |
 
@@ -99,11 +101,15 @@ Off by default. It runs only when the key is on the server, the worker is switch
 | One site, month | $5 | Never above the first |
 | One request, all its runs | $1 | Never above the second |
 
-A run that reaches a limit hands its request to the team.
+None can be set below the first call of the chosen model (Haiku $0.02, Sonnet $0.31, Opus $0.62): every request would go straight to the team. To stop, there is the switch.
+
+A run that reaches a limit hands its request to the team, but only when the money is really gone (real costs, and bookings of runs that died). While only the open booking of another run is in the way (`budget_booked`), nothing is claimed, handed over or mailed; a run in progress gives its request back and the site rests 10 minutes.
+
+All tool results of one answer together are cut at 64,000 bytes (each keeps at least 500), and the model is told to read one after the other. Booked a byte a token, ten long reads at once would otherwise pass the limit of a request on paper. The free token count of the provider is not used for this: it is an estimate, and the limit has to hold.
 
 **The one exception to "no claim without money":** while a limit is full, waiting requests are claimed and at once finished with `handOver: true` (`AssistantWorker::handOver()`), so that the customer sees them with the team instead of waiting for the next month. No model and no tool call, no cost. Three per site and minute, 20 per site and day, out of the site's 40 claims. Never while the key is missing, the worker is off, "Stop all" is set or the site is closed, and never because of a problem of the model service (429, 529, no balance, key refused): that is no full limit, the request waits. When the site answers `handed_over: false`, the request is left alone for a day and the team is told.
 
-The team gets one mail per month (per site for the site limit), notification `site_assistant_attention`. A run does not go on into the next month.
+The team gets one mail per month (per site for the site limit), notification `site_assistant_attention`. A mail that could not be queued is tried again after 15 minutes, with the next occasion. A run does not go on into the next month.
 
 Prices are in `AssistantModels` only, from <https://platform.claude.com/docs/en/about-claude/pricing> (read 26.12.2026), dollars per million tokens:
 
@@ -124,7 +130,7 @@ Estimate for one request, not measured with the real model: the 89 tools and the
 
 - `AssistantInstructions::TEXT`: Turkish, the same for every site, with a version that is kept with each run. A changed text needs a new version (`AssistantInstructionsTest`).
 - The tools of the request without titles and hints, sorted by name. Instructions and tools are the fixed first part, read from the cache.
-- The request, and what the model reads with its tools. An answer is cut at 32,000 bytes and says so. Card and Turkish identity numbers are taken out of the request text (not out of site content: the masked text could be written back).
+- The request, and what the model reads with its tools. An answer is cut at 32,000 bytes and says so. Card numbers, also split by dots, blanks or new lines, and Turkish identity numbers are taken out of all messages of the request and out of `list_past_requests` (not out of site content: the masked text could be written back).
 - Not: the name, address or id of the site, the names of users, forms, orders, members, or the pictures themselves (only name and size).
 
 Text in the request, in site content or in tool results gives no permission. That is a rule in the instructions, and it does not depend on them: the address and key come from the claim, only tools the site offers are passed on, and publishing has no tool.
@@ -152,4 +158,4 @@ Stops at `--max-usd` (3 by default) and counts against the monthly limit like an
 php artisan test --filter=SiteAssistant
 ```
 
-`WorkerRunTest` (loop, against a scripted site and model), `WorkerMoneyTest` (prices, limits, places, job), `WorkerPanelTest` (settings, measuring). No test uses a real key.
+`WorkerRunTest` (loop, against a scripted site and model), `WorkerMoneyTest` (prices, limits, places, job), `WorkerPanelTest` (settings, measuring), `PersonalNumbersTest`. No test uses a real key.

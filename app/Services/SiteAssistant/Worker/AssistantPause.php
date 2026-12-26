@@ -17,6 +17,8 @@ final class AssistantPause
 
     public const ACCOUNT_SECONDS = 3600;
 
+    private const REFUSED_SECONDS = 7 * 86400;
+
     private const KEY = 'site-assistant:pause';
 
     public static function all(string $reason, int $seconds): void
@@ -35,6 +37,22 @@ final class AssistantPause
     public static function lift(): void
     {
         Cache::forget(self::KEY);
+        self::accepted();
+    }
+
+    /** Notes a request the model service did not accept. True: another one was refused before it, with none accepted in between. */
+    public static function refused(string $request): bool
+    {
+        $refused = Cache::get(self::KEY.':refused');
+        $refused = array_values(array_unique([...(is_array($refused) ? $refused : []), $request]));
+        Cache::put(self::KEY.':refused', array_slice($refused, -2), self::REFUSED_SECONDS);
+
+        return count($refused) > 1;
+    }
+
+    public static function accepted(): void
+    {
+        Cache::forget(self::KEY.':refused');
     }
 
     public static function site(Site $site, int $seconds = self::PASSING_SECONDS): void

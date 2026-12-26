@@ -54,6 +54,9 @@ abstract class WorkerTestCase extends TestCase
     /** @var list<array<string, mixed>> what the model service was sent */
     protected array $prompts = [];
 
+    /** @var array<string, array<string, mixed>> address => client options of the last call */
+    protected array $options = [];
+
     /** @var list<string> what was logged, with its context */
     protected array $logged = [];
 
@@ -69,7 +72,11 @@ abstract class WorkerTestCase extends TestCase
         config(['site_assistant.api_key' => self::KEY]);
         SiteAssistantSetting::query()->whereKey(1)->update(['worker_enabled' => true]);
         $this->site = $this->makeSite('shop');
-        Http::fake(fn (Request $request) => $request->url() === self::MODEL_URL ? $this->modelAnswers($request) : $this->siteAnswers($request));
+        Http::fake(function (Request $request, array $options): mixed {
+            $this->options[$request->url()] = $options + ['accepts' => $request->header('Accept-Encoding')];
+
+            return $request->url() === self::MODEL_URL ? $this->modelAnswers($request) : $this->siteAnswers($request);
+        });
     }
 
     protected function makeSite(string $slug): Site

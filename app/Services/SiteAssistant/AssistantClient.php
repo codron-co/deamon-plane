@@ -23,6 +23,9 @@ final class AssistantClient
         'assistant_disabled', 'request_unavailable', 'already_claimed', 'attempts_exhausted', 'daily_limit', 'claim_lost', 'stale_revision', 'validation_failed',
     ];
 
+    /** Answers of these endpoints are small lists and codes. */
+    private const MAX_BYTES = 1_000_000;
+
     private const ID = '/\A[0-9A-Za-z]{26}\z/';
 
     private const TOKEN = '/\Adasc_[A-Za-z0-9]{32,96}\z/';
@@ -111,7 +114,7 @@ final class AssistantClient
         $body = $payload === null ? '' : ControlPlaneAgentContract::encodeJson($payload);
         try {
             $response = $this->sendWithRetry(function () use ($site, $payload, $body, $url): Response {
-                $pending = Http::timeout(max(1, (int) config('ops.agent.timeout_seconds', 10)))
+                $pending = BoundedHttp::limit(Http::timeout(max(1, (int) config('ops.agent.timeout_seconds', 10))), self::MAX_BYTES)
                     ->acceptJson()
                     ->withoutRedirecting()
                     // Signed per attempt: the CMS accepts a nonce once.
@@ -125,7 +128,7 @@ final class AssistantClient
             return AssistantResult::failure('http_error');
         }
 
-        $json = $response->json();
+        $json = json_decode(BoundedHttp::body($response), true);
         if (in_array($response->status(), [409, 422], true) && is_array($json) && in_array($json['error'] ?? null, self::REFUSALS, true)) {
             return AssistantResult::failure(
                 $json['error'],

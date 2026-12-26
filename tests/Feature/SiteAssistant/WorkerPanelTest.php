@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\SiteAssistantRun;
 use App\Models\SiteAssistantSetting;
 use App\Models\User;
+use App\Services\SiteAssistant\Worker\AssistantLedger;
 use App\Services\SiteAssistant\Worker\AssistantModels;
 use App\Services\SiteAssistant\Worker\AssistantPause;
 use App\Services\SiteAssistant\Worker\SampleRequests;
@@ -89,6 +90,23 @@ class WorkerPanelTest extends WorkerTestCase
         // The default is not pinned, so a new default takes over.
         $this->put($url, $this->form())->assertSessionHasNoErrors();
         $this->assertNull(SiteAssistantSetting::current()->model);
+    }
+
+    /** A limit no first call fits into would send every request to the team. */
+    public function test_a_limit_below_the_first_call_of_the_model_is_refused(): void
+    {
+        $user = $this->user(OpsRole::SuperAdmin);
+        $user->forceFill(['locale' => 'tr'])->save();
+        $this->actingAs($user);
+        $url = route('ops.site-assistant.settings');
+        foreach ([['monthly_cap_usd' => '0', 'site_cap_usd' => '0', 'request_cap_usd' => '0'], ['site_cap_usd' => '0', 'request_cap_usd' => '0'], ['request_cap_usd' => '0.30'], ['model' => 'claude-opus-5-6', 'request_cap_usd' => '0.61'], ['model' => 'claude-haiku-5-5', 'request_cap_usd' => '0.01']] as $bad) {
+            $this->put($url, $this->form($bad))->assertSessionHasErrors(array_values(array_diff(array_keys($bad), ['model'])));
+        }
+        $this->put($url, $this->form(['request_cap_usd' => '0.30']))->assertSessionHasErrors(['request_cap_usd' => 'Claude Sonnet 5.6 ile bu sınır en az 0,31 dolar olmalı; bir isteğin ilk çağrısı için bu kadar ayrılır. Durdurmak için işçiyi kapatın.']);
+        foreach ([[AssistantModels::DEFAULT, '0.31'], ['claude-opus-5-6', '0.62'], ['claude-haiku-5-5', '0.02']] as [$model, $least]) {
+            $this->put($url, $this->form(['model' => $model, 'monthly_cap_usd' => $least, 'site_cap_usd' => $least, 'request_cap_usd' => $least]))->assertSessionHasNoErrors();
+            $this->assertNull(app(AssistantLedger::class)->full($this->site, $model, self::REQUEST));
+        }
     }
 
     public function test_measuring_works_on_the_test_site_only(): void

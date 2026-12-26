@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\SiteAssistant;
 
+use App\Models\AuditLog;
 use App\Models\SiteAssistantRun;
 use App\Models\SiteAssistantSetting;
 use App\Services\SiteAssistant\Worker\AssistantInstructions;
 use App\Services\SiteAssistant\Worker\AssistantPause;
+use App\Services\SiteAssistant\Worker\AssistantWorker;
 use App\Services\SiteAssistant\Worker\SampleRequests;
 use App\Services\SiteAssistant\Worker\SiteTools;
 use Illuminate\Http\Client\ConnectionException;
@@ -396,6 +398,126 @@ class WorkerRunTest extends WorkerTestCase
     }
 
     /** Off, stopped, closed for the site, no key: no call to anybody. */
+    /** Only its words tell this 400 apart from a request that cannot be sent. */
+    public function test_a_spend_limit_set_in_the_console_stops_everything(): void
+    {
+        foreach (['You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.', 'You have reached your specified workspace API usage limits. You will regain access on 2027-01-01.'] as $message) {
+            AssistantPause::lift();
+            $this->status = 'new';
+            $this->model = [Http::response(['type' => 'error', 'error' => ['type' => 'invalid_request_error', 'message' => $message]], 400)];
+            $this->work();
+            $this->assertRun(SiteAssistantRun::GAVE_BACK, 'no_balance');
+            $this->assertFalse($this->lastFinish()['hand_over']);
+            $this->assertSame('no_balance', AssistantPause::reason());
+        }
+        $this->assertStringNotContainsString('regain access', implode("\n", $this->logged));
+    }
+
+    public function test_two_different_requests_refused_in_a_row_are_not_handed_over(): void
+    {
+        $other = '01KD8Y3V5N7Q9S1T3W5X7Z0002';
+        $refuse = fn (): mixed => Http::response(['error' => ['type' => 'invalid_request_error', 'message' => 'x']], 400);
+        $run = function (string $request) use ($refuse): array {
+            $this->status = 'new';
+            $this->model = $this->model ?: [$refuse()];
+            app(AssistantWorker::class)->run($this->site, $request);
+
+            return [$this->lastFinish()['hand_over'], AssistantPause::reason()];
+        };
+        // One alone may be the fault of the request.
+        $this->assertSame([true, null], $run(self::REQUEST));
+        $this->assertSame([false, 'http_400'], $run($other));
+        $this->assertSame(['http_400', 'requests_refused'], AuditLog::query()->orderBy('id')->get()->pluck('after.reason')->all());
+        // After the rest the same one comes first again.
+        $this->travel(AssistantPause::ACCOUNT_SECONDS + 1)->seconds();
+        $this->assertNull(AssistantPause::reason());
+        $this->assertSame([false, 'http_400'], $run($other));
+
+        // An accepted call in between ends the row.
+        $this->travel(AssistantPause::ACCOUNT_SECONDS + 1)->seconds();
+        $this->model = [self::calls(['submit_draft', ['summary' => 'x']])];
+        $run(self::REQUEST);
+        $this->assertSame([true, null], $run($other));
+    }
+
+    /** Sizes are counted on the line, so nothing may be unpacked behind that. */
+    public function test_no_outside_answer_is_unpacked_or_larger_than_agreed(): void
+    {
+        $this->model = [self::calls(['submit_draft', ['summary' => 'x']])];
+        $this->work();
+        $this->assertRun(SiteAssistantRun::SUBMITTED);
+        $limits = ['/v1/messages' => 5_000_000, '/finish' => 1_000_000, '/claim' => 1_000_000];
+        $tools = parse_url($this->toolCalls[0]['url'], PHP_URL_PATH);
+        foreach ($limits + [$tools => 4_000_000] as $path => $bytes) {
+            $options = collect($this->options)->first(static fn (array $options, string $url): bool => str_ends_with($url, $path));
+            $this->assertSame([false, ['identity']], [$options['decode_content'], $options['accepts']], $path);
+            $options['progress'](0, $bytes);
+            try {
+                $options['progress'](0, $bytes + 1);
+                $this->fail($path.' has no limit.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame('too_large', $exception->getMessage());
+            }
+        }
+    }
+
+    public function test_a_compressed_answer_is_not_valid(): void
+    {
+        $zip = ['Content-Encoding' => 'gzip'];
+        $this->tools['list_services'] = Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['content' => [['type' => 'text', 'text' => 'unpacked']]]], 200, $zip);
+        $this->model = [self::calls(['list_services']), Http::response(self::calls(['submit_draft', ['summary' => 'x']]), 200, $zip), self::calls(['submit_draft', ['summary' => 'x']])];
+        $this->work();
+        $this->assertStringContainsString('Siteden cevap gelmedi', $this->lastResults()[0]['content']);
+        $this->assertCount(3, $this->prompts);
+        $this->assertSame(1, count(array_keys($this->called(), 'submit_draft', true)));
+
+        $this->status = 'new';
+        $this->signed['/claim'] = Http::response(['ok' => true, 'claim' => ['id' => self::CLAIM, 'request' => self::REQUEST, 'token' => self::TOKEN, 'expires_in' => 900, 'max_expires_in' => 3600]], 200, $zip);
+        $this->assertSame('invalid_response', $this->work()->reason);
+    }
+
+    public function test_the_time_is_looked_at_before_every_tool(): void
+    {
+        $this->tools['list_services'] = function (): mixed {
+            $this->travel(400)->seconds();
+
+            return self::toolAnswer('[]');
+        };
+        $this->model = [self::calls(['list_services'], ['list_services'], ['list_services'], ['submit_draft', ['summary' => 'x']])];
+        $this->work();
+        $this->assertRun(SiteAssistantRun::GAVE_BACK, 'time_limit');
+        $this->assertSame(['list_services', 'list_services'], $this->called());
+    }
+
+    /** Booked a byte a token, ten long reads at once would look like more than the request may cost. */
+    public function test_many_long_reads_at_once_do_not_use_up_the_request_on_paper(): void
+    {
+        foreach (['claude-sonnet-5-6', 'claude-opus-5-6'] as $model) {
+            $this->status = 'new';
+            $this->tools['list_services'] = self::toolAnswer(str_repeat('a', 40_000));
+            $this->model = [self::calls(...array_fill(0, 10, ['list_services'])), self::calls(['submit_draft', ['summary' => 'x']])];
+            app(AssistantWorker::class)->run($this->site, $model === 'claude-opus-5-6' ? '01KD8Y3V5N7Q9S1T3W5X7Z0003' : self::REQUEST, model: $model);
+            $this->assertRun(SiteAssistantRun::SUBMITTED);
+            $results = array_column($this->lastResults(), 'content');
+            $this->assertCount(10, $results);
+            $this->assertStringStartsWith(str_repeat('a', 32_000), $results[0]);
+            $this->assertStringContainsString('okumaları ayrı ayrı iste', $results[9]);
+            $this->assertLessThan(75_000, strlen(implode('', $results)));
+        }
+    }
+
+    public function test_personal_numbers_are_hidden_in_every_message_and_in_past_requests(): void
+    {
+        $texts = [['from' => 'site_owner', 'text' => 'Saatleri değiştirin'], ['from' => 'site_owner', 'text' => "Kartım 4111.1111.1111.1111 ya da\n4111 1111\n1111 1111"]];
+        $this->tools['get_change_request'] = json_encode(['status' => 'drafting', 'messages' => $texts], JSON_UNESCAPED_UNICODE);
+        $this->tools['list_past_requests'] = json_encode(['requests' => [['text' => 'Eski kart 4111-1111-1111-1111, kimlik 10000000146']]], JSON_UNESCAPED_UNICODE);
+        $this->model = [self::calls(['list_past_requests']), self::calls(['submit_draft', ['summary' => 'x']])];
+        $this->work();
+        $sent = json_encode($this->prompts, JSON_UNESCAPED_UNICODE);
+        $this->assertSame(0, preg_match('/1111|10000000146/', $sent));
+        $this->assertStringContainsString('Eski kart [kart numarası gizlendi], kimlik [kimlik numarası gizlendi]', $sent);
+    }
+
     public function test_nothing_leaves_plane_while_it_may_not_work(): void
     {
         SiteAssistantSetting::query()->whereKey(1)->update(['worker_enabled' => false]);

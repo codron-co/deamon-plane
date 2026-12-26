@@ -67,6 +67,7 @@ return [
             'request_cap_usd' => 'İstek başına ($)',
         ],
         'errors' => [
+            'min' => ':model ile bu sınır en az :min dolar olmalı; bir isteğin ilk çağrısı için bu kadar ayrılır. Durdurmak için işçiyi kapatın.',
             'monthly' => 'Aylık sınır en çok :max dolar olabilir.',
             'site' => 'Site başına sınır aylık sınırdan yüksek olamaz.',
             'request' => 'İstek başına sınır site sınırından yüksek olamaz.',
@@ -90,6 +91,7 @@ return [
             'answer_too_long' => 'cevap çok uzun', 'no_ending' => 'sonuca bağlanmadı', 'rate_limited' => 'servis yoğun', 'overloaded' => 'servis yoğun',
             'timeout' => 'cevap gelmedi', 'unreachable' => 'servise ulaşılamadı', 'key_refused' => 'anahtar reddedildi', 'no_balance' => 'bakiye yok',
             'no_access' => 'erişim yok', 'model_not_found' => 'model bulunamadı', 'internal_error' => 'iç hata',
+            'budget_booked' => 'bütçe o an başka işte', 'http_400' => 'servis isteği kabul etmedi',
         ],
     ],
     'flash' => [

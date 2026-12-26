@@ -3,6 +3,7 @@
 namespace App\Services\SiteAssistant\Worker;
 
 use App\Services\SiteAssistant\AssistantClaim;
+use App\Services\SiteAssistant\BoundedHttp;
 use GuzzleHttp\Exception\TransferException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -121,14 +122,9 @@ final class SiteTools
 
     private function post(AssistantClaim $claim, string $body): Response
     {
-        return Http::withHeaders(['Authorization' => $claim->authorization(), 'Accept' => 'application/json, text/event-stream'])
+        return BoundedHttp::limit(Http::withHeaders(['Authorization' => $claim->authorization(), 'Accept' => 'application/json, text/event-stream']), self::MAX_BYTES)
             ->withoutRedirecting()
             ->connectTimeout(5)->timeout(self::TIMEOUT)
-            ->withOptions(['progress' => static function (int $size, int $loaded): void {
-                if ($size > self::MAX_BYTES || $loaded > self::MAX_BYTES) {
-                    throw new RuntimeException('too_large');
-                }
-            }])
             ->withBody($body, 'application/json')
             ->post($claim->endpoint);
     }
@@ -136,7 +132,7 @@ final class SiteTools
     /** Plain JSON, or the last message of an event stream. */
     private static function decode(Response $response): stdClass|string
     {
-        $body = $response->body();
+        $body = BoundedHttp::body($response);
         if (str_starts_with(strtolower($response->header('Content-Type')), 'text/event-stream')) {
             preg_match_all('/^data: ?(.+)$/m', $body, $lines);
             $body = (string) end($lines[1]);
@@ -147,13 +143,14 @@ final class SiteTools
         return $json instanceof stdClass ? $json : ToolResult::UNKNOWN;
     }
 
-    private static function cut(string $text, int $bytes): string
+    /** Also used for what all results of one answer may hold together (AssistantWorker). */
+    public static function cut(string $text, int $bytes, string $hint = 'Daha dar bir araçla oku.'): string
     {
         if (strlen($text) <= $bytes) {
             return $text;
         }
 
         return mb_strcut($text, 0, $bytes, 'UTF-8')
-            ."\n[KESİLDİ: cevabın yalnız başı görünüyor. Daha dar bir araçla oku. Bütününü görmediğin bir alanın üzerine yazma.]";
+            ."\n".'[KESİLDİ: cevabın yalnız başı görünüyor. '.$hint.' Bütününü görmediğin bir alanın üzerine yazma.]';
     }
 }

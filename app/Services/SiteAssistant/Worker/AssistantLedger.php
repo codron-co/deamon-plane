@@ -42,15 +42,30 @@ final class AssistantLedger
     private const FIRST_PROMPT_TOKENS = 80_000;
 
     /**
-     * Which limit leaves no room for even the first call; null when a run may begin. Asked before a request
+     * Which limit leaves no room for even the first call, by money that is really gone. Asked before a request
      * is claimed: with a full limit it is only claimed to be handed over (AssistantWorker::handOver()).
      */
     public function full(Site $site, string $model, ?string $request = null): ?string
     {
-        $settings = SiteAssistantSetting::current();
-        $first = AssistantModels::worstMicros($model, self::FIRST_PROMPT_TOKENS, AssistantWorker::MAX_TOKENS);
+        return $this->limit(SiteAssistantSetting::current(), (string) $site->id, $request, self::firstMicros($model), settled: true);
+    }
 
-        return $this->limit($settings, (string) $site->id, $request, $first);
+    /** No room for the first call right now, open bookings of other runs included: wait, most of it comes back. */
+    public function crowded(Site $site, string $model, string $request): bool
+    {
+        return $this->limit(SiteAssistantSetting::current(), (string) $site->id, $request, self::firstMicros($model)) !== null;
+    }
+
+    /** The same question as full() for the next call of a run that reserve() refused. */
+    public function fullFor(SiteAssistantRun $run, int $micros): ?string
+    {
+        return $this->limit(SiteAssistantSetting::current(), $run->site_id, $run->request, $micros, settled: true);
+    }
+
+    /** What the first call of a run books; a limit below it would let no request be worked on. */
+    public static function firstMicros(string $model): int
+    {
+        return AssistantModels::worstMicros($model, self::FIRST_PROMPT_TOKENS, AssistantWorker::MAX_TOKENS);
     }
 
     /**
@@ -141,9 +156,9 @@ final class AssistantLedger
     }
 
     /** This month, open bookings included; of one site or of all. */
-    public function spentMicros(?string $siteId = null): int
+    public function spentMicros(?string $siteId = null, bool $settled = false): int
     {
-        return self::sum(SiteAssistantRun::query()->where('month', self::month())->when($siteId !== null, static fn ($query) => $query->where('site_id', $siteId)));
+        return self::sum(SiteAssistantRun::query()->where('month', self::month())->when($siteId !== null, static fn ($query) => $query->where('site_id', $siteId)), $settled);
     }
 
     public static function month(): string
@@ -151,21 +166,21 @@ final class AssistantLedger
         return CarbonImmutable::now('UTC')->format('Y-m');
     }
 
-    /** The limit that `$micros` more would pass. */
-    private function limit(SiteAssistantSetting $settings, string $siteId, ?string $request, int $micros): ?string
+    /** The limit that `$micros` more would pass. `settled`: without what running calls have booked for the moment. */
+    private function limit(SiteAssistantSetting $settings, string $siteId, ?string $request, int $micros, bool $settled = false): ?string
     {
         return match (true) {
-            $this->spentMicros() + $micros > $settings->monthlyCapMicros() => self::LIMIT_MONTH,
-            $this->spentMicros($siteId) + $micros > $settings->siteCapMicros() => self::LIMIT_SITE,
-            $request !== null && $this->spentOnRequest($siteId, $request) + $micros > $settings->requestCapMicros() => self::LIMIT_REQUEST,
+            $this->spentMicros(settled: $settled) + $micros > $settings->monthlyCapMicros() => self::LIMIT_MONTH,
+            $this->spentMicros($siteId, $settled) + $micros > $settings->siteCapMicros() => self::LIMIT_SITE,
+            $request !== null && $this->spentOnRequest($siteId, $request, $settled) + $micros > $settings->requestCapMicros() => self::LIMIT_REQUEST,
             default => null,
         };
     }
 
     /** All runs of the request, whenever they were: tries after an error and after an answer count together. */
-    private function spentOnRequest(string $siteId, string $request): int
+    private function spentOnRequest(string $siteId, string $request, bool $settled): int
     {
-        return self::sum(SiteAssistantRun::query()->where('site_id', $siteId)->where('request', $request));
+        return self::sum(SiteAssistantRun::query()->where('site_id', $siteId)->where('request', $request), $settled);
     }
 
     private function close(SiteAssistantRun $run, int $worstMicros, int $costMicros, ?ModelUsage $usage = null): void
@@ -184,9 +199,12 @@ final class AssistantLedger
     }
 
     /** @param  Builder<SiteAssistantRun>  $query */
-    private static function sum($query): int
+    private static function sum($query, bool $settled): int
     {
-        return (int) $query->toBase()->selectRaw('coalesce(sum(cost_micros + reserved_micros), 0) as micros')->value('micros');
+        // The booking of a run that died never comes back, so it is gone for good.
+        return (int) ($settled
+            ? $query->toBase()->selectRaw('coalesce(sum(cost_micros + case when state = ? and running_until > ? then 0 else reserved_micros end), 0) as micros', [SiteAssistantRun::RUNNING, now()])
+            : $query->toBase()->selectRaw('coalesce(sum(cost_micros + reserved_micros), 0) as micros'))->value('micros');
     }
 
     /**

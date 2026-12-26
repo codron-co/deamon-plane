@@ -67,6 +67,15 @@ final class AssistantWorker
 
     private const MAX_SILENT_CALLS = 3;
 
+    /**
+     * What all tool results of one answer may hold together. New text is booked a byte a token: ten long reads at
+     * once would pass the limit of a request on paper, though it had money left.
+     */
+    public const MAX_RESULTS_BYTES = 64_000;
+
+    /** Left for each result when the others took it all; enough for the answer of a tool that writes. */
+    private const MIN_RESULT_BYTES = 500;
+
     public function __construct(
         private readonly AssistantQueue $queue,
         private readonly AssistantLedger $ledger,
@@ -104,6 +113,9 @@ final class AssistantWorker
             $this->alerts->limit($site, $limit);
 
             return new AssistantOutcome(null, $limit);
+        }
+        if ($this->ledger->crowded($site, $model, $request)) {
+            return new AssistantOutcome(null, 'budget_booked');
         }
         $run = $this->ledger->start($site, $request, $model, $source);
         if ($run === null) {
@@ -237,7 +249,7 @@ final class AssistantWorker
             if ($toolCalls > self::MAX_TOOL_CALLS) {
                 throw new RunEnded('too_many_steps', handOver: true);
             }
-            [$results, $done, $silent] = $this->callTools($site, $claim, $run, $wanted, $names, $silent);
+            [$results, $done, $silent] = $this->callTools($site, $claim, $run, $wanted, $names, $silent, $deadline);
             if ($done !== null) {
                 return $done;
             }
@@ -268,12 +280,19 @@ final class AssistantWorker
                 throw new RunEnded($limit);
             }
             if ($limit !== null) {
-                $this->alerts->limit($site, $limit);
-                throw new RunEnded($limit, handOver: true);
+                $full = $this->ledger->fullFor($run, $worst);
+                if ($full === null) {
+                    // Only the open booking of another run is in the way; most of it comes back.
+                    AssistantPause::site($site);
+                    throw new RunEnded('budget_booked');
+                }
+                $this->alerts->limit($site, $full);
+                throw new RunEnded($full, handOver: true);
             }
 
             try {
                 $answer = $this->model->send($body, $timeout);
+                AssistantPause::accepted();
                 $answer->usage === null ? $this->ledger->keep($run, $worst) : $this->ledger->settle($run, $worst, $answer->usage);
 
                 return $answer;
@@ -281,15 +300,22 @@ final class AssistantWorker
                 $failure->maybeCharged ? $this->ledger->keep($run, $worst) : $this->ledger->release($run, $worst);
                 $wait = $failure->retryAfter ?? 5 * 3 ** ($try - 1) + random_int(0, 3);
                 if ($failure->kind !== ModelFailure::PASSING || $try >= self::MODEL_TRIES || $wait > self::MAX_WAIT_SECONDS) {
-                    throw $this->giveUp($site, $failure);
+                    throw $this->giveUp($site, $run, $failure);
                 }
                 Sleep::for($wait)->seconds();
             }
         }
     }
 
-    private function giveUp(Site $site, ModelFailure $failure): RunEnded
+    private function giveUp(Site $site, SiteAssistantRun $run, ModelFailure $failure): RunEnded
     {
+        if ($failure->kind === ModelFailure::REQUEST && AssistantPause::refused($site->id.':'.$run->request)) {
+            // Not this request's fault: sound ones must not go to the team one after the other.
+            AssistantPause::all($failure->error, AssistantPause::ACCOUNT_SECONDS);
+            $this->alerts->refused($site, $failure->error);
+
+            return new RunEnded($failure->error);
+        }
         if ($failure->kind !== ModelFailure::PASSING) {
             $this->alerts->problem($site, $failure->error);
         }
@@ -311,9 +337,10 @@ final class AssistantWorker
      *
      * @throws RunEnded
      */
-    private function callTools(Site $site, AssistantClaim $claim, SiteAssistantRun $run, array $wanted, array $names, int $silent): array
+    private function callTools(Site $site, AssistantClaim $claim, SiteAssistantRun $run, array $wanted, array $names, int $silent, CarbonImmutable $deadline): array
     {
         $results = [];
+        $room = self::MAX_RESULTS_BYTES;
         $failed = false;
         $ends = static fn (stdClass $call): bool => isset(self::ENDING[$call->name]);
         $ordered = [...array_filter($wanted, static fn (stdClass $call): bool => ! $ends($call)), ...array_filter($wanted, $ends)];
@@ -331,6 +358,10 @@ final class AssistantWorker
                 continue;
             }
 
+            // The job is killed soon after: nothing is begun that could outlast it.
+            if (CarbonImmutable::now()->gte($deadline)) {
+                throw new RunEnded('time_limit');
+            }
             $this->assertAllowed($site);
             $this->keepClaim($site, $claim, 90);
             $this->ledger->countTool($run);
@@ -353,7 +384,10 @@ final class AssistantWorker
                 throw new RunEnded('site_unreachable');
             }
             $failed = $failed || $result->isError;
-            $results[$call->id] = $call->name === 'get_change_request' ? new ToolResult($result->state, PersonalNumbers::hide($result->text), $result->isError) : $result;
+            $text = in_array($call->name, PersonalNumbers::TOOLS, true) ? PersonalNumbers::hide($result->text) : $result->text;
+            $text = SiteTools::cut($text, max(self::MIN_RESULT_BYTES, $room), 'Aynı anda istenen cevaplar birlikte sığmadı: okumaları ayrı ayrı iste.');
+            $room -= strlen($text);
+            $results[$call->id] = new ToolResult($result->state, $text, $result->isError);
         }
 
         return [array_map(static fn (stdClass $call): array => [

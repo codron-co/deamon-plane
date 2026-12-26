@@ -17,6 +17,8 @@
         AssistantPause::reason() !== null => 'paused',
         default => 'on',
     };
+    // The browser only holds the lowest of all models; the server knows the chosen one.
+    $lowest = min(array_map(SiteAssistantSetting::minCapUsd(...), array_keys(AssistantModels::names())));
     $runs = SiteAssistantRun::query()->with('site')->latest('started_at')->latest('id')->limit(10)->get();
     $tones = ['submitted' => 'status-active', 'asked' => 'status-active', 'handed_over' => '', 'running' => 'status-warning', 'died' => 'status-error'];
 @endphp
@@ -64,7 +66,7 @@
             @foreach (['monthly_cap_usd', 'site_cap_usd', 'request_cap_usd'] as $field)
                 <div class="field">
                     <label class="field-label" for="assistant-{{ $field }}">{{ __('site_assistant.worker.fields.'.$field) }}</label>
-                    <input id="assistant-{{ $field }}" class="field-input" type="number" name="{{ $field }}" value="{{ old($field, number_format($worker->{$field}, 2, '.', '')) }}" min="0" max="{{ SiteAssistantSetting::MAX_MONTHLY_CAP_USD }}" step="0.01" required>
+                    <input id="assistant-{{ $field }}" class="field-input" type="number" name="{{ $field }}" value="{{ old($field, number_format($worker->{$field}, 2, '.', '')) }}" min="{{ $lowest }}" max="{{ SiteAssistantSetting::MAX_MONTHLY_CAP_USD }}" step="0.01" required>
                     @error($field)<p class="field-error">{{ $message }}</p>@enderror
                 </div>
             @endforeach

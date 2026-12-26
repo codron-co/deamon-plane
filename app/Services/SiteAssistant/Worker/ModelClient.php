@@ -2,6 +2,7 @@
 
 namespace App\Services\SiteAssistant\Worker;
 
+use App\Services\SiteAssistant\BoundedHttp;
 use GuzzleHttp\Exception\TransferException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -27,6 +28,12 @@ final class ModelClient
         'billing_error', 'credit_balance_exhausted', 'organization_spend_limit_exceeded', 'api_key_spend_limit_exceeded',
         'organization_usage_limit_exceeded', 'workspace_spend_limit_exceeded', 'enforced_spend_limit_reached',
     ];
+
+    /**
+     * A spend limit the owner set in the provider's console comes as a plain 400; only its words tell it apart
+     * (https://platform.claude.com/docs/en/api/rate-limits, "Setting your own spend limit", read 26.12.2026).
+     */
+    private const OWN_LIMIT = '/\AYou have reached your specified (?:workspace )?API usage limits/';
 
     public static function hasKey(): bool
     {
@@ -64,7 +71,7 @@ final class ModelClient
     {
         $key = self::key() ?? throw new ModelFailure('no_key', ModelFailure::ACCOUNT, false);
         $response = $this->post($key, $body, $timeout);
-        $json = json_decode($response->body(), false, 256);
+        $json = json_decode(BoundedHttp::body($response), false, 256);
 
         if (! $response->successful()) {
             throw self::failure($response, $json);
@@ -84,16 +91,11 @@ final class ModelClient
     private function post(#[\SensitiveParameter] string $key, string $body, int $timeout): Response
     {
         try {
-            $response = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => self::VERSION])
+            $response = BoundedHttp::limit(Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => self::VERSION]), self::MAX_BYTES)
                 ->acceptJson()
                 ->withUserAgent('Deamon-Plane/1')
                 ->connectTimeout(5)->timeout(max(1, $timeout))
                 ->withoutRedirecting()
-                ->withOptions(['progress' => static function (int $size, int $loaded): void {
-                    if ($size > self::MAX_BYTES || $loaded > self::MAX_BYTES) {
-                        throw new RuntimeException('too_large');
-                    }
-                }])
                 ->withBody($body, 'application/json')
                 ->post(self::URL);
         } catch (ConnectionException|TransferException|RuntimeException $exception) {
@@ -110,11 +112,13 @@ final class ModelClient
     {
         $status = $response->status();
         $words = array_filter([$json->error->type ?? null, $json->error->details->error_code ?? null], is_string(...));
+        // Read here only; the provider's text is not passed on.
+        $message = is_string($json->error->message ?? null) ? $json->error->message : '';
         $wait = $response->header('Retry-After');
         $retryAfter = ctype_digit($wait) ? (int) $wait : null;
 
         return match (true) {
-            $status === 402, array_intersect($words, self::NO_BALANCE) !== [] => new ModelFailure('no_balance', ModelFailure::ACCOUNT, false),
+            $status === 402, array_intersect($words, self::NO_BALANCE) !== [], $status === 400 && preg_match(self::OWN_LIMIT, $message) === 1 => new ModelFailure('no_balance', ModelFailure::ACCOUNT, false),
             $status === 401 => new ModelFailure('key_refused', ModelFailure::ACCOUNT, false),
             $status === 403 => new ModelFailure('no_access', ModelFailure::ACCOUNT, false),
             $status === 404 => new ModelFailure('model_not_found', ModelFailure::ACCOUNT, false),

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SiteAssistant\Worker\AssistantLedger;
 use App\Services\SiteAssistant\Worker\AssistantModels;
 use Illuminate\Database\Eloquent\Model;
 
@@ -64,6 +65,12 @@ class SiteAssistantSetting extends Model
     public function modelId(): string
     {
         return $this->model ?? AssistantModels::DEFAULT;
+    }
+
+    /** The lowest limit that lets a request begin with this model, in whole cents. */
+    public static function minCapUsd(string $model): float
+    {
+        return ceil(AssistantLedger::firstMicros($model) / 10_000) / 100;
     }
 
     /** Whatever the row says, never above the owner's limit. */

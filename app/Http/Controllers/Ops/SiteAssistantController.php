@@ -80,12 +80,20 @@ class SiteAssistantController extends Controller
     public function settings(Request $request): RedirectResponse
     {
         $this->authorize('ops.danger');
+        // Below the first call every request would go straight to the team; to stop, there is the switch.
+        $model = $request->input('model');
+        $model = is_string($model) && AssistantModels::knows($model) ? $model : AssistantModels::DEFAULT;
+        $min = SiteAssistantSetting::minCapUsd($model);
+        $tooLow = __('site_assistant.worker.errors.min', ['model' => AssistantModels::names()[$model], 'min' => number_format($min, 2, app()->getLocale() === 'tr' ? ',' : '.', '')]);
         $data = $request->validate([
             'model' => ['required', 'string', Rule::in(array_keys(AssistantModels::names()))],
-            'monthly_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:'.SiteAssistantSetting::MAX_MONTHLY_CAP_USD],
-            'site_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'lte:monthly_cap_usd'],
-            'request_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'lte:site_cap_usd'],
+            'monthly_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:'.$min, 'max:'.SiteAssistantSetting::MAX_MONTHLY_CAP_USD],
+            'site_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:'.$min, 'lte:monthly_cap_usd'],
+            'request_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:'.$min, 'lte:site_cap_usd'],
         ], [
+            'monthly_cap_usd.min' => $tooLow,
+            'site_cap_usd.min' => $tooLow,
+            'request_cap_usd.min' => $tooLow,
             'monthly_cap_usd.max' => __('site_assistant.worker.errors.monthly', ['max' => SiteAssistantSetting::MAX_MONTHLY_CAP_USD]),
             'site_cap_usd.lte' => __('site_assistant.worker.errors.site'),
             'request_cap_usd.lte' => __('site_assistant.worker.errors.request'),

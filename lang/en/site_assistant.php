@@ -67,6 +67,7 @@ return [
             'request_cap_usd' => 'Per request ($)',
         ],
         'errors' => [
+            'min' => 'With :model this limit must be at least :min dollars; that much is set aside for the first call of a request. To stop, switch the worker off.',
             'monthly' => 'The monthly limit is :max dollars at most.',
             'site' => 'The limit per site cannot be above the monthly limit.',
             'request' => 'The limit per request cannot be above the limit per site.',
@@ -90,6 +91,7 @@ return [
             'answer_too_long' => 'answer too long', 'no_ending' => 'no result', 'rate_limited' => 'service busy', 'overloaded' => 'service busy',
             'timeout' => 'no answer', 'unreachable' => 'service not reached', 'key_refused' => 'key refused', 'no_balance' => 'no balance',
             'no_access' => 'no access', 'model_not_found' => 'model not found', 'internal_error' => 'internal error',
+            'budget_booked' => 'budget held by another run', 'http_400' => 'request not accepted by the service',
         ],
     ],
     'flash' => [
