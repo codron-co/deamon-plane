@@ -1457,7 +1457,7 @@ final class RouteToolCatalog
             'modules' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'CMS module slugs (list_site_modules). Replaces the whole list.'],
             'module_limits' => [
                 'type' => ['object', 'null'],
-                'description' => 'Optional limits of single modules: {"bot-shield": {"crawler_keys": 2, "crawler_daily": null}}; null = unlimited, a key left out = the default of the module. On an add-on: added per unit. Replaces the whole map, {} clears it.',
+                'description' => 'Optional limits of single modules: {"bot-shield": {"crawler_keys": 2, "crawler_daily": null}}; null = unlimited, a key left out = the default of the module. mobile-app.appearance and app-notifications.personal are switches: 1 = on, 0 = off, left out = allowed. On an add-on: added per unit. Replaces the whole map, {} clears it.',
                 'additionalProperties' => ['type' => 'object', 'additionalProperties' => ['type' => ['integer', 'null'], 'minimum' => 0]],
             ],
             'price_monthly' => $price + ['description' => 'List price; null = no price set. Only a price the user gave.'],
@@ -1471,6 +1471,9 @@ final class RouteToolCatalog
             'is_internal' => ['type' => 'boolean', 'description' => 'Not for customers; only a Super Admin can give it to a site.'],
         ];
         $addonFields = $item + [
+            'price_setup' => $price + ['description' => 'One-time setup fee, apart from the monthly / yearly price; null = none. Only a price the user gave.'],
+            'price_setup_from' => ['type' => 'boolean', 'description' => 'true = price_setup is where the fee starts; the real amount is agreed per site (add_site_addon setup_price).'],
+            'exclusive_group' => ['type' => ['string', 'null'], 'description' => 'Levels of one thing share a group: a site has at most one add-on of it, quantity 1. Refused when a site already breaks that.'],
             'is_internal' => ['type' => 'boolean', 'description' => 'true = not offered on the Paketim screen of the sites; staff can still give it.'],
             'limits' => [
                 'type' => 'object',
@@ -1500,13 +1503,13 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'list_site_addons',
-                description: 'Paid add-ons on top of a site package: modules they open, what each unit adds to a limit, list prices (null = not set). needs_modules lists modules the package itself has to bring.',
+                description: 'Paid add-ons on top of a site package: modules they open, what each unit adds to a limit, list prices (null = not set), the one-time setup fee (price_setup; price_setup_from true = it starts there, the amount is agreed per site). A site has at most one add-on of an exclusive_group. needs_modules lists modules the package itself has to bring.',
                 route: 'ops.site-addons.index',
                 ability: McpToken::ABILITY_READ,
             ),
             new RouteTool(
                 name: 'get_site_agreement',
-                description: 'Package, add-ons, terms and calculated total of one site, the resulting modules and limits, the last push to the CMS and usage against the limits. agreement null = no package, modules are not checked. pricing.complete false = a price is missing (pricing.missing), not zero.',
+                description: 'Package, add-ons, terms and calculated total of one site, the resulting modules and limits, the last push to the CMS and usage against the limits. agreement null = no package, modules are not checked. pricing.complete false = a price is missing (pricing.missing), not zero. pricing.setup = one-time setup fees, never in pricing.total; a name in pricing.setup.missing has no agreed amount yet ("from" price), ask the user, never fill in the list price.',
                 route: 'ops.sites.agreement.show',
                 ability: McpToken::ABILITY_READ,
                 properties: $site,
@@ -1548,12 +1551,13 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'add_site_addon',
-                description: 'Add a paid add-on to a site, or change its quantity / unit price when it is already there (quantity replaces, it does not add up). The site needs a package first. Super Admin only; ask the user first.',
+                description: 'Add a paid add-on to a site, or change its quantity / unit price when it is already there (quantity replaces, it does not add up). The site needs a package first. A second add-on of the same exclusive_group is refused: to change the level, remove_site_addon the old one first. Super Admin only; ask the user first.',
                 route: 'ops.sites.agreement.addons.store',
                 ability: McpToken::ABILITY_WRITE,
                 properties: $site + $addon + [
                     'quantity' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 10000, 'description' => 'Default 1 for a new add-on.'],
                     'unit_price' => $price + ['description' => 'Special unit price for this site; null = list price.'],
+                    'setup_price' => $price + ['description' => 'One-time setup fee agreed with this site; null = list price, or not agreed yet when the add-on has price_setup_from.'],
                 ],
                 required: ['site', 'addon'],
                 params: ['site' => 'site', 'siteAddon' => 'site_addon'],
@@ -1578,7 +1582,7 @@ final class RouteToolCatalog
             ),
             new RouteTool(
                 name: 'list_site_package_requests',
-                description: 'Packages and add-ons customer sites asked for, waiting ones first. status: waiting = open or receipt_sent. addons[].quantity = units on top of what the site has. total = list price of what was asked, null = a price is not set, not zero.',
+                description: 'Packages and add-ons customer sites asked for, waiting ones first. status: waiting = open or receipt_sent. addons[].quantity = units on top of what the site has, addons[].setup = one-time fee (from true = the amount is agreed per site), not in total. total = list price of what was asked, null = a price is not set, not zero.',
                 route: 'ops.site-package-requests.index',
                 ability: McpToken::ABILITY_READ,
                 properties: [

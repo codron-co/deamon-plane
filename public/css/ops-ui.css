@@ -2546,6 +2546,7 @@ a.site-tag:hover {
 .site-package-addon-editor { display: grid; gap: 10px; }
 .site-package-addon-row { display: flex; align-items: end; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
 .site-package-addon-row > form:first-child { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 90px 170px auto; gap: 10px; align-items: end; min-width: 0; }
+.site-package-addon-row.has-setup > form:first-child { grid-template-columns: minmax(0, 1fr) 90px 170px 170px auto; }
 .site-package-addon-row .field,
 .site-package-addon-row .field-input { min-width: 0; max-width: 100%; }
 .site-package-addon-name { align-self: center; color: var(--text); font-size: 13px; font-weight: 500; }
@@ -2636,6 +2637,8 @@ a.site-tag:hover {
     .site-package-addon-row { align-items: end; }
     .site-package-addon-row > form:first-child { grid-template-columns: 76px minmax(0, 1fr) auto; }
     .site-package-addon-name { grid-column: 1 / -1; }
+    .site-package-addon-row.has-setup > form:first-child { grid-template-columns: 76px minmax(0, 1fr) auto; }
+    .site-package-addon-row.has-setup .field:nth-of-type(3) { grid-row: 3; grid-column: 1 / 3; }
     /* A wide limits table reads as one card per package on a phone. */
     .site-packages-table thead { display: none; }
     .site-packages-table,

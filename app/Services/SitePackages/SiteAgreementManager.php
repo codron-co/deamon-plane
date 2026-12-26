@@ -75,7 +75,7 @@ class SiteAgreementManager
      *
      * @param  string  $seen  SitePackageRequestPlan::token() of what the user decided on
      *
-     * @throws SitePackageRequestRefused nothing was written
+     * @throws SitePackageRequestRefused|SiteAgreementRefused nothing was written
      */
     public function applyRequest(SitePackageRequest $request, string $seen, User $actor, ?string $ip): SiteAgreement
     {
@@ -180,6 +180,9 @@ class SiteAgreementManager
 
         $rows = $isNew ? new Collection : $agreement->addons()->with('addon')->orderBy('id')->get();
         $reset = self::change($agreement, $rows, $attributes, $steps, $before !== null);
+        if ($steps !== []) {
+            ExclusiveAddons::check($rows->loadMissing('addon'));
+        }
 
         $bumped = $isNew || $steps !== [] || $agreement->isDirty(self::ENTITLEMENT_FIELDS);
         if ($bumped && ! $isNew) {
@@ -272,9 +275,11 @@ class SiteAgreementManager
     }
 
     /**
-     * Put an add-on on the agreement or change its quantity / price.
+     * Put an add-on on the agreement or change its quantity / prices.
      *
-     * @param  array{quantity?: int, unit_price?: string|null}  $attributes
+     * @param  array{quantity?: int, unit_price?: string|null, setup_price?: string|null}  $attributes
+     *
+     * @throws SiteAgreementRefused a second level of a group, or two units of one (ExclusiveAddons)
      */
     public function saveAddon(Site $site, SiteAddon $addon, array $attributes, ?User $actor, ?string $ip): bool
     {
@@ -291,6 +296,8 @@ class SiteAgreementManager
                 ?? $agreement->addons()->make(['site_addon_id' => $addon->getKey(), 'quantity' => 1]);
             $row->fill($attributes);
             $bump = ! $row->exists || $row->isDirty('quantity');
+            // Read after the locks: an add-on that was added in the meantime is seen.
+            ExclusiveAddons::check($agreement->addons()->with('addon')->whereKeyNot($row->getKey())->get()->push($row->load('addon')));
             $row->save();
 
             return $this->finish($site, $agreement, $before, $bump, $actor, $ip);
@@ -324,6 +331,8 @@ class SiteAgreementManager
      * CMS body changes.
      *
      * @return int how many sites get a push
+     *
+     * @throws SiteAgreementRefused a site already has what the new exclusive group forbids
      */
     public function saveCatalogItem(SitePackage|SiteAddon $item): int
     {
@@ -335,7 +344,11 @@ class SiteAgreementManager
             }
 
             $changed = $saved->exists && self::entitlementsChanged($saved);
+            $grouped = $saved instanceof SiteAddon && $saved->exists && $saved->exclusive_group !== null && $saved->isDirty('exclusive_group');
             $saved->save();
+            if ($grouped) {
+                self::checkGroup($saved);
+            }
             if (! $changed) {
                 return [$saved, []];
             }
@@ -360,6 +373,24 @@ class SiteAgreementManager
         $this->dispatchPush($siteIds);
 
         return count($siteIds);
+    }
+
+    /**
+     * An add-on joined a group: no agreement may break the rule by that. Locking reads
+     * throughout: an add-on that is being added right now is waited for and seen.
+     */
+    private static function checkGroup(SiteAddon $addon): void
+    {
+        $agreements = SiteAgreement::query()
+            ->whereHas('addons', fn ($addons) => $addons->where('site_addon_id', $addon->getKey()))
+            ->orderBy('id')->lockForUpdate()->pluck('id');
+        $rows = SiteAgreementAddon::query()->whereIn('site_agreement_id', $agreements)->orderBy('id')->sharedLock()->get()
+            ->load(['addon' => fn ($addons) => $addons->sharedLock()])
+            ->filter(static fn (SiteAgreementAddon $row): bool => $row->addon?->exclusive_group === $addon->exclusive_group);
+
+        foreach ($rows->groupBy('site_agreement_id') as $ofOneSite) {
+            ExclusiveAddons::check($ofOneSite);
+        }
     }
 
     /**
@@ -511,6 +542,7 @@ class SiteAgreementManager
                 'slug' => $row->addon?->slug,
                 'quantity' => $row->quantity,
                 'unit_price' => $row->unit_price,
+                'setup_price' => $row->setup_price,
             ])->values()->all(),
             'revision' => $agreement->revision,
         ];

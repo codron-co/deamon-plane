@@ -38,6 +38,14 @@ final class Money
             : number_format(intdiv($minor, 100), 0, ',', '.').','.str_pad((string) ($minor % 100), 2, '0', STR_PAD_LEFT).' '.$currency;
     }
 
+    /** Setup fee of the catalog: 15.000 TRY, or 350.000 TRY’den başlar. */
+    public static function setup(string|int|null $amount, bool $from, string $currency): ?string
+    {
+        $text = self::short($amount, $currency);
+
+        return $text !== null && $from ? (string) __('site_packages.price_from', ['price' => $text]) : $text;
+    }
+
     /** 1.234 TRY, and 1.234,50 TRY when there are kuruş. Without a currency the number alone. */
     public static function short(string|int|null $amount, string $currency = ''): ?string
     {

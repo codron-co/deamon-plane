@@ -46,6 +46,11 @@ class SitePackageRequestController extends Controller
                     ...$this->item($addon),
                     'modules' => $addon->moduleSlugs(),
                     'limits' => (object) $addon->limitSteps(),
+                    // One-time fee; `from` = the amount is agreed later, this is where it starts.
+                    'price_setup' => $addon->currency === SitePackageRequests::CURRENCY ? $addon->price_setup : null,
+                    'price_setup_from' => $addon->price_setup_from,
+                    // At most one add-on of a group, and one unit of it.
+                    'exclusive_group' => $addon->exclusive_group,
                 ])->all(),
                 'bank' => $this->requests->bank(),
                 'open_request' => $open === null ? null : self::present($open),

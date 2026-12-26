@@ -18,9 +18,12 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property list<string>|null $modules
  * @property array<string, int>|null $limits
  * @property array<string, array<string, int|null>>|null $module_limits
+ * @property string|null $price_setup one-time fee, null = none
+ * @property bool $price_setup_from the fee is a "from" price; the amount is agreed per site
  * @property string|null $price_monthly
  * @property string|null $price_yearly
  * @property string $currency
+ * @property string|null $exclusive_group an agreement has at most one add-on of a group, and one unit of it
  * @property bool $is_internal not offered to site admins; staff can still give it
  * @property bool $is_active
  */
@@ -35,7 +38,8 @@ class SiteAddon extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'name', 'slug', 'description', 'modules', 'limits', 'module_limits', 'price_monthly', 'price_yearly', 'currency', 'is_internal', 'is_active', 'sort',
+        'name', 'slug', 'description', 'modules', 'limits', 'module_limits', 'price_setup', 'price_setup_from',
+        'price_monthly', 'price_yearly', 'currency', 'exclusive_group', 'is_internal', 'is_active', 'sort',
     ];
 
     /**
@@ -47,6 +51,8 @@ class SiteAddon extends Model
             'modules' => 'array',
             'limits' => 'array',
             'module_limits' => 'array',
+            'price_setup' => 'decimal:2',
+            'price_setup_from' => 'boolean',
             'price_monthly' => 'decimal:2',
             'price_yearly' => 'decimal:2',
             'is_internal' => 'boolean',
@@ -106,6 +112,12 @@ class SiteAddon extends Model
     public function priceFor(string $period): ?string
     {
         return $period === SiteAgreement::PERIOD_YEARLY ? $this->price_yearly : $this->price_monthly;
+    }
+
+    /** Setup fee of a site that agreed on nothing else; null = no fee, or a "from" price that has to be agreed. */
+    public function setupListPrice(): ?string
+    {
+        return $this->price_setup_from ? null : $this->price_setup;
     }
 
     /** An add-on by id or slug. */

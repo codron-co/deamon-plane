@@ -26,7 +26,7 @@ final class SitePackageRequestPlan
      * @param  array<string, int>  $steps  add-on id => units to add
      * @param  SiteAgreement|null  $now  null = the site has no package
      * @param  list<array{field: string, addon?: string, value: string}>  $resets
-     * @param  list<array{name: string|null, then: array{price: string|null, currency: string|null, period: string}, now: array{price: string|null, currency: string|null, period: string}}>  $priceChanges
+     * @param  list<array{name: string|null, then: array{price: string|null, currency: string|null, period: string, from?: true}, now: array{price: string|null, currency: string|null, period: string, from?: true}}>  $priceChanges
      * @param  list<string>  $blockers
      */
     private function __construct(
@@ -86,6 +86,9 @@ final class SitePackageRequestPlan
                 $terms + ($package === null ? [] : ['site_package_id' => $package->id]),
                 $steps,
             );
+            if ($steps !== []) {
+                $blockers = [...$blockers, ...ExclusiveAddons::problems($after->addons)];
+            }
         }
 
         return new self(
@@ -96,19 +99,20 @@ final class SitePackageRequestPlan
             $now,
             $after,
             $resets,
-            self::priceChangesOf($request, $package, $addons, $after->period ?? $request->period),
+            self::priceChangesOf($request, $package, $addons, $after->period ?? $request->period, $now),
             $blockers,
         );
     }
 
     /**
      * List prices the site saw that are different now: each asked item, then the total
-     * (`name` null) when it is made of more than one unit. Price null = not set.
+     * (`name` null) when it is made of more than one unit, then setup fees (period `once`).
+     * Price null = not set.
      *
      * @param  Collection<string, SiteAddon>  $addons
-     * @return list<array{name: string|null, then: array{price: string|null, currency: string|null, period: string}, now: array{price: string|null, currency: string|null, period: string}}>
+     * @return list<array{name: string|null, then: array{price: string|null, currency: string|null, period: string, from?: true}, now: array{price: string|null, currency: string|null, period: string, from?: true}}>
      */
-    private static function priceChangesOf(SitePackageRequest $request, ?SitePackage $package, Collection $addons, string $period): array
+    private static function priceChangesOf(SitePackageRequest $request, ?SitePackage $package, Collection $addons, string $period, ?SiteAgreement $agreement): array
     {
         $then = static fn (?string $price, ?string $currency): array => ['price' => $price, 'currency' => $currency, 'period' => $request->period];
         $now = static fn (?string $price, ?string $currency): array => ['price' => $price, 'currency' => $currency, 'period' => $period];
@@ -138,11 +142,28 @@ final class SitePackageRequestPlan
             }
         }
 
+        foreach ($request->addons as $row) {
+            $addon = $addons->get($row['id']);
+            // Requests from before setup fees do not have the key; an add-on the site has costs no second setup.
+            if ($addon === null || ! array_key_exists('setup', $row) || $agreement?->addons->contains('site_addon_id', $row['id'])) {
+                continue;
+            }
+            $once = static fn (?string $price, bool $from, string $currency): array => ['price' => $price, 'currency' => $currency, 'period' => 'once'] + ($price !== null && $from ? ['from' => true] : []);
+            $setup = [
+                'name' => $row['name'],
+                'then' => $once($row['setup']['price'] ?? null, $row['setup']['from'] ?? false, (string) $row['currency']),
+                'now' => $once($addon->price_setup, $addon->price_setup_from, $addon->currency),
+            ];
+            if (self::priceDiffers($setup)) {
+                $changes[] = $setup;
+            }
+        }
+
         return $changes;
     }
 
     /**
-     * @param  array{then: array{price: string|null, currency: string|null, period: string}, now: array{price: string|null, currency: string|null, period: string}}  $row
+     * @param  array{then: array{price: string|null, currency: string|null, period: string, from?: true}, now: array{price: string|null, currency: string|null, period: string, from?: true}}  $row
      */
     private static function priceDiffers(array $row): bool
     {
@@ -152,22 +173,25 @@ final class SitePackageRequestPlan
 
     /**
      * "Liste fiyatı değişti: 28.500 → 34.500 TRY / yıl", one line per change with the total
-     * first; empty when nothing changed. Brief = the total says it all when there is one.
+     * first; empty when nothing changed. Brief = the total says it all when there is one,
+     * except for setup fees, which are not in it.
      *
      * @return list<string>
      */
     public function priceLines(bool $brief = false): array
     {
         $lines = [];
+        $total = array_filter($this->priceChanges, static fn (array $row): bool => $row['name'] === null);
         foreach ($this->priceChanges as $row) {
+            if ($brief && $total !== [] && $row['name'] !== null && $row['now']['period'] !== 'once') {
+                continue;
+            }
             $line = (string) __('site_package_requests.detail.price_'.($row['name'] === null ? 'total' : 'item'), [
                 'name' => $row['name'],
                 'change' => self::priceChange($row['then'], $row['now']),
             ]);
             if ($row['name'] !== null) {
                 $lines[] = $line;
-            } elseif ($brief) {
-                return [$line];
             } else {
                 array_unshift($lines, $line);
             }
@@ -177,17 +201,23 @@ final class SitePackageRequestPlan
     }
 
     /**
-     * @param  array{price: string|null, currency: string|null, period: string}  $then
-     * @param  array{price: string|null, currency: string|null, period: string}  $now
+     * @param  array{price: string|null, currency: string|null, period: string, from?: true}  $then
+     * @param  array{price: string|null, currency: string|null, period: string, from?: true}  $now
      */
     private static function priceChange(array $then, array $now): string
     {
-        $unit = static fn (array $side): string => $side['currency'].' '.__('site_packages.card.per_'.($side['period'] === SiteAgreement::PERIOD_YEARLY ? 'year' : 'month'));
-        $amount = static fn (array $side): string => $side['price'] === null
-            ? mb_strtolower((string) __('site_packages.no_price'))
-            : Money::short($side['price']).' '.$unit($side);
+        $unit = static fn (array $side): string => $side['currency'].' '.__('site_packages.card.per_'.match ($side['period']) {
+            SiteAgreement::PERIOD_YEARLY => 'year',
+            'once' => 'once',
+            default => 'month',
+        });
+        $amount = static fn (array $side): string => match (true) {
+            $side['price'] === null => mb_strtolower((string) __('site_packages.no_price')),
+            isset($side['from']) => Money::setup($side['price'], true, (string) $side['currency']).' '.__('site_packages.card.per_once'),
+            default => Money::short($side['price']).' '.$unit($side),
+        };
         // The unit is written once when both sides have the same one.
-        $same = $then['price'] !== null && $now['price'] !== null && $unit($then) === $unit($now);
+        $same = $then['price'] !== null && $now['price'] !== null && ! isset($then['from']) && ! isset($now['from']) && $unit($then) === $unit($now);
 
         return ($same ? Money::short($then['price']) : $amount($then)).' → '.$amount($now);
     }

@@ -102,6 +102,20 @@
                         @endif
                     </dd>
                 </div>
+                @if ($pricing['setup'] !== null)
+                    <div>
+                        <dt>{{ __('site_packages.card.setup') }}</dt>
+                        <dd data-package-setup="{{ $pricing['setup']['total'] ?? '' }}">
+                            @if ($pricing['setup']['total'] !== null)
+                                {{ Money::format($pricing['setup']['total'], $pricing['setup']['currency']) }}
+                            @elseif ($pricing['setup']['missing'] !== [])
+                                {{ __('site_packages.card.setup_missing', ['list' => implode(', ', $pricing['setup']['missing'])]) }}
+                            @else
+                                {{ __('site_packages.card.'.($pricing['setup']['currency'] === null ? 'currency_mismatch' : 'too_large')) }}
+                            @endif
+                        </dd>
+                    </div>
+                @endif
                 @if ($agreement->discount_type !== SiteAgreement::DISCOUNT_NONE)
                     <div>
                         <dt>{{ __('site_packages.card.discount') }}</dt>
@@ -270,18 +284,25 @@
                 <p class="site-package-empty">{{ __('site_packages.card.addons_none') }}</p>
             @endif
             @foreach ($agreement->addons->sortBy('addon.sort') as $row)
-                <div class="site-package-addon-row">
+                @php $hasSetup = $row->addon->price_setup !== null || $row->setup_price !== null; @endphp
+                <div @class(['site-package-addon-row', 'has-setup' => $hasSetup])>
                     <form method="POST" action="{{ route('ops.sites.agreement.addons.store', [$site, $row->addon]) }}" data-ops-pending data-package-form data-package-keep-open>
                         @csrf
                         <span class="site-package-addon-name">{{ $row->addon->name }}</span>
                         <div class="field">
                             <label class="field-label" for="addon-qty-{{ $row->addon->slug }}">{{ __('site_packages.fields.quantity') }}</label>
-                            <input id="addon-qty-{{ $row->addon->slug }}" class="field-input" type="number" name="quantity" min="1" max="10000" value="{{ $row->quantity }}" required>
+                            <input id="addon-qty-{{ $row->addon->slug }}" class="field-input" type="number" name="quantity" min="1" max="{{ $row->addon->exclusive_group === null ? 10000 : 1 }}" value="{{ $row->quantity }}" required @readonly($row->addon->exclusive_group !== null)>
                         </div>
                         <div class="field">
                             <label class="field-label" for="addon-price-{{ $row->addon->slug }}">{{ __('site_packages.fields.unit_price') }}</label>
                             <input id="addon-price-{{ $row->addon->slug }}" class="field-input" type="number" name="unit_price" step="0.01" min="0" max="{{ Money::MAX_AMOUNT }}" inputmode="decimal" value="{{ $row->unit_price }}" placeholder="{{ Money::format($row->addon->priceFor($agreement->period), $row->addon->currency) ?? __('site_packages.no_price') }}">
                         </div>
+                        @if ($hasSetup)
+                            <div class="field">
+                                <label class="field-label" for="addon-setup-{{ $row->addon->slug }}">{{ __('site_packages.fields.setup_price') }}</label>
+                                <input id="addon-setup-{{ $row->addon->slug }}" class="field-input" type="number" name="setup_price" step="0.01" min="0" max="{{ Money::MAX_AMOUNT }}" inputmode="decimal" value="{{ $row->setup_price }}" placeholder="{{ Money::setup($row->addon->price_setup, $row->addon->price_setup_from, $row->addon->currency) ?? __('site_packages.no_price') }}">
+                            </div>
+                        @endif
                         <button type="submit" class="ops-icon-btn is-lg" aria-label="{{ __('site_packages.card.save_addon', ['name' => $row->addon->name]) }}" title="{{ __('site_packages.card.save_addon', ['name' => $row->addon->name]) }}">
                             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </button>
@@ -296,15 +317,19 @@
                 </div>
             @endforeach
 
-            @if ($addonOptions->isNotEmpty())
+            @php [$taken, $free] = $addonOptions->partition(fn ($option): bool => isset($takenGroups[$option->exclusive_group ?? ''])); @endphp
+            @if ($free->isNotEmpty())
                 {{-- The select names the add-on; sites-package.js puts it into the action. --}}
-                <form method="POST" action="{{ route('ops.sites.agreement.addons.store', [$site, $addonOptions->first()]) }}" class="site-operation-line" data-ops-pending data-package-form data-package-keep-open data-package-addon-add>
+                <form method="POST" action="{{ route('ops.sites.agreement.addons.store', [$site, $free->first()]) }}" class="site-operation-line" data-ops-pending data-package-form data-package-keep-open data-package-addon-add>
                     @csrf
                     <div class="field">
                         <label class="field-label" for="addon-new">{{ __('site_packages.card.addon_select') }}</label>
                         <select id="addon-new" class="field-input" data-package-addon-select>
-                            @foreach ($addonOptions as $option)
+                            @foreach ($free as $option)
                                 <option value="{{ route('ops.sites.agreement.addons.store', [$site, $option]) }}">{{ $option->name }}</option>
+                            @endforeach
+                            @foreach ($taken as $option)
+                                <option disabled>{{ __('site_packages.card.addon_taken', ['name' => $option->name, 'taken' => $takenGroups[$option->exclusive_group]]) }}</option>
                             @endforeach
                         </select>
                     </div>

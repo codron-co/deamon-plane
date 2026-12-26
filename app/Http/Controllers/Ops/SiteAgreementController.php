@@ -12,6 +12,7 @@ use App\Rules\SelectableSitePackage;
 use App\Services\SitePackages\Money;
 use App\Services\SitePackages\SiteAgreementManager;
 use App\Services\SitePackages\SiteAgreementPricing;
+use App\Services\SitePackages\SiteAgreementRefused;
 use App\Services\SitePackages\SiteEntitlements;
 use App\Services\SitePackages\SiteEntitlementsAgent;
 use App\Services\SitePackages\SiteUsage;
@@ -108,6 +109,7 @@ class SiteAgreementController extends Controller
         $validated = $request->validate([
             'quantity' => ['sometimes', 'required', 'integer', 'min:1', 'max:10000'],
             'unit_price' => ['sometimes', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.Money::MAX_AMOUNT],
+            'setup_price' => ['sometimes', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.Money::MAX_AMOUNT],
         ], [], __('site_packages.fields'));
 
         $attached = $site->agreement?->addons()->where('site_addon_id', $siteAddon->id)->exists() ?? false;
@@ -115,7 +117,12 @@ class SiteAgreementController extends Controller
             return $this->fail($request, $site, (string) __('site_packages.errors.addon_inactive', ['name' => $siteAddon->name]));
         }
 
-        if (! $this->agreements->saveAddon($site, $siteAddon, $validated, $request->user(), $request->ip())) {
+        try {
+            $saved = $this->agreements->saveAddon($site, $siteAddon, $validated, $request->user(), $request->ip());
+        } catch (SiteAgreementRefused $refused) {
+            return $this->fail($request, $site, $refused->getMessage());
+        }
+        if (! $saved) {
             return $this->fail($request, $site, (string) __('site_packages.errors.no_agreement'));
         }
 
@@ -208,6 +215,9 @@ class SiteAgreementController extends Controller
             'addonOptions' => $canManage && $entitlements !== null
                 ? SiteAddon::query()->where('is_active', true)->whereNotIn('id', $attached)->orderBy('sort')->orderBy('name')->get()
                 : collect(),
+            // Group => the add-on the site has of it; the others of the group cannot be added.
+            'takenGroups' => $agreement?->addons->filter(fn ($row): bool => $row->addon?->exclusive_group !== null)
+                ->mapWithKeys(fn ($row): array => [$row->addon->exclusive_group => $row->addon->name])->all() ?? [],
         ];
     }
 
@@ -254,6 +264,7 @@ class SiteAgreementController extends Controller
                     'name' => $row->addon?->name,
                     'quantity' => $row->quantity,
                     'unit_price' => $row->unit_price,
+                    'setup_price' => $row->setup_price,
                 ])->values()->all(),
                 // total null + complete false = a price is missing (`missing`), not zero.
                 'pricing' => SiteAgreementPricing::for($agreement),
