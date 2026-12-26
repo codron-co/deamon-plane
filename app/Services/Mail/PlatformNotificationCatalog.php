@@ -41,6 +41,9 @@ final class PlatformNotificationCatalog
     /** A CoMail domain hit its hourly send limit. Operators only, never the site's own recipient. */
     public const COMAIL_RATE_LIMITED = 'comail_rate_limited';
 
+    /** A self-service order needs a person: a failed step, a stuck suspension, data waiting for deletion. Operators only. */
+    public const SITE_ORDER_ATTENTION = 'site_order_attention';
+
     /**
      * @return array<string, array{label: string, description: string, default: bool, scope: string}>
      */
@@ -129,6 +132,12 @@ final class PlatformNotificationCatalog
                 'label' => 'CoMail welcome mail',
                 'description' => 'Setup guide (webmail, iPhone, Android, Outlook) to every new CoMail mailbox. Not sent for H-Posta migrations.',
                 'default' => false,
+                'scope' => 'comail',
+            ],
+            self::SITE_ORDER_ATTENTION => [
+                'label' => 'Site order needs attention',
+                'description' => 'A self-service order stopped at a step, could not be suspended or reopened, or its data waits for deletion. Operators only.',
+                'default' => true,
                 'scope' => 'comail',
             ],
             self::COMAIL_RATE_LIMITED => [

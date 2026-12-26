@@ -4,8 +4,10 @@ use App\Http\Controllers\Webhooks\CoolifyWebhookController;
 use App\Http\Controllers\Webhooks\GitHubWebhookController;
 use App\Http\Controllers\Webhooks\InstagramLiveMetaController;
 use App\Http\Controllers\Webhooks\InstagramMetaController;
+use App\Http\Controllers\Webhooks\SiteOrderWebhookController;
 use App\Http\Middleware\VerifyCoolifyWebhook;
 use App\Http\Middleware\VerifyGitHubWebhook;
+use App\Http\Middleware\VerifySiteOrderWebhook;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/coolify', CoolifyWebhookController::class)
@@ -32,3 +34,8 @@ Route::post('/instagram-live/deauthorize', [InstagramLiveMetaController::class, 
 Route::post('/instagram-live/data-deletion', [InstagramLiveMetaController::class, 'dataDeletion'])
     ->middleware('throttle:60,1')
     ->name('instagram-live.data-deletion');
+
+// Paid orders and renewals of the shop (docs/modules/site-orders.md). 404 until a secret is stored.
+Route::post('/site-orders', SiteOrderWebhookController::class)
+    ->middleware(['throttle:60,1', VerifySiteOrderWebhook::class])
+    ->name('site-orders');

@@ -2,12 +2,17 @@
 
 namespace App\Services\Cloudflare;
 
+use App\Services\SiteOrders\SiteOrderAddress;
+
 /**
  * Shared demo / test zones (`ops.cloudflare.shared_zones`, default
  * `sitedemo.tr,testdomain.tr`). Many sites live as subdomains of one Free
  * Cloudflare zone there, and a Free zone holds 200 records. On these zones a
  * site gets no CoMail mail records, and no own A record while the zone's `*`
  * record already answers for its host.
+ *
+ * Hosts handed out by a site order (`<name>.sitehemen.com`) are treated the same way, one by one:
+ * the zone itself and older subdomain sites on it are not shared.
  */
 final class SharedDnsZones
 {
@@ -46,7 +51,7 @@ final class SharedDnsZones
             }
         }
 
-        return null;
+        return SiteOrderAddress::domainOf($host);
     }
 
     public static function covers(string $host): bool

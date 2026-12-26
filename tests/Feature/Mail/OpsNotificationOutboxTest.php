@@ -53,6 +53,27 @@ class OpsNotificationOutboxTest extends TestCase
         $this->assertNotNull($row->sent_at);
     }
 
+    public function test_every_mail_plane_sends_to_its_operators_is_delivered_with_an_unsubscribe_link(): void
+    {
+        Mail::fake();
+        $site = Site::factory()->create();
+        User::factory()->create(['email' => 'ops@example.test']);
+        $this->readySettings();
+        $keys = array_keys(array_filter(
+            PlatformNotificationCatalog::definitions(),
+            static fn (array $definition): bool => $definition['scope'] === 'plane' && $definition['default'],
+        ));
+        $this->assertContains(PlatformNotificationCatalog::PACKAGE_REQUEST_NEW, $keys);
+
+        foreach ($keys as $key) {
+            app(PlatformOpsMailer::class)->send($site, $key, 'Subject', 'Body');
+        }
+
+        $failed = OpsNotification::query()->where('status', '!=', OpsNotification::STATUS_SENT)->pluck('notification_key')->all();
+        $this->assertSame([], $failed);
+        $this->assertSame(count($keys), OpsNotification::query()->count());
+    }
+
     public function test_nothing_is_queued_when_platform_mail_is_not_ready(): void
     {
         Queue::fake();

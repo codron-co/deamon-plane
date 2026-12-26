@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\AdvanceSiteOrdersJob;
 use App\Jobs\CollectComailRateLimitHitsJob;
 use App\Jobs\DispatchSiteHealthChecksJob;
 use App\Jobs\ExpireMailSubscriptionsJob;
@@ -14,6 +15,7 @@ use App\Jobs\ReconcileSiteTurnstileJob;
 use App\Jobs\ReconcileTrustedIpsPushJob;
 use App\Jobs\RefreshMailCustomerUsageJob;
 use App\Jobs\RefreshSearchHostProofsJob;
+use App\Jobs\RunSiteOrderBillingJob;
 use App\Jobs\StartWaitingDeploysJob;
 use App\Models\ComailRateLimitEvent;
 use App\Models\OpsNotification;
@@ -211,4 +213,16 @@ Schedule::command('ops:snapshot-fleet')
 Schedule::job(new KickStalledFleetRolloutsJob)
     ->everyFiveMinutes()
     ->name('ops-fleet-rollout-watchdog')
+    ->withoutOverlapping();
+
+// Self-service sites (docs/modules/site-orders.md). All of it returns at once while the switch is off.
+Schedule::job(new AdvanceSiteOrdersJob)
+    ->everyMinute()
+    ->name('ops-site-orders-advance')
+    ->withoutOverlapping(5);
+
+Schedule::job(new RunSiteOrderBillingJob)
+    ->dailyAt('09:10')
+    ->timezone(config('app.timezone'))
+    ->name('ops-site-orders-billing')
     ->withoutOverlapping();

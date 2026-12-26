@@ -68,6 +68,9 @@ class ComailDomainProvisioner
             if (preg_match('/\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\z/', $host) !== 1) {
                 continue;
             }
+            if (SharedDnsZones::covers($host)) {
+                continue;
+            }
             $out[] = $host;
         }
 
