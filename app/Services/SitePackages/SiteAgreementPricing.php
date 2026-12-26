@@ -12,6 +12,8 @@ use App\Models\SitePackage;
  * A missing price is never counted as zero: the total stays null and `missing`
  * names what has no price. Prices in different currencies are not added up, and an
  * amount above Money::MAX_TOTAL_MINOR is reported as `too_large`, not worked out.
+ *
+ * One-time setup fees are apart in `setup` and never part of the period's total or discount.
  */
 final class SiteAgreementPricing
 {
@@ -19,7 +21,11 @@ final class SiteAgreementPricing
      * @return array{
      *     period: string, currency: string|null, complete: bool, currency_mismatch: bool, too_large: bool, missing: list<string>,
      *     lines: list<array{kind: string, slug: string, name: string, quantity: int, currency: string, list_price: string|null, unit_price: string|null, custom: bool, total: string|null}>,
-     *     list_total: string|null, subtotal: string|null, discount: string|null, total: string|null
+     *     list_total: string|null, subtotal: string|null, discount: string|null, total: string|null,
+     *     setup: array{
+     *         currency: string|null, total: string|null, missing: list<string>,
+     *         lines: list<array{slug: string, name: string, currency: string, list_price: string|null, from: bool, price: string|null, custom: bool}>
+     *     }|null
      * }|null null = no package on the agreement
      */
     public static function for(SiteAgreement $agreement): ?array
@@ -60,6 +66,53 @@ final class SiteAgreementPricing
             'subtotal' => Money::toDecimal($subtotal),
             'discount' => Money::toDecimal($discount),
             'total' => $subtotal === null ? null : Money::toDecimal($subtotal - (int) $discount),
+            'setup' => self::setup($agreement),
+        ];
+    }
+
+    /**
+     * One-time setup fees, once per add-on whatever its quantity. A "from" price is not an
+     * amount: until one is agreed the line has no price and `missing` names it. The discount
+     * of the agreement is on the period, not on these.
+     *
+     * @return array{
+     *     currency: string|null, total: string|null, missing: list<string>,
+     *     lines: list<array{slug: string, name: string, currency: string, list_price: string|null, from: bool, price: string|null, custom: bool}>
+     * }|null null = no add-on has a setup fee
+     */
+    private static function setup(SiteAgreement $agreement): ?array
+    {
+        $lines = [];
+        $sum = 0;
+        foreach ($agreement->addons as $row) {
+            $addon = $row->addon;
+            if ($addon === null || ($addon->price_setup === null && $row->setup_price === null)) {
+                continue;
+            }
+            $price = $row->setup_price ?? $addon->setupListPrice();
+            $minor = Money::toMinor($price);
+            $sum = $sum === null || $minor === null ? null : self::capped($sum + $minor);
+            $lines[] = [
+                'slug' => $addon->slug,
+                'name' => $addon->name,
+                'currency' => $addon->currency,
+                'list_price' => $addon->price_setup,
+                'from' => $addon->price_setup_from,
+                'price' => $price,
+                'custom' => $row->setup_price !== null,
+            ];
+        }
+        if ($lines === []) {
+            return null;
+        }
+
+        $currencies = array_values(array_unique(array_column($lines, 'currency')));
+
+        return [
+            'currency' => count($currencies) === 1 ? $currencies[0] : null,
+            'total' => count($currencies) === 1 ? Money::toDecimal($sum) : null,
+            'missing' => array_values(array_column(array_filter($lines, static fn (array $line): bool => $line['price'] === null), 'name')),
+            'lines' => $lines,
         ];
     }
 

@@ -248,11 +248,11 @@ class SitePackageRequests
     {
         $package = null;
         $period = $fields['period'];
+        $agreement = SiteAgreement::query()->with('addons.addon')->where('site_id', $site->id)->first();
         if ($fields['package'] !== null) {
             $package = $this->packages()->firstWhere('slug', $fields['package'])
                 ?? throw SitePackageRequestException::unavailable('package', 'Seçilen paket şu anda sunulmuyor.');
         } else {
-            $agreement = SiteAgreement::query()->where('site_id', $site->id)->first();
             if (! ($agreement?->isAssigned() ?? false)) {
                 throw SitePackageRequestException::packageRequired();
             }
@@ -267,6 +267,8 @@ class SitePackageRequests
                 'quantity' => $quantity,
             ];
         }
+
+        $this->refuseTwoLevels($wanted, $agreement);
 
         $quote = SiteAgreementPricing::quote($package, $wanted, $period);
 
@@ -284,10 +286,42 @@ class SitePackageRequests
                 'quantity' => $row['quantity'],
                 'unit_price' => $row['addon']->priceFor($period),
                 'currency' => $row['addon']->currency,
+                // One-time fee, apart from `total`; null = none, or the site has the add-on already.
+                'setup' => $row['addon']->price_setup === null || $agreement?->addons->contains('site_addon_id', $row['addon']->id)
+                    ? null
+                    : ['price' => $row['addon']->price_setup, 'from' => $row['addon']->price_setup_from],
             ], $wanted),
             'total' => $quote['total'],
             'currency' => $quote['currency'] ?? self::CURRENCY,
         ];
+    }
+
+    /**
+     * What could never be approved is not stored: two levels of one thing, two units of one,
+     * or the level the site has. Asking for another level than that is fine, it is how a site
+     * changes levels; the request page says that the old one has to go first.
+     *
+     * @param  list<array{addon: SiteAddon, quantity: int}>  $wanted
+     */
+    private function refuseTwoLevels(array $wanted, ?SiteAgreement $agreement): void
+    {
+        $names = [];
+        foreach ($wanted as ['addon' => $addon, 'quantity' => $quantity]) {
+            $group = $addon->exclusive_group;
+            if ($group === null) {
+                continue;
+            }
+            if ($agreement?->addons->contains('site_addon_id', $addon->id)) {
+                throw SitePackageRequestException::validation($addon->name.' sitenizde zaten var.');
+            }
+            if ($quantity > 1) {
+                throw SitePackageRequestException::validation($addon->name.' yalnız bir adet istenebilir.');
+            }
+            if (isset($names[$group])) {
+                throw SitePackageRequestException::validation($names[$group].' ile '.$addon->name.' birlikte alınamaz. Birini seçin.');
+            }
+            $names[$group] = $addon->name;
+        }
     }
 
     /**

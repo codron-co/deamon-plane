@@ -75,11 +75,11 @@ final class AssistantClient
             : null);
     }
 
-    /** Data: `status` of the request afterwards. */
+    /** Data: `status` of the request afterwards and `handed_over`: it is with the team now. */
     public function finish(Site $site, string $claim, string $worker, bool $handOver): AssistantResult
     {
-        return $this->read($this->call($site, '/finish', ['action' => 'assistant.finish', 'claim' => $claim, 'worker' => $worker, 'hand_over' => $handOver]), 'request', static fn (array $row): ?array => is_string($row['status'] ?? null) && preg_match('/\A[a-z_]{1,16}\z/', $row['status']) === 1
-            ? ['status' => $row['status']]
+        return $this->read($this->call($site, '/finish', ['action' => 'assistant.finish', 'claim' => $claim, 'worker' => $worker, 'hand_over' => $handOver]), 'request', static fn (array $row): ?array => is_string($row['status'] ?? null) && preg_match('/\A[a-z_]{1,16}\z/', $row['status']) === 1 && is_bool($row['handed_over'] ?? null)
+            ? ['status' => $row['status'], 'handed_over' => $row['handed_over']]
             : null);
     }
 

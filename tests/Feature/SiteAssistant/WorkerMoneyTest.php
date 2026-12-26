@@ -125,12 +125,9 @@ class WorkerMoneyTest extends WorkerTestCase
     {
         $this->spend(49_950_000, site: (string) Str::ulid());
         foreach ([1, 2] as $ignored) {
-            AssistantPause::liftSite($this->site);
             $this->app->call([new RunSiteAssistantJob((string) $this->site->id), 'handle']);
-            $this->assertTrue(AssistantPause::holds($this->site));
         }
-        $this->assertSame(0, $this->signedCalls('/claim'));
-        $this->assertSame([], $this->prompts);
+        Http::assertNothingSent();
         $this->assertSame(['limit_month'], AuditLog::query()->where('action', 'site_assistant.worker_blocked')->get()->pluck('after.reason')->all());
 
         // A new month has its own limit.
@@ -154,7 +151,7 @@ class WorkerMoneyTest extends WorkerTestCase
     /** The site says the request did not go to the team: that is written down, told, and not tried again. */
     public function test_a_hand_over_the_site_refuses_is_not_taken_for_done(): void
     {
-        $this->signed['/finish'] = Http::response(['ok' => true, 'request' => ['id' => self::REQUEST, 'status' => 'drafting'], 'handed_over' => false]);
+        $this->signed['/finish'] = Http::response(['ok' => true, 'request' => ['id' => self::REQUEST, 'status' => 'drafting', 'handed_over' => false]]);
         $this->model = [self::answer([['type' => 'tool_use', 'id' => 'toolu_a', 'name' => 'list_services', 'input' => (object) []]], usage: ['input_tokens' => 420_000])];
         $job = new RunSiteAssistantJob((string) $this->site->id);
         $this->app->call([$job, 'handle']);
@@ -235,11 +232,26 @@ class WorkerMoneyTest extends WorkerTestCase
         Http::assertNothingSent();
     }
 
-    public function test_a_site_that_gives_no_claim_rests(): void
+    /** The queue leaves such a site out by itself. */
+    public function test_a_site_that_gives_no_claim_or_answer_is_not_asked_every_minute(): void
     {
-        $this->signed['/claim'] = Http::response(['ok' => false, 'error' => 'daily_limit'], 409);
-        $this->app->call([new RunSiteAssistantJob((string) $this->site->id), 'handle']);
-        $this->assertTrue(AssistantPause::holds($this->site));
+        foreach (['/claim' => Http::response(['ok' => false, 'error' => 'daily_limit'], 409), '/requests' => Http::response('', 500)] as $path => $answer) {
+            $this->signed = [$path => $answer];
+            $this->app->call([new RunSiteAssistantJob((string) $this->site->id), 'handle']);
+            RunSiteAssistantJob::dispatchWaiting();
+            Queue::assertNothingPushed();
+            $this->site->newQuery()->whereKey($this->site->id)->update(['assistant_retry_at' => null, 'assistant_misses' => 0]);
+        }
+    }
+
+    /** Nobody knows what became of the hand-over: the team is told. */
+    public function test_a_hand_over_without_an_answer_is_told(): void
+    {
+        $this->signed['/finish'] = Http::response('', 500);
+        $this->model = [self::answer([], 'refusal')];
+        $this->work();
+        $this->assertRun(SiteAssistantRun::LOST, 'refusal');
+        $this->assertSame(['not_handed_over'], AuditLog::query()->get()->pluck('after.reason')->all());
     }
 
     private function spend(int $micros, ?string $request = null, ?string $month = null, ?string $site = null): void

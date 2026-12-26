@@ -8,6 +8,7 @@ use App\Models\SitePackage;
 use App\Models\SitePackageRequest;
 use App\Services\SitePackages\ReceiptFile;
 use App\Services\SitePackages\SiteAgreementManager;
+use App\Services\SitePackages\SiteAgreementRefused;
 use App\Services\SitePackages\SitePackageRequestPlan;
 use App\Services\SitePackages\SitePackageRequestRefused;
 use App\Services\SitePackages\SitePackageRequests;
@@ -144,7 +145,7 @@ class SitePackageRequestController extends Controller
 
         try {
             $agreement = $this->agreements->applyRequest($packageRequest, $seen, $request->user(), $request->ip());
-        } catch (SitePackageRequestRefused $refused) {
+        } catch (SitePackageRequestRefused|SiteAgreementRefused $refused) {
             return $this->back($packageRequest, 'error', $refused->getMessage());
         }
 
@@ -232,7 +233,8 @@ class SitePackageRequestController extends Controller
             'site' => $request->site?->slug,
             'package' => $request->package_slug,
             // Units asked for on top of what the site has.
-            'addons' => array_map(static fn (array $row): array => ['slug' => $row['slug'], 'name' => $row['name'], 'quantity' => $row['quantity']], $request->addons),
+            // setup = one-time list price, not in `total`; from = the amount is agreed per site.
+            'addons' => array_map(static fn (array $row): array => ['slug' => $row['slug'], 'name' => $row['name'], 'quantity' => $row['quantity'], 'setup' => $row['setup'] ?? null], $request->addons),
             'period' => $request->period,
             // List price of what was asked; null = a price was not set, not zero.
             'total' => $request->total,

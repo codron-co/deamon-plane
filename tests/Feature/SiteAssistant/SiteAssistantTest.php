@@ -37,7 +37,7 @@ class SiteAssistantTest extends TestCase
     use RefreshDatabase;
 
     /** The CMS repository checks its copy against the same hash. */
-    private const CONTRACT_SHA256 = 'b7f01a9811a4c82cca0325f5caa640401c00377c3708aac8f231c1fb564177ee';
+    private const CONTRACT_SHA256 = 'a2df842d5ff4418b1f437100745f60e8f869498fbf7a38ccddd450a443bc2b4d';
 
     private const SECRET = 'assistant-secret-shop';
 
@@ -73,7 +73,7 @@ class SiteAssistantTest extends TestCase
         $this->assertSame('Bearer '.$calls['claim']['answer']['claim']['token'], $claim->authorization());
         $this->assertEqualsWithDelta(900, now()->diffInSeconds($claim->expiresAt()), 1);
         $this->assertTrue($queue->renew($site, $claim));
-        $this->assertSame('new', $queue->finish($site, $claim)->data['status']);
+        $this->assertSame(['status' => 'new', 'handed_over' => false], $queue->finish($site, $claim)->data);
 
         foreach (['configure', 'requests', 'claim', 'renew', 'finish'] as $name) {
             $call = $calls[$name];
@@ -129,7 +129,7 @@ class SiteAssistantTest extends TestCase
 
         $token = self::contract('calls.claim.answer.claim.token');
         $dump = implode("\n", $lines).print_r($claim, true).json_encode($claim).json_encode((array) $claim, JSON_PARTIAL_OUTPUT_ON_ERROR);
-        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
+        foreach (Schema::getTableListing(Schema::getCurrentSchemaName(), false) as $table) {
             $dump .= json_encode(DB::table($table)->get());
         }
         $this->assertStringNotContainsString($token, $dump);
@@ -315,27 +315,105 @@ class SiteAssistantTest extends TestCase
         $this->assertSame([false], $this->configures());
     }
 
-    public function test_the_waiting_mark_goes_when_nothing_is_free_unless_a_new_signal_came(): void
+    public function test_a_signal_that_comes_while_the_site_is_asked_is_not_lost(): void
     {
         $site = $this->site(open: true);
-        $this->markWaiting($site);
+        $body = (string) json_encode(self::contract('signal'));
+        $this->signal($site, $body)->assertOk();
         $held = self::contract('calls.requests.answer');
         $held['requests'][0]['claimed_until'] = '2026-12-26T09:15:00+00:00';
         $queue = app(AssistantQueue::class);
         $this->assertTrue($queue->waitingSites()->first()->is($site));
 
-        $this->fakeCms(['/requests' => function () use ($held, $site) {
-            Site::query()->whereKey($site->id)->toBase()->update(['assistant_waiting_at' => now()->addSecond()]);
+        // The mark is a minute old; the second customer message comes through the real endpoint during the question.
+        $this->travel(1)->minutes();
+        $this->fakeCms(['/requests' => function () use ($held, $site, $body) {
+            $this->signal($site, $body)->assertOk();
 
             return Http::response($held);
         }]);
         $this->assertSame([], $queue->requests($site)->data['requests']);
-        $this->assertNotNull($site->fresh()->assistant_waiting_at);
+        $this->assertCount(1, $queue->waitingSites());
 
-        $this->travel(1)->minutes();
         $this->fakeCms(['/requests' => Http::response($held)]);
         $queue->requests($site);
+        $this->assertCount(0, $queue->waitingSites());
         $this->assertNull($site->fresh()->assistant_waiting_at);
+    }
+
+    public function test_sites_that_cannot_be_served_do_not_take_the_place_of_others(): void
+    {
+        $queue = app(AssistantQueue::class);
+        $stuck = collect(range(1, 20))->map(fn (int $number): Site => $this->site('stuck'.$number, true))->each(fn (Site $site) => $this->markWaiting($site));
+        $this->travel(1)->minutes();
+        $good = $this->site('good', true);
+        AssistantQueue::markWaiting($good);
+        $this->assertFalse($queue->waitingSites()->contains($good));
+
+        $this->fakeCms([
+            '/requests' => static fn (Request $request) => str_contains($request->url(), 'stuck1.') ? Http::response(self::contract('calls.requests.answer')) : Http::response('', 503),
+            '/claim' => Http::response(self::contract('refusals.daily_limit.answer'), 409),
+        ]);
+        foreach ($queue->waitingSites() as $site) {
+            if ($queue->requests($site)->ok) {
+                $this->assertSame('daily_limit', $queue->claim($site, '01KD8Y3V5N7Q9S1T3W5X7Z9ABC', 'worker-one')->error);
+            }
+        }
+        $this->assertSame([$good->slug], $queue->waitingSites()->pluck('slug')->all());
+
+        // A minute later the silent ones are asked again, then after two, then four; the full one after an hour.
+        foreach ([1, 2, 4] as $minutes) {
+            $this->travel($minutes)->minutes();
+            $this->assertCount(20, $queue->waitingSites(50));
+            foreach ($stuck->slice(1) as $site) {
+                $queue->requests($site);
+            }
+            $this->assertCount(1, $queue->waitingSites());
+        }
+        $this->travel(60)->minutes();
+        $this->assertCount(21, $queue->waitingSites(50));
+
+        // A new message from the site ends its pause at once.
+        $queue->requests($stuck[5]);
+        $this->assertFalse($queue->waitingSites(50)->contains($stuck[5]));
+        $this->signal($stuck[5], (string) json_encode(self::contract('signal')))->assertOk();
+        $this->assertTrue($queue->waitingSites(50)->contains($stuck[5]));
+    }
+
+    public function test_a_refusal_about_one_request_does_not_pause_the_site(): void
+    {
+        $site = $this->site(open: true);
+        $this->markWaiting($site);
+        foreach (['already_claimed', 'request_unavailable', 'attempts_exhausted'] as $code) {
+            $this->fakeCms(['/claim' => Http::response(self::contract('refusals.'.$code.'.answer'), 409)]);
+            app(AssistantQueue::class)->claim($site, '01KD8Y3V5N7Q9S1T3W5X7Z9ABC', 'worker-one');
+            $this->assertCount(1, app(AssistantQueue::class)->waitingSites());
+        }
+    }
+
+    public function test_the_health_poll_closes_a_push_that_was_never_answered(): void
+    {
+        Queue::fake();
+        foreach ([true, false] as $wanted) {
+            // The site took it, the answer got lost.
+            $site = $this->site($wanted ? 'shop' : 'cafe', ! $wanted);
+            $this->fakeCms(['/configure' => Http::failedConnection()]);
+            app(AssistantSwitch::class)->set($site, $wanted);
+            $this->assertSame($wanted ? AssistantState::Failed : AssistantState::Closing, AssistantSwitch::state($site->fresh()));
+
+            $this->fakeCms(health: ['enabled' => $wanted, 'revision' => 1, 'waiting' => 0]);
+            app(SiteHealthChecker::class)->check($site->fresh());
+            $this->assertSame($wanted ? AssistantState::On : AssistantState::Off, AssistantSwitch::state($site->fresh()));
+        }
+
+        // A click during the poll: its answer is about the state before.
+        $site = $this->site('law', true);
+        $loaded = $site->fresh();
+        $this->fakeCms(['/configure' => Http::failedConnection()], ['enabled' => true, 'revision' => 2, 'waiting' => 0]);
+        app(AssistantSwitch::class)->set($site, false);
+        app(AssistantSwitch::class)->set($site->fresh(), true);
+        app(SiteHealthChecker::class)->check($loaded);
+        $this->assertSame(AssistantState::Failed, AssistantSwitch::state($site->fresh()));
     }
 
     public function test_the_signal_of_a_site_only_marks_that_site(): void

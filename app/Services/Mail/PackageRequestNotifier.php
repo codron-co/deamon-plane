@@ -57,6 +57,11 @@ final class PackageRequestNotifier
             ...array_map(static fn (array $row): string => $row['name'].' +'.$row['quantity'], $request->addons),
         ]);
 
+        $setup = array_map(
+            static fn (array $row): string => 'Kurulum (tek seferlik): '.$row['name'].', '.Money::short($row['setup']['price'], $row['currency']).($row['setup']['from'] ? '’den başlar' : ''),
+            array_values(array_filter($request->addons, static fn (array $row): bool => isset($row['setup']))),
+        );
+
         return implode("\n", [
             $site->name.' '.$what,
             '',
@@ -64,6 +69,7 @@ final class PackageRequestNotifier
             'İstenen: '.implode(', ', $wanted),
             'Dönem: '.($request->period === SiteAgreement::PERIOD_YEARLY ? 'Yıllık' : 'Aylık'),
             'Liste tutarı: '.(Money::format($request->total, $request->currency) ?? 'fiyat girilmemiş'),
+            ...$setup,
             '',
             'Siz onaylamadan sitenin paketi değişmez.',
             'Plane: '.route('ops.site-package-requests.show', $request),

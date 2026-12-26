@@ -5,6 +5,7 @@ namespace App\Services\SiteAssistant;
 use App\Jobs\PushSiteAssistantJob;
 use App\Models\Site;
 use App\Models\SiteAssistantSetting;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -55,6 +56,8 @@ final class AssistantSwitch
             'assistant_enabled' => $enabled,
             'assistant_revision' => DB::raw('assistant_revision + 1'),
             'assistant_push_error' => null,
+            'assistant_misses' => 0,
+            'assistant_retry_at' => null,
             ...($enabled ? [] : ['assistant_waiting_at' => null]),
         ]);
         if (! $this->push($site)) {
@@ -127,7 +130,7 @@ final class AssistantSwitch
 
     /**
      * The regular health poll shows what the site really has: a difference (missed push, restored backup, CMS
-     * updated or module switched on since) is sent again, and requests that wait are noticed even when the
+     * updated or module switched on since) is sent again, a match closes a push that was left open, and requests that wait are noticed even when the
      * site's own signal got lost.
      */
     public function healFromHealth(Site $site): void
@@ -138,9 +141,18 @@ final class AssistantSwitch
         }
 
         $allowed = self::allows($site);
-        if ($assistant['enabled'] !== $allowed || ($allowed && $site->assistant_push_error !== null)) {
+        if ($assistant['enabled'] !== $allowed) {
             PushSiteAssistantJob::dispatch((string) $site->id);
-        } elseif ($allowed && $assistant['waiting'] > 0) {
+
+            return;
+        }
+        // The site is as Plane wants it, whether or not the push that made it so was ever answered. Only when
+        // nothing changed since the poll began: the answer may be older than the last click.
+        $revision = (int) $site->assistant_revision;
+        Site::query()->whereKey($site->id)->where('assistant_revision', $revision)
+            ->where(static fn (Builder $query) => $query->whereNull('assistant_pushed_revision')->orWhere('assistant_pushed_revision', '<', $revision)->orWhereNotNull('assistant_push_error'))
+            ->toBase()->update(['assistant_pushed_revision' => $revision, 'assistant_push_error' => null]);
+        if ($allowed && $assistant['waiting'] > 0) {
             AssistantQueue::markWaiting($site);
         }
     }

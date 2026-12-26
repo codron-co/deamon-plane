@@ -61,29 +61,25 @@ class RunSiteAssistantJob implements ShouldBeUnique, ShouldQueue
         if ($site === null || AssistantWorker::blocked() !== null || AssistantPause::reason() !== null || AssistantPause::holds($site)) {
             return;
         }
-        $requests = $queue->requests($site);
-        if (! $requests->ok) {
-            AssistantPause::site($site);
-
-            return;
-        }
-        if ($requests->data['requests'] === []) {
-            return;
-        }
-
         $model = SiteAssistantSetting::current()->modelId();
-        // A request that used up its own limit is not claimed again, also when the site did not hand it over.
-        $limits = array_map(static fn (array $row): ?string => $ledger->full($site, $model, $row['id']), $requests->data['requests']);
-        $first = array_search(null, $limits, true);
-        if ($first === false) {
-            $alerts->limit($site, (string) $limits[0]);
-            AssistantPause::site($site);
+        // Known here already: the site is not even asked.
+        $limit = $ledger->full($site, $model);
+        if ($limit !== null) {
+            $alerts->limit($site, $limit);
 
             return;
         }
-        $outcome = $worker->run($site, $requests->data['requests'][$first]['id']);
-        // No claim, or the request could not be read: no use asking again every minute.
-        if ($outcome->run !== null && $outcome->requestText === null) {
+        // A site that does not answer steps aside by itself (AssistantQueue).
+        $requests = $queue->requests($site);
+        foreach ($requests->data['requests'] ?? [] as $row) {
+            // One that used up its own limit is not claimed again, also when the site did not hand it over.
+            if ($ledger->full($site, $model, $row['id']) === null) {
+                $worker->run($site, $row['id']);
+
+                return;
+            }
+        }
+        if (($requests->data['requests'] ?? []) !== []) {
             AssistantPause::site($site);
         }
     }

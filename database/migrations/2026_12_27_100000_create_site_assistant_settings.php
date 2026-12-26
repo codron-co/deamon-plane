@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
-    private const COLUMNS = ['assistant_enabled', 'assistant_revision', 'assistant_pushed_revision', 'assistant_push_error', 'assistant_waiting_at'];
+    private const COLUMNS = ['assistant_enabled', 'assistant_revision', 'assistant_pushed_revision', 'assistant_push_error', 'assistant_waiting_at', 'assistant_signals', 'assistant_misses', 'assistant_retry_at'];
 
     public function up(): void
     {
@@ -34,6 +34,11 @@ return new class extends Migration
                         'assistant_pushed_revision' => $table->unsignedInteger($column)->nullable(),
                         'assistant_push_error' => $table->string($column, 64)->nullable(),
                         'assistant_waiting_at' => $table->timestamp($column)->nullable(),
+                        // Grows with every signal: the mark is only taken off when none came since the question.
+                        'assistant_signals' => $table->unsignedInteger($column)->default(0),
+                        // Failed questions in a row, and when the site is asked again.
+                        'assistant_misses' => $table->unsignedSmallInteger($column)->default(0),
+                        'assistant_retry_at' => $table->timestamp($column)->nullable(),
                     };
                 }
             });

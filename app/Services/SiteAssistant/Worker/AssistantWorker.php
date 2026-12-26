@@ -371,8 +371,8 @@ final class AssistantWorker
         $result = $done
             ?? ($answer->ok ? self::STATUSES[$answer->data['status']] ?? SiteAssistantRun::LOST : SiteAssistantRun::LOST);
 
-        // The site may refuse the hand-over (time up, taken by somebody else); then nobody has the request.
-        if ($handOver && $result === SiteAssistantRun::GAVE_BACK) {
+        // The site may not have handed it over (another worker, the customer wrote again) or did not say.
+        if ($handOver && $done === null && ($answer->ok ? ! $answer->data['handed_over'] && $result === SiteAssistantRun::GAVE_BACK : true)) {
             $this->alerts->notHandedOver($site);
         }
 

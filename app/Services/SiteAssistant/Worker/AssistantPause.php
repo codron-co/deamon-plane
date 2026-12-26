@@ -7,7 +7,9 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * A short rest after an error that the next run would meet as well: every run uses up one of the request's
- * three tries on the site. For all sites (the model service) or for one (its CMS does not answer).
+ * three tries on the site. For all sites (the model service) or for one: its tools do not answer, what waits
+ * there has used up its limit, or it is being measured. A site that does not answer the signed calls is left out
+ * by AssistantQueue already.
  */
 final class AssistantPause
 {

@@ -39,7 +39,7 @@
             "method": "POST",
             "path": "/finish",
             "body": {"action": "assistant.finish", "claim": "01KD8Y4A6B8C0D2E4F6G8H0JKM", "worker": "worker-one", "hand_over": false},
-            "answer": {"ok": true, "request": {"id": "01KD8Y3V5N7Q9S1T3W5X7Z9ABC", "status": "new"}}
+            "answer": {"ok": true, "request": {"id": "01KD8Y3V5N7Q9S1T3W5X7Z9ABC", "status": "new", "handed_over": false}}
         }
     },
     "refusals": {

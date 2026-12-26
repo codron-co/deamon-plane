@@ -156,7 +156,7 @@ abstract class WorkerTestCase extends TestCase
                 '/requests' => ['requests' => in_array($this->status, ['new', 'drafting'], true) ? [['id' => self::REQUEST, 'status' => $this->status, 'waiting_since' => null, 'claims_used' => 0, 'claimed_until' => null]] : []],
                 '/claim' => ['claim' => ['id' => self::CLAIM, 'request' => json_decode($request->body(), true)['request'], 'token' => self::TOKEN, 'expires_in' => 900, 'max_expires_in' => 3600]],
                 '/renew' => ['claim' => ['id' => self::CLAIM, 'expires_in' => 900, 'max_expires_in' => 3000]],
-                '/finish' => ['request' => ['id' => self::REQUEST, 'status' => $this->status = json_decode($request->body(), true)['hand_over'] && in_array($this->status, ['new', 'drafting'], true) ? 'team' : $this->status]],
+                '/finish' => ['request' => ['id' => self::REQUEST, 'status' => $this->status = json_decode($request->body(), true)['hand_over'] && in_array($this->status, ['new', 'drafting'], true) ? 'team' : $this->status, 'handed_over' => $this->status === 'team']],
             });
         }
 
