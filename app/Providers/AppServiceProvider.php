@@ -133,6 +133,14 @@ class AppServiceProvider extends ServiceProvider
             ->by('site-seo-pro-ip:'.$request->ip())
             ->response($tooManySeo));
 
+        // "A request waits" from a site (docs/modules/site-assistant.md): the same two ceilings.
+        RateLimiter::for('site-assistant', static function (Request $request): Limit {
+            $site = $request->attributes->get('mailSite');
+
+            return Limit::perMinute(30)->by('site-assistant:'.($site instanceof Site ? (string) $site->id : 'ip:'.$request->ip()));
+        });
+        RateLimiter::for('site-assistant-ip', static fn (Request $request): Limit => Limit::perMinute(600)->by('site-assistant-ip:'.$request->ip()));
+
         // Push notifications of a site (docs/modules/push-gateway.md), after its signature is checked;
         // forged requests have their own ceiling (LimitForgedPush).
         $tooManyPush = static fn (Request $request, array $headers): JsonResponse => SitePushController::error('rate_limited', 429, max(1, (int) ($headers['Retry-After'] ?? 60)));

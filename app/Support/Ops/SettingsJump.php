@@ -14,7 +14,7 @@ final class SettingsJump
      */
     public static function sections(): array
     {
-        return [
+        $sections = [
             [
                 'id' => 'env',
                 'hash' => 'env-defaults-heading',
@@ -58,6 +58,16 @@ final class SettingsJump
                 'needles' => ['coolify', 'token', 'api', 'sunucu', 'inventory'],
             ],
         ];
+
+        // Only a Super Admin has this panel on the page.
+        return auth()->user()?->can('ops.danger')
+            ? [...$sections, [
+                'id' => 'site_assistant',
+                'hash' => 'site-assistant-heading',
+                'label' => __('site_assistant.title'),
+                'needles' => ['asistan', 'assistant', 'istek', 'request', 'durdur', 'stop', 'kill', 'switch'],
+            ]]
+            : $sections;
     }
 
     /**

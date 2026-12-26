@@ -169,6 +169,10 @@ class Site extends Model
             'trusted_ips_push_failed_at' => 'datetime',
             'bot_shield_pushed_at' => 'datetime',
             'bot_shield_push_failed_at' => 'datetime',
+            'assistant_enabled' => 'boolean',
+            'assistant_revision' => 'integer',
+            'assistant_pushed_revision' => 'integer',
+            'assistant_waiting_at' => 'datetime',
             'theme_data_fill_pending_at' => 'datetime',
             'theme_data_filled_at' => 'datetime',
             'health_unhealthy' => 'boolean',
@@ -603,6 +607,19 @@ class Site extends Model
     public function supportsTrustedIps(): bool
     {
         return $this->reportedTrustedIps() !== null;
+    }
+
+    /**
+     * Site requests module and its assistant in the last health; null when the CMS is older than the
+     * assistant or was never asked.
+     *
+     * @return array{module_enabled: bool, assistant: array{enabled: bool, revision: int, waiting: int}|null}|null
+     */
+    public function reportedSiteRequests(): ?array
+    {
+        $reported = is_array($this->last_health_payload) ? ($this->last_health_payload['site_requests'] ?? null) : null;
+
+        return is_array($reported) ? $reported : null;
     }
 
     /**

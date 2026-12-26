@@ -1,0 +1,60 @@
+{
+    "about": "Plane <-> CMS contract of the Site Requests assistant. The same bytes live in both repositories (site-assistant-contract.json under the test fixtures); change both together.",
+    "base_path": "/internal/control/v1/assistant",
+    "mcp_path": "/mcp/admin/istek/{request}",
+    "signal_path": "/internal/site/v1/assistant/waiting",
+    "token_prefix": "dasc_",
+    "calls": {
+        "show": {
+            "method": "GET",
+            "path": "",
+            "body": null,
+            "answer": {"ok": true, "assistant": {"enabled": true, "revision": 1, "waiting": 1}}
+        },
+        "configure": {
+            "method": "POST",
+            "path": "/configure",
+            "body": {"action": "assistant.configure", "enabled": true, "revision": 2},
+            "answer": {"ok": true, "assistant": {"enabled": true, "revision": 2, "waiting": 1}}
+        },
+        "requests": {
+            "method": "GET",
+            "path": "/requests",
+            "body": null,
+            "answer": {"ok": true, "requests": [{"id": "01KD8Y3V5N7Q9S1T3W5X7Z9ABC", "status": "new", "waiting_since": "2026-12-26T09:00:00+00:00", "claims_used": 0, "claimed_until": null}]}
+        },
+        "claim": {
+            "method": "POST",
+            "path": "/claim",
+            "body": {"action": "assistant.claim", "request": "01KD8Y3V5N7Q9S1T3W5X7Z9ABC", "worker": "worker-one"},
+            "answer": {"ok": true, "claim": {"id": "01KD8Y4A6B8C0D2E4F6G8H0JKM", "request": "01KD8Y3V5N7Q9S1T3W5X7Z9ABC", "token": "dasc_EXAMPLEONLYEXAMPLEONLYEXAMPLEONLYEXAMPLEONLYEXAM", "expires_in": 900, "max_expires_in": 3600}}
+        },
+        "renew": {
+            "method": "POST",
+            "path": "/renew",
+            "body": {"action": "assistant.renew", "claim": "01KD8Y4A6B8C0D2E4F6G8H0JKM", "worker": "worker-one"},
+            "answer": {"ok": true, "claim": {"id": "01KD8Y4A6B8C0D2E4F6G8H0JKM", "expires_in": 900, "max_expires_in": 3600}}
+        },
+        "finish": {
+            "method": "POST",
+            "path": "/finish",
+            "body": {"action": "assistant.finish", "claim": "01KD8Y4A6B8C0D2E4F6G8H0JKM", "worker": "worker-one", "hand_over": false},
+            "answer": {"ok": true, "request": {"id": "01KD8Y3V5N7Q9S1T3W5X7Z9ABC", "status": "new"}}
+        }
+    },
+    "refusals": {
+        "assistant_disabled": {"status": 409, "answer": {"ok": false, "error": "assistant_disabled"}},
+        "request_unavailable": {"status": 409, "answer": {"ok": false, "error": "request_unavailable"}},
+        "already_claimed": {"status": 409, "answer": {"ok": false, "error": "already_claimed", "retry_after": 900}},
+        "attempts_exhausted": {"status": 409, "answer": {"ok": false, "error": "attempts_exhausted"}},
+        "daily_limit": {"status": 409, "answer": {"ok": false, "error": "daily_limit"}},
+        "claim_lost": {"status": 409, "answer": {"ok": false, "error": "claim_lost"}},
+        "stale_revision": {"status": 409, "answer": {"ok": false, "error": "stale_revision", "revision": 5}},
+        "validation_failed": {"status": 422, "answer": {"ok": false, "error": "validation_failed", "field": "worker"}}
+    },
+    "signal": {"action": "assistant.waiting"},
+    "health": {
+        "on": {"module_enabled": true, "assistant": {"enabled": true, "revision": 1, "waiting": 1}},
+        "module_off": {"module_enabled": false, "assistant": null}
+    }
+}

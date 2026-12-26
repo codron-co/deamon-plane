@@ -360,7 +360,9 @@ return [
             'after' => 'Sonra',
         ],
         'actions' => [
+            'site_assistant' => ['stopped' => 'Site asistanı bütün sitelerde durduruldu', 'resumed' => 'Site asistanı yeniden çalıştırıldı'],
             'site' => [
+                'assistant' => ['enabled' => 'Site asistanı açıldı', 'disabled' => 'Site asistanı kapatıldı'],
                 'app' => ['updated' => 'Mobil uygulama kaydı güncellendi'],
                 'created' => 'Site oluşturuldu',
                 'updated' => 'Site güncellendi',

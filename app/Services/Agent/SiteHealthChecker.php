@@ -6,6 +6,7 @@ use App\Enums\CmsPublishStatus;
 use App\Models\Site;
 use App\Services\Cloudflare\CloudflareHostname;
 use App\Services\Mail\SiteHealthMailNotifier;
+use App\Services\SiteAssistant\AssistantSwitch;
 use App\Services\Sites\SiteFilterVerdict;
 use App\Services\Sites\SiteIdentityPusher;
 use App\Services\Sites\ThemeDataVolume;
@@ -25,6 +26,7 @@ class SiteHealthChecker
         'site_name',
         'commerce',
         'theme_data',
+        'site_requests',
     ];
 
     public function __construct(
@@ -32,6 +34,7 @@ class SiteHealthChecker
         private readonly SiteHealthMailNotifier $mailNotifier,
         private readonly SiteIdentityPusher $identity,
         private readonly CoreThemeHealer $coreTheme,
+        private readonly AssistantSwitch $assistant,
     ) {}
 
     public function check(Site $site): AgentHealthResult
@@ -75,6 +78,7 @@ class SiteHealthChecker
             $this->identity->healFromHealth($site, $summary['site_name'] ?? null);
             $this->coreTheme->healFromHealth($site, $summary);
             ThemeDataVolume::fillFromHealth($site);
+            $this->assistant->healFromHealth($site);
         }
 
         $this->mailNotifier->afterHealthCheck($site->fresh() ?? $site, $result);
@@ -132,6 +136,7 @@ class SiteHealthChecker
             'entitlements',
             'usage',
             'theme_data',
+            'site_requests',
             'http_status',
         ];
 

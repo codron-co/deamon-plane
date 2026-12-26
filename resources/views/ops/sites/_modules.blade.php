@@ -6,6 +6,10 @@
         <h2 id="site-modules-heading">{{ __('site_modules.title') }} @include('ops.dashboard._hint', ['text' => __('site_modules.lede')])</h2>
     </div>
 
+    @can('ops.danger')
+        @include('ops.sites._assistant')
+    @endcan
+
     {{-- The CMS module catalog is loaded on first view of this tab (ops-lazy-panels.js), so the detail page never waits on the site agent. --}}
     <div data-lazy-panel data-lazy-url="{{ route('ops.sites.modules.panel', $site) }}" aria-live="polite" aria-busy="true">
         <article class="site-card">

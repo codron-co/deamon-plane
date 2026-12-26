@@ -5,6 +5,7 @@ use App\Http\Controllers\Mcp\McpController;
 use App\Http\Middleware\AuthenticateMcpToken;
 use App\Http\Middleware\ConvertOpsAjaxRedirect;
 use App\Http\Middleware\MailPortalHeaders;
+use App\Http\Middleware\RestrictGatewayHost;
 use App\Http\Middleware\RestrictMailPortalHost;
 use App\Http\Middleware\RestrictOpsByIp;
 use App\Http\Middleware\SetOpsLocale;
@@ -51,6 +52,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
             Route::prefix('internal/site/v1/seo-pro')
                 ->group(base_path('routes/internal-site-seo-pro.php'));
+
+            Route::prefix('internal/site/v1/assistant')
+                ->group(base_path('routes/internal-site-assistant.php'));
 
             Route::prefix('internal/site/v1/push')
                 ->group(base_path('routes/internal-site-push.php'));
@@ -99,7 +103,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         // mcp.codron.co: yalnız eklenti kapısının yolları; Plane'in geri kalanı bu alan adında 404.
-        $middleware->prepend(\App\Http\Middleware\RestrictGatewayHost::class);
+        $middleware->prepend(RestrictGatewayHost::class);
 
         // posta.codron.co: only the customer routes; the rest of Plane is 404 there.
         $middleware->prepend(RestrictMailPortalHost::class);

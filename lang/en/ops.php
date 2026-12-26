@@ -356,7 +356,9 @@ return [
             'after' => 'After',
         ],
         'actions' => [
+            'site_assistant' => ['stopped' => 'Site assistant stopped on all sites', 'resumed' => 'Site assistant running again'],
             'site' => [
+                'assistant' => ['enabled' => 'Site assistant switched on', 'disabled' => 'Site assistant switched off'],
                 'app' => ['updated' => 'Mobile app record updated'],
                 'created' => 'Site created',
                 'updated' => 'Site updated',

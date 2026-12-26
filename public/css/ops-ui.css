@@ -2504,6 +2504,18 @@ a.site-tag:hover {
     .site-switch-thumb { transition: none; }
 }
 
+/* Site detail: the assistant row above the modules; Settings: the stop for all sites. */
+.site-assistant {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+.site-assistant form { display: flex; flex: 0 0 auto; }
+.site-assistant-fleet { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.site-assistant-fleet .field-hint { margin: 0; }
+.site-assistant-fleet form { margin-left: auto; }
+
 /* Domain list: per-host "redirect to primary (301)" switch */
 [data-domain-list] .ops-ns-row { flex-wrap: wrap; }
 .site-domain-redirect { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }

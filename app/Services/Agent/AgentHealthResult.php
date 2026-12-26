@@ -91,6 +91,9 @@ final class AgentHealthResult
                 // CMS with the trusted agent IP list: how many entries and when Plane last set them.
                 // Its presence is the capability flag (Site::supportsTrustedIps()).
                 'trusted_ips' => self::trustedIps($payload['trusted_ips'] ?? null),
+                // CMS with the site assistant: switch and how many requests wait. Its presence is the
+                // capability flag (Site::reportedSiteRequests()).
+                'site_requests' => self::siteRequests($payload['site_requests'] ?? null),
                 // CMS with agent passes: capability marker only (Site::supportsAgentPass()).
                 'agent_pass' => is_array($payload['agent_pass'] ?? null) ? ['supported' => true] : null,
                 // CMS with site packages: presence is the capability flag (Site::supportsEntitlements()).
@@ -208,6 +211,26 @@ final class AgentHealthResult
         return [
             'count' => is_int($count) && $count >= 0 ? $count : 0,
             'updated_at' => self::nullableString($value['updated_at'] ?? null),
+        ];
+    }
+
+    /**
+     * @return array{module_enabled: bool, assistant: array{enabled: bool, revision: int, waiting: int}|null}|null
+     */
+    private static function siteRequests(mixed $value): ?array
+    {
+        if (! is_array($value)) {
+            return null;
+        }
+        $assistant = is_array($value['assistant'] ?? null) ? $value['assistant'] : null;
+
+        return [
+            'module_enabled' => ($value['module_enabled'] ?? false) === true,
+            'assistant' => $assistant === null ? null : [
+                'enabled' => ($assistant['enabled'] ?? false) === true,
+                'revision' => is_int($assistant['revision'] ?? null) ? max(0, $assistant['revision']) : 0,
+                'waiting' => is_int($assistant['waiting'] ?? null) ? max(0, $assistant['waiting']) : 0,
+            ],
         ];
     }
 

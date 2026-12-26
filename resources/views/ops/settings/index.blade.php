@@ -47,6 +47,10 @@
 
     @include('ops.settings.partials.automation')
 
+    @can('ops.danger')
+        @include('ops.settings.partials.site-assistant')
+    @endcan
+
     <section
         class="settings-panel"
         aria-labelledby="customer-defaults-heading"

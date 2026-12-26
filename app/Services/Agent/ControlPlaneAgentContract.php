@@ -27,6 +27,12 @@ final class ControlPlaneAgentContract
     /** CMS 1.2.27+: sets the site display name (`sites.name`) so a rename needs no env change or redeploy. */
     public const SITE_IDENTITY_PATH = '/internal/control/v1/site/identity';
 
+    /** CMS with `site_requests` in its health: switch, waiting requests and claims of the site assistant. */
+    public const SITE_ASSISTANT_PATH = '/internal/control/v1/assistant';
+
+    /** MCP endpoint of one site request; only the key of its claim opens it. */
+    public const SITE_ASSISTANT_MCP_PATH = '/mcp/admin/istek/';
+
     public const THEME_LIST_PATH = '/internal/control/v1/themes';
 
     public const THEME_INSTALL_PATH = '/internal/control/v1/themes/install';
