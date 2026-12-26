@@ -181,6 +181,7 @@ class Site extends Model
             'assistant_revision' => 'integer',
             'assistant_pushed_revision' => 'integer',
             'assistant_waiting_at' => 'datetime',
+            'assistant_retry_at' => 'datetime',
             'theme_data_fill_pending_at' => 'datetime',
             'theme_data_filled_at' => 'datetime',
             'health_unhealthy' => 'boolean',

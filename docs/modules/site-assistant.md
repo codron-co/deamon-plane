@@ -13,13 +13,13 @@ Super Admin only, off by default.
 
 `AssistantSwitch::allows()` = open for the site and not stopped, read from the database at every step. From the moment of a stop Plane asks for no key and extends none; each open site is told in its own job on the `critical` lane and ends the keys in use. A site that cannot be reached runs out by itself: a key lasts 15 minutes and only Plane can extend it.
 
-`sites.assistant_revision` grows with every change, so a late "on" never beats a newer "off" (the CMS refuses it; "off" is always taken). The health poll repairs differences. There is no MCP tool for the switch on purpose.
+`sites.assistant_revision` grows with every change, so a late "on" never beats a newer "off" (the CMS refuses it; "off" is always taken). The health poll repairs differences and confirms a push whose answer got lost. There is no MCP tool for the switch on purpose.
 
 Audit: `site.assistant.enabled`, `site.assistant.disabled`, `site_assistant.stopped`, `site_assistant.resumed`.
 
 ## How Plane learns that a request waits
 
-The CMS signals when the customer writes: `POST /internal/site/v1/assistant/waiting`, signed, no content. It sets `sites.assistant_waiting_at`. A lost signal is covered by the health poll that runs anyway (`site_requests.assistant.waiting`). Sites are not polled for requests: once a minute over 65 sites would be about 94,000 PHP requests a day on the shared host, nearly all empty.
+The CMS signals when the customer writes: `POST /internal/site/v1/assistant/waiting`, signed, no content. It sets `sites.assistant_waiting_at` and counts the signal; the mark is taken off only when no signal came while the site was asked. A site that does not answer is left out of `waitingSites()` for 1, 2, 4 … minutes (an hour at most), one through its claims of the day for an hour; a new signal ends the pause. A lost signal is covered by the health poll that runs anyway (`site_requests.assistant.waiting`). Sites are not polled for requests: once a minute over 65 sites would be about 94,000 PHP requests a day on the shared host, nearly all empty.
 
 ## For the worker
 
@@ -37,8 +37,8 @@ foreach ($queue->waitingSites() as $site) {                     // longest waiti
 - `$worker`: 8-64 characters `[A-Za-z0-9._-]`, new for every run. Repeat the same one when the answer of `claim` got lost: the same claim comes back with a new key.
 - `claim` lasts 15 minutes, `renew` extends it, 60 minutes at most (`lastsUntil`). Renew well before `expiresAt()`; it is computed on Plane's clock.
 - `submit_draft`, `ask_customer` and `hand_over` end the claim on the site. `finish` afterwards is harmless and returns the status.
-- `finish` with `handOver: true` gives the request to the team (spend limit reached, model error that repeats). Without it another worker may take it. After three claims without a result the site hands it over itself.
-- Limits per claim on the site: 60 calls a minute, 200 calls; 40 claims a day per site.
+- `finish` with `handOver: true` gives the request to the team (spend limit reached, model error that repeats), also when the time of the claim is up or the assistant was stopped. `data['handed_over']` is false when another worker took the request meanwhile or the customer wrote again. Without it another worker may take it. After three claims without a result the site hands it over itself.
+- Limits per claim on the site: 60 calls a minute, 200 calls (the claim ends with the last one); 40 claims a day per site.
 
 | `error` | Meaning |
 |---|---|
