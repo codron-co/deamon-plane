@@ -14,14 +14,21 @@ use App\Services\Sites\Runtime\PoolRuntime;
 use App\Services\Sites\Runtime\SiteRuntime;
 use App\Services\Sites\Runtime\SiteRuntimeException;
 use App\Services\Sites\Runtime\SiteRuntimes;
+use App\Services\Sites\Runtime\TenantRecord;
 use App\Services\Sites\Runtime\TenantRecordBuilder;
 use App\Services\Sites\Runtime\TenantRecordException;
 use App\Services\Sites\SiteLifecycleException;
 use Closure;
+use DateTimeImmutable;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use LogicException;
+use Monolog\Formatter\LineFormatter;
+use Monolog\Level;
+use Monolog\LogRecord;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\VarDumper\Cloner\VarCloner;
+use Symfony\Component\VarDumper\Dumper\CliDumper;
 
 class TenantRecordBuilderTest extends AppInstanceTestCase
 {
@@ -154,20 +161,57 @@ class TenantRecordBuilderTest extends AppInstanceTestCase
         $this->assertProblem('local_redis', fn () => app(TenantRecordBuilder::class)->preview($this->site('c')));
     }
 
-    public function test_secrets_stay_out_of_dumps_logs_and_queues(): void
+    /**
+     * @return array<string, array{0: Closure(TenantRecord): string}>
+     */
+    public static function dumps(): array
+    {
+        return [
+            'print_r' => [fn (TenantRecord $r): string => print_r($r, true)],
+            'var_dump' => [function (TenantRecord $r): string {
+                ob_start();
+                var_dump($r);
+
+                return (string) ob_get_clean();
+            }],
+            'var_export' => [fn (TenantRecord $r): string => var_export($r, true)],
+            'dump and dd' => [fn (TenantRecord $r): string => (string) (new CliDumper)->dump((new VarCloner)->cloneVar($r), true)],
+            'dump inside an array' => [fn (TenantRecord $r): string => (string) (new CliDumper)->dump((new VarCloner)->cloneVar(['x' => [$r]]), true)],
+            'json_encode' => [fn (TenantRecord $r): string => json_encode($r).json_encode($r->summary())],
+            'array cast' => [fn (TenantRecord $r): string => print_r((array) $r, true)],
+            'log context' => [fn (TenantRecord $r): string => (new LineFormatter)->format(new LogRecord(new DateTimeImmutable, 'x', Level::Info, 'x', ['record' => $r]))],
+        ];
+    }
+
+    #[DataProvider('dumps')]
+    public function test_a_dump_shows_no_secret(Closure $dump): void
+    {
+        $site = $this->tenant('beyaz');
+        $record = app(TenantRecordBuilder::class)->issue($site);
+        $this->assertStringContainsString(self::DB_PASSWORD, $record->toJson());
+
+        $seen = $dump($record);
+
+        $this->assertStringContainsString('beyaz', $seen);
+        foreach ([self::DB_PASSWORD, self::REDIS_PASSWORD, (string) $site->app_key_encrypted, (string) $site->agent_secret_encrypted] as $secret) {
+            $this->assertStringNotContainsString($secret, $seen);
+        }
+        $this->assertDatabaseCount('audit_logs', 0);
+    }
+
+    public function test_a_record_is_neither_serialized_nor_copied(): void
     {
         $record = app(TenantRecordBuilder::class)->issue($this->tenant('beyaz'));
 
-        $seen = print_r($record, true).json_encode($record).json_encode($record->summary());
-        ob_start();
-        var_dump($record);
-        $seen .= ob_get_clean();
-        $this->assertStringNotContainsString(self::DB_PASSWORD, $seen);
-        $this->assertStringNotContainsString(self::REDIS_PASSWORD, $seen);
-        $this->assertDatabaseCount('audit_logs', 0);
-
-        $this->expectException(LogicException::class);
-        serialize($record);
+        foreach ([fn () => serialize($record), fn () => serialize(['job' => $record]), fn () => clone $record] as $copy) {
+            try {
+                $copy();
+                $copied = true;
+            } catch (LogicException) {
+                $copied = false;
+            }
+            $this->assertFalse($copied);
+        }
     }
 
     /**

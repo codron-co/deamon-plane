@@ -4,17 +4,22 @@ namespace App\Services\Sites\Runtime;
 
 use App\Enums\TenantState;
 use LogicException;
+use WeakMap;
 
 /**
  * One tenant record of the shared pool (contract v1, docs/modules/app-instances.md).
  *
  * `env` holds the site's secrets in clear text. toJson() is the only way out, for the
- * transport; dumps show key names only, and the object cannot be serialized into a
+ * transport. The values are kept beside the object, not in a property: dump(), dd() and
+ * var_export() read private properties too. The object cannot be serialized into a
  * queue payload or a cache.
  */
-final readonly class TenantRecord
+final class TenantRecord
 {
     public const VERSION = 1;
+
+    /** @var WeakMap<self, array<string, string>>|null */
+    private static ?WeakMap $env = null;
 
     /**
      * @param  list<string>  $hosts
@@ -22,20 +27,23 @@ final readonly class TenantRecord
      * @param  array<string, string>  $env
      */
     public function __construct(
-        public string $slug,
-        public int $revision,
-        public TenantState $state,
-        public array $hosts,
-        public array $limits,
-        #[\SensitiveParameter] private array $env,
-    ) {}
+        public readonly string $slug,
+        public readonly int $revision,
+        public readonly TenantState $state,
+        public readonly array $hosts,
+        public readonly array $limits,
+        #[\SensitiveParameter] array $env,
+    ) {
+        self::$env ??= new WeakMap;
+        self::$env[$this] = $env;
+    }
 
     /**
      * @return list<string>
      */
     public function envKeys(): array
     {
-        return array_keys($this->env);
+        return array_keys($this->env());
     }
 
     /**
@@ -50,7 +58,7 @@ final readonly class TenantRecord
             'state' => $this->state->value,
             'hosts' => $this->hosts,
             'limits' => $this->limits,
-            'env' => $this->env,
+            'env' => $this->env(),
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 
@@ -86,5 +94,18 @@ final readonly class TenantRecord
     public function __serialize(): array
     {
         throw new LogicException('A tenant record holds secrets and must not be serialized.');
+    }
+
+    public function __clone()
+    {
+        throw new LogicException('A tenant record is not copied; build a new one.');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function env(): array
+    {
+        return self::$env[$this] ?? throw new LogicException('A tenant record without its env.');
     }
 }
