@@ -187,6 +187,7 @@ return [
     'errors' => [
         'app_pooled' => ':site ortak havuzda (:pool) çalışıyor. Bu işlem havuzdaki bütün siteleri etkilerdi, bu yüzden reddedildi; Coolify’ye istek gönderilmedi.',
         'app_is_pool' => 'Bu Coolify uygulaması ortak havuz (:pool). Tek bir site üzerinden değiştirilemez; Coolify’ye istek gönderilmedi.',
+        'deployment_owner_unknown' => 'Bu deploy (:deployment) bu siteye ait bir uygulamayla eşleştirilemedi; iptal edilmedi.',
         'app_shared' => 'Aynı Coolify uygulamasını birden fazla site kullanıyor (:sites). İşlem hepsini etkilerdi, bu yüzden reddedildi; Coolify’ye istek gönderilmedi. Önce ops:app-instances komutuyla çakışmayı giderin.',
         'app_taken' => 'Bu Coolify uygulaması zaten “:holder” kaydına ait (arşivliler dahil). Bir uygulama iki siteye bağlanamaz.',
         'pooled_site_has_app' => ':site ortak havuza (:pool) bağlıyken kendi Coolify uygulaması olamaz.',

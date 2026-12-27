@@ -635,7 +635,7 @@ class CoolifyClientTest extends TestCase
             ], 200),
         ]);
 
-        $this->client()->cancelDeployment('dep-1');
+        $this->client()->cancelDeployment('dep-1', 'app-1');
 
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
             && $request->url() === 'https://coolify.test/api/v1/deployments/dep-1/cancel');

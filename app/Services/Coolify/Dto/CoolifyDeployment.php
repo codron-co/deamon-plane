@@ -41,9 +41,12 @@ final class CoolifyDeployment
             uuid: $uuid,
             status: isset($payload['status']) ? (string) $payload['status'] : null,
             commit: isset($payload['commit']) ? (string) $payload['commit'] : (isset($payload['commit_sha']) ? (string) $payload['commit_sha'] : null),
-            applicationUuid: isset($payload['application_id'])
-                ? (string) $payload['application_id']
-                : (isset($payload['application_uuid']) ? (string) $payload['application_uuid'] : null),
+            // `application_id` is Coolify's numeric row id on a deployment; only older payloads put a uuid there.
+            applicationUuid: match (true) {
+                filled($payload['application_uuid'] ?? null) => (string) $payload['application_uuid'],
+                filled($payload['application_id'] ?? null) => (string) $payload['application_id'],
+                default => null,
+            },
             raw: $raw,
             message: $message,
             errors: $errors,

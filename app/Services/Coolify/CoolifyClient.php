@@ -420,9 +420,13 @@ class CoolifyClient
         return implode("\n", $parts);
     }
 
-    public function cancelDeployment(string $deploymentUuid): void
+    /**
+     * @param  string|null  $verifiedAppUuid  needed when Plane has no row for the deployment: the application
+     *                                        Coolify said it belongs to. A matching name is no proof.
+     */
+    public function cancelDeployment(string $deploymentUuid, ?string $verifiedAppUuid = null): void
     {
-        $this->request('POST', '/deployments/'.$this->assertUuid($deploymentUuid).'/cancel');
+        $this->request('POST', '/deployments/'.$this->assertUuid($deploymentUuid).'/cancel', deploymentOwner: $verifiedAppUuid);
     }
 
     /**
@@ -492,9 +496,9 @@ class CoolifyClient
      * @param  array<string, mixed>  $query
      * @param  array<string, mixed>|null  $body
      */
-    private function request(string $method, string $path, array $query = [], ?array $body = null): mixed
+    private function request(string $method, string $path, array $query = [], ?array $body = null, ?string $deploymentOwner = null): mixed
     {
-        app(CoolifyAppGuard::class)->assertRequest($method, $path, $query, $this->site);
+        app(CoolifyAppGuard::class)->assertRequest($method, $path, $query, $this->site, $deploymentOwner);
 
         $credentials = $this->credentials();
 

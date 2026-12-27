@@ -38,6 +38,14 @@ class SharedApplicationException extends CoolifyApiException implements HttpExce
         return new self((string) __('coolify.errors.app_shared', ['sites' => implode(', ', $names)]), self::STATUS);
     }
 
+    /**
+     * A cancel whose deployment could not be tied to the caller's own application.
+     */
+    public static function unknownDeployment(string $deploymentUuid): self
+    {
+        return new self((string) __('coolify.errors.deployment_owner_unknown', ['deployment' => $deploymentUuid]), self::STATUS);
+    }
+
     public static function notRecognised(string $method, string $path): self
     {
         return new self("Coolify write [{$method} {$path}] is unknown to CoolifyAppGuard and was refused.", self::STATUS);

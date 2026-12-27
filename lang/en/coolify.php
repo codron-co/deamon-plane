@@ -187,6 +187,7 @@ return [
     'errors' => [
         'app_pooled' => ':site runs in a shared pool (:pool). This would have affected every site in the pool, so it was refused; nothing was sent to Coolify.',
         'app_is_pool' => 'This Coolify application is a shared pool (:pool). It cannot be changed through one site; nothing was sent to Coolify.',
+        'deployment_owner_unknown' => 'This deployment (:deployment) could not be tied to this site\'s own application, so it was not cancelled.',
         'app_shared' => 'More than one site uses this Coolify application (:sites). This would have affected all of them, so it was refused; nothing was sent to Coolify. Resolve the overlap with ops:app-instances first.',
         'app_taken' => 'This Coolify application already belongs to “:holder” (archived sites count). One application cannot be attached to two sites.',
         'pooled_site_has_app' => ':site cannot have a Coolify application of its own while it is in a shared pool (:pool).',

@@ -278,9 +278,9 @@ class CoolifyApplicationService
         return $this->client->getApplicationLogs($uuid, $lines);
     }
 
-    public function cancelDeployment(string $deploymentUuid): void
+    public function cancelDeployment(string $deploymentUuid, ?string $verifiedAppUuid = null): void
     {
-        $this->client->cancelDeployment($deploymentUuid);
+        $this->client->cancelDeployment($deploymentUuid, $verifiedAppUuid);
     }
 
     /**

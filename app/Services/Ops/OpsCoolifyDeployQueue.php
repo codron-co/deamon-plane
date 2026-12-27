@@ -14,12 +14,16 @@ use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Coolify\CoolifyDeployGate;
 use App\Services\Coolify\CoolifyDeploymentSync;
 use App\Services\Coolify\Dto\CoolifyDeployment;
+use App\Services\Coolify\SharedApplicationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class OpsCoolifyDeployQueue
 {
+    /** Newest deployments of an application to look through; an open one is always among them. */
+    private const OWN_DEPLOYMENTS = 20;
+
     public function __construct(
         private readonly CoolifyDeploymentSync $sync,
     ) {}
@@ -543,7 +547,7 @@ class OpsCoolifyDeployQueue
         }
 
         try {
-            CoolifyApplicationService::forSite($site)->cancelDeployment($deploymentUuid);
+            CoolifyApplicationService::forSite($site)->cancelDeployment($deploymentUuid, (string) $site->coolify_app_uuid);
         } catch (CoolifyApiException $exception) {
             abort(422, trim($exception->getMessage()) !== '' ? $exception->getMessage() : __('ops.jobs.cancel_failed'));
         }
@@ -609,6 +613,8 @@ class OpsCoolifyDeployQueue
     }
 
     /**
+     * For showing a row only: a name proves nothing, see siteForRemoteUuid().
+     *
      * @param  Collection<string, Site>  $byUuid
      * @param  Collection<string, Site>  $byName
      */
@@ -670,6 +676,13 @@ class OpsCoolifyDeployQueue
         ];
     }
 
+    /**
+     * The site a deployment without a Plane row belongs to, for cancel and force start.
+     *
+     * Coolify's application uuid decides. A deployment usually carries only a numeric id
+     * and a name there; the name then says whose deployment list to ask Coolify for, and
+     * only a list that holds this deployment makes the site its owner.
+     */
     private function siteForRemoteUuid(string $deploymentUuid): ?Site
     {
         foreach (CoolifyConnection::query()->where('is_enabled', true)->get() as $connection) {
@@ -679,22 +692,53 @@ class OpsCoolifyDeployQueue
                 continue;
             }
 
-            // matchSite() falls back to the app name; a pool's deployment must not land on a site.
-            app(CoolifyAppGuard::class)->assertApplication((string) ($remote->applicationUuid ?? $remote->raw['application_uuid'] ?? ''));
+            $appUuid = trim((string) $remote->applicationUuid);
+            app(CoolifyAppGuard::class)->assertApplication($appUuid);
 
             $sites = Site::query()
                 ->whereNotNull('coolify_app_uuid')
+                ->where('coolify_app_uuid', '!=', '')
                 ->get(['id', 'name', 'slug', 'coolify_app_uuid', 'coolify_connection_id', 'channel']);
-            $byUuid = $sites->keyBy(static fn (Site $site): string => (string) $site->coolify_app_uuid);
-            $byName = $sites->keyBy(static fn (Site $site): string => mb_strtolower(trim((string) $site->name)));
 
-            $site = $this->matchSite($remote, $byUuid, $byName);
+            $site = $sites->firstWhere('coolify_app_uuid', $appUuid);
+            if (! $site instanceof Site && blank($remote->raw['application_uuid'] ?? null)) {
+                $site = $this->ownerAmongNamesakes($sites, $remote, $deploymentUuid);
+            }
+
             if ($site instanceof Site) {
                 // Before forceStartRemote() adds a deployment row for it.
                 app(CoolifyAppGuard::class)->assertSite($site);
             }
 
             return $site;
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  Collection<int, Site>  $sites
+     */
+    private function ownerAmongNamesakes(Collection $sites, CoolifyDeployment $remote, string $deploymentUuid): ?Site
+    {
+        $name = mb_strtolower(trim((string) ($remote->raw['application_name'] ?? '')));
+
+        foreach ($sites as $site) {
+            if ($name === '' || mb_strtolower(trim((string) $site->name)) !== $name) {
+                continue;
+            }
+
+            try {
+                $own = CoolifyApplicationService::forSite($site)->listAppDeployments((string) $site->coolify_app_uuid, 0, self::OWN_DEPLOYMENTS);
+            } catch (SharedApplicationException $exception) {
+                throw $exception;
+            } catch (CoolifyApiException) {
+                continue;
+            }
+
+            if ($own->contains(static fn (CoolifyDeployment $row): bool => $row->uuid === $deploymentUuid)) {
+                return $site;
+            }
         }
 
         return null;

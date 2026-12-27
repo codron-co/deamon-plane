@@ -82,10 +82,11 @@ class CoolifyAppGuard
 
     /**
      * @param  array<string, mixed>  $query
+     * @param  string|null  $deploymentOwner  uuid of the application a deployment in the path was found to belong to
      *
      * @throws SharedApplicationException
      */
-    public function assertRequest(string $method, string $path, array $query, ?Site $site): void
+    public function assertRequest(string $method, string $path, array $query, ?Site $site, ?string $deploymentOwner = null): void
     {
         if ($site instanceof Site) {
             $this->assertSite($site);
@@ -104,7 +105,7 @@ class CoolifyAppGuard
         }
 
         if ($segments[0] === 'deployments' && ($segments[2] ?? '') === 'cancel') {
-            $this->assertDeployment($segments[1], $site);
+            $this->assertDeployment($segments[1], $site, trim((string) $deploymentOwner));
 
             return;
         }
@@ -127,16 +128,43 @@ class CoolifyAppGuard
         throw $this->logged(SharedApplicationException::notRecognised($method, $path), []);
     }
 
-    private function assertDeployment(string $deploymentUuid, ?Site $site): void
+    /**
+     * The path names a deployment only. Its owner is the site of Plane's own row, or the
+     * application the caller proved with Coolify; without either the cancel is refused.
+     */
+    private function assertDeployment(string $deploymentUuid, ?Site $site, string $application): void
     {
-        $owners = Deployment::query()->where('coolify_deployment_uuid', $deploymentUuid)->pluck('site_id')->unique();
+        $owners = Site::withMail()->withTrashed()
+            ->whereIn('id', Deployment::query()->where('coolify_deployment_uuid', $deploymentUuid)->select('site_id'))
+            ->get();
 
-        foreach ($owners as $id) {
-            $owner = Site::withMail()->withTrashed()->find($id);
-            if ($owner instanceof Site && ! $owner->is($site)) {
-                $this->assertSite($owner);
-            }
+        $foreign = $site instanceof Site && (
+            $owners->contains(static fn (Site $owner): bool => ! $owner->is($site))
+            || ($application !== '' && ! in_array($application, $this->applicationsOf($site), true))
+        );
+
+        if ($foreign || ($owners->isEmpty() && $application === '')) {
+            throw $this->logged(SharedApplicationException::unknownDeployment($deploymentUuid), [
+                'coolify_deployment_uuid' => $deploymentUuid,
+                'site_id' => $site?->getKey(),
+            ]);
         }
+
+        foreach ($owners as $owner) {
+            $this->assertSite($owner);
+        }
+
+        if ($application !== '') {
+            $this->assertApplication($application, $site);
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function applicationsOf(Site $site): array
+    {
+        return $this->values(Site::withMail()->withTrashed()->toBase()->where('id', $site->getKey())->value('coolify_app_uuid'));
     }
 
     private function siteRefusal(Site $site): ?SharedApplicationException
