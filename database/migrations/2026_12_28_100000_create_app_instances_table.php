@@ -42,9 +42,13 @@ return new class extends Migration
             });
         }
 
-        if (! Schema::hasColumn('sites', 'tenant_revision')) {
-            Schema::table('sites', function (Blueprint $table): void {
-                $table->unsignedBigInteger('tenant_revision')->default(0);
+        if (! Schema::hasTable('tenant_revisions')) {
+            // Last record number per pool slug. Not on `sites`: a pool refuses a slug that
+            // comes back with a lower number, so it outlives the site row and a slug change.
+            Schema::create('tenant_revisions', function (Blueprint $table): void {
+                $table->string('slug', 32)->primary();
+                $table->unsignedBigInteger('revision')->default(0);
+                $table->timestamps();
             });
         }
 
@@ -53,11 +57,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (Schema::hasColumn('sites', 'tenant_revision')) {
-            Schema::table('sites', function (Blueprint $table): void {
-                $table->dropColumn('tenant_revision');
-            });
-        }
+        Schema::dropIfExists('tenant_revisions');
 
         if (Schema::hasColumn('sites', 'app_instance_id')) {
             Schema::table('sites', function (Blueprint $table): void {

@@ -10,6 +10,7 @@ use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Databases\SiteDatabasePlacement;
 use App\Services\Databases\SiteRedisPlacement;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
  * A site's tenant record for a shared pool, checked against contract v1
@@ -22,19 +23,25 @@ class TenantRecordBuilder
 
     private const ENV_KEY = '/\A[A-Z][A-Z0-9_]*\z/';
 
-    /** The pool decides these; a record that carries one is refused. */
-    private const POOL_KEYS = [
-        'DEAMON_TENANCY', 'DEAMON_TENANT', 'LARAVEL_STORAGE_PATH', 'APP_CONFIG_CACHE', 'APP_ROUTES_CACHE',
-        'APP_SERVICES_CACHE', 'APP_PACKAGES_CACHE', 'APP_EVENTS_CACHE', 'VIEW_COMPILED_PATH', 'PATH',
+    /** The pool sets these itself; a record that carries one is refused. */
+    private const POOL_KEY = '/\A(DEAMON_TENAN.*|DEAMON_POOL_.*|DEAMON_ENV_ENCODED|DEAMON_THEMES_PATH|LARAVEL_STORAGE_PATH'
+        .'|APP_(CONFIG|ROUTES|SERVICES|PACKAGES|EVENTS)_CACHE|APP_RUNNING_IN_CONSOLE|VIEW_COMPILED_PATH'
+        .'|BOT_SHIELD_PASS_KEY|BOT_SHIELD_NGINX_BINARY|PATH|HOME|USER|TMPDIR|LD_.*|PHP_.*)\z/';
+
+    /** One value for the whole pool, from its container: channel, Plane's hosts and the drivers. */
+    private const SHARED_KEYS = [
+        'DEAMON_CHANNEL', 'CONTROL_PLANE_HOST_ALLOWLIST', 'DB_CONNECTION', 'REDIS_CLIENT', 'QUEUE_CONNECTION', 'QUEUE_FAILED_DRIVER',
+        'CACHE_STORE', 'SESSION_DRIVER', 'BROADCAST_CONNECTION', 'FILESYSTEM_DISK', 'MAIL_MAILER', 'LOG_CHANNEL',
     ];
 
-    private const POOL_KEY_PREFIXES = ['LD_', 'PHP_'];
-
-    /** Without one of these the CMS starts broken or in the wrong place. */
+    /** Without one of these the pool refuses the record: a tenant would run on a neighbour's value. */
     private const REQUIRED = [
-        'APP_KEY', 'CONTROL_PLANE_AGENT_SECRET', 'DB_HOST', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD',
+        'APP_URL', 'APP_KEY', 'CONTROL_PLANE_AGENT_SECRET', 'DB_HOST', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD',
         'REDIS_HOST', 'REDIS_USERNAME', 'REDIS_PASSWORD', 'REDIS_PREFIX',
     ];
+
+    /** Least and most of each limit. */
+    private const LIMITS = ['web_children' => [1, 16], 'ops_children' => [1, 8], 'memory_mb' => [64, 1024]];
 
     /**
      * The record as it would be sent next. Claims no revision.
@@ -45,15 +52,13 @@ class TenantRecordBuilder
      */
     public function preview(Site $site, ?TenantState $state = null, #[\SensitiveParameter] array $settings = []): TenantRecord
     {
-        $revision = (int) Site::withTrashed()->toBase()->where('id', $site->getKey())->value('tenant_revision');
-
-        return $this->build($site, $revision + 1, $state, $settings);
+        return $this->build($site, $this->lastRevision((string) $site->slug) + 1, $state, $settings);
     }
 
     /**
-     * The record to send, with a revision no other record of this site has. The row
-     * lock makes a later issue() always see, and pass, the earlier number. A site
-     * without a valid record uses up none.
+     * The record to send, with a number no other record of this slug has: the row lock
+     * makes a later issue() always see, and pass, the earlier one. A site without a
+     * valid record uses up none.
      *
      * @param  array<string, string>  $settings
      *
@@ -63,13 +68,62 @@ class TenantRecordBuilder
     {
         return DB::transaction(function () use ($site, $state, $settings): TenantRecord {
             $locked = Site::withTrashed()->lockForUpdate()->findOrFail($site->getKey());
-            $revision = (int) $locked->getAttribute('tenant_revision') + 1;
-            $record = $this->build($locked, $revision, $state, $settings);
 
-            Site::withTrashed()->toBase()->where('id', $locked->getKey())->update(['tenant_revision' => $revision]);
-
-            return $record;
+            return $this->build($locked, $this->nextRevision((string) $locked->slug), $state, $settings);
         });
+    }
+
+    /**
+     * The tombstone as it would be sent next. Claims no revision.
+     *
+     * @throws TenantRecordException
+     */
+    public function previewRemoval(Site $site): TenantRecord
+    {
+        $slug = (string) $site->slug;
+        $this->assertSlug($slug);
+
+        return TenantRecord::removed($slug, $this->lastRevision($slug) + 1);
+    }
+
+    /**
+     * The tombstone to send. Takes a slug, not a site: the site may be gone by then, or
+     * carry another slug.
+     *
+     * @throws TenantRecordException
+     */
+    public function issueRemoval(string $slug): TenantRecord
+    {
+        return DB::transaction(fn (): TenantRecord => TenantRecord::removed($slug, $this->nextRevision($slug)));
+    }
+
+    private function lastRevision(string $slug): int
+    {
+        return (int) DB::table('tenant_revisions')->where('slug', $slug)->value('revision');
+    }
+
+    /**
+     * Inside a transaction: a rollback gives the number back.
+     */
+    private function nextRevision(string $slug): int
+    {
+        $this->assertSlug($slug);
+
+        DB::table('tenant_revisions')->insertOrIgnore(['slug' => $slug, 'revision' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        $revision = (int) DB::table('tenant_revisions')->where('slug', $slug)->lockForUpdate()->value('revision') + 1;
+        DB::table('tenant_revisions')->where('slug', $slug)->update(['revision' => $revision, 'updated_at' => now()]);
+
+        return $revision;
+    }
+
+    /**
+     * @throws TenantRecordException
+     */
+    private function assertSlug(string $slug): void
+    {
+        if (preg_match(TenantRecord::SLUG, $slug) !== 1) {
+            throw new TenantRecordException($slug, [(string) __('sites.runtime.problems.slug')]);
+        }
     }
 
     /**
@@ -77,6 +131,10 @@ class TenantRecordBuilder
      */
     private function build(Site $site, int $revision, ?TenantState $state, #[\SensitiveParameter] array $settings): TenantRecord
     {
+        if ($state === TenantState::Removed) {
+            throw new LogicException('Use issueRemoval() for a removed tenant.');
+        }
+
         $slug = (string) $site->slug;
         $problems = preg_match(TenantRecord::SLUG, $slug) === 1 ? [] : [(string) __('sites.runtime.problems.slug')];
 
@@ -91,8 +149,10 @@ class TenantRecordBuilder
             ...$this->envProblems($env, $settings),
         );
 
-        if (min($limits) < 1) {
-            $problems[] = (string) __('sites.runtime.problems.limits');
+        foreach (self::LIMITS as $name => [$min, $max]) {
+            if ($limits[$name] < $min || $limits[$name] > $max) {
+                $problems[] = (string) __('sites.runtime.problems.limits', ['limit' => $name, 'min' => $min, 'max' => $max]);
+            }
         }
 
         if ($problems !== []) {
@@ -202,29 +262,16 @@ class TenantRecordBuilder
             if (preg_match(self::ENV_KEY, $key) !== 1) {
                 // The name itself is input here and may be a pasted value.
                 $problems[] = (string) __('sites.runtime.problems.env_key');
-            } elseif ($this->belongsToPool($key)) {
+            } elseif (preg_match(self::POOL_KEY, $key) === 1) {
                 $problems[] = (string) __('sites.runtime.problems.env_pool', ['key' => $key]);
+            } elseif (in_array($key, self::SHARED_KEYS, true)) {
+                $problems[] = (string) __('sites.runtime.problems.env_shared', ['key' => $key]);
             } elseif (! is_string($value) || preg_match('/[\r\n\0]/', $value) === 1 || ! mb_check_encoding($value, 'UTF-8')) {
                 $problems[] = (string) __('sites.runtime.problems.env_value', ['key' => $key]);
             }
         }
 
         return $problems;
-    }
-
-    private function belongsToPool(string $key): bool
-    {
-        if (in_array($key, self::POOL_KEYS, true)) {
-            return true;
-        }
-
-        foreach (self::POOL_KEY_PREFIXES as $prefix) {
-            if (str_starts_with($key, $prefix)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

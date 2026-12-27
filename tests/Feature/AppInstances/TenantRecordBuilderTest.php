@@ -20,6 +20,7 @@ use App\Services\Sites\Runtime\TenantRecordException;
 use App\Services\Sites\SiteLifecycleException;
 use Closure;
 use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use LogicException;
@@ -27,6 +28,7 @@ use Monolog\Formatter\LineFormatter;
 use Monolog\Level;
 use Monolog\LogRecord;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionClassConstant;
 use Symfony\Component\VarDumper\Cloner\VarCloner;
 use Symfony\Component\VarDumper\Dumper\CliDumper;
 
@@ -69,7 +71,82 @@ class TenantRecordBuilderTest extends AppInstanceTestCase
 
         $site->forceFill(['slug' => 'Gecersiz_Slug'])->save();
         $this->assertProblem('slug', fn () => $builder->issue($site));
-        $this->assertSame(2, (int) $site->fresh()->tenant_revision);
+        $this->assertSame(['beyaz' => 2], DB::table('tenant_revisions')->pluck('revision', 'slug')->all());
+    }
+
+    public function test_the_counter_belongs_to_the_slug_and_outlives_the_site(): void
+    {
+        $builder = app(TenantRecordBuilder::class);
+        $first = $this->tenant('beyaz');
+        $builder->issue($first);
+        $builder->issue($first);
+
+        $first->forceFill(['slug' => 'kara'])->save();
+        $this->assertSame(1, $builder->issue($first)->revision);
+        $this->assertSame(3, $builder->issueRemoval('beyaz')->revision);
+
+        $first->forceDelete();
+        $this->assertSame(2, $builder->issueRemoval('kara')->revision);
+
+        $again = $this->tenant('kara');
+        $this->assertSame(3, $builder->preview($again)->revision);
+        $this->assertSame([3, 4], [$builder->issue($again)->revision, $builder->issue($again)->revision]);
+    }
+
+    public function test_a_removed_tenant_is_a_tombstone_without_settings(): void
+    {
+        $builder = app(TenantRecordBuilder::class);
+        // Nothing but the slug is needed: a broken site can be removed too.
+        $site = $this->site('beyaz', null, ['app_key_encrypted' => null]);
+
+        $this->assertSame('{"version":1,"slug":"beyaz","revision":1,"state":"removed"}', $builder->previewRemoval($site)->toJson());
+        $this->assertSame('{"version":1,"slug":"beyaz","revision":1,"state":"removed"}', $builder->issueRemoval('beyaz')->toJson());
+        $this->assertSame(['version', 'slug', 'revision', 'state'], array_keys($builder->previewRemoval($site)->summary()));
+        $this->assertProblem('slug', fn () => $builder->issueRemoval('Gecersiz_Slug'));
+
+        // A full record never says "removed".
+        $this->expectException(LogicException::class);
+        $builder->preview($this->tenant('kara'), TenantState::Removed);
+    }
+
+    public function test_deleting_a_pooled_site_asks_for_its_removal(): void
+    {
+        $site = $this->pooledSite('beyaz', ['app_key_encrypted' => null]);
+
+        // Any other record would fail on the missing key; a removal needs none.
+        try {
+            app(SiteRuntimes::class)->for($site)->delete($site);
+            $this->fail('Looked like a success.');
+        } catch (SiteRuntimeException $exception) {
+            $this->assertNotInstanceOf(TenantRecordException::class, $exception);
+        }
+    }
+
+    public function test_limits_outside_the_contract_are_refused(): void
+    {
+        $site = $this->tenant('beyaz');
+        $builder = app(TenantRecordBuilder::class);
+
+        foreach (['web_children' => [1, 16], 'ops_children' => [1, 8], 'memory_mb' => [64, 1024]] as $limit => [$min, $max]) {
+            $default = config('ops.pool.limits.'.$limit);
+            foreach ([$min, $max] as $edge) {
+                config()->set('ops.pool.limits.'.$limit, $edge);
+                $this->assertSame($edge, $builder->preview($site)->limits[$limit]);
+            }
+            foreach ([$min - 1, $max + 1] as $outside) {
+                config()->set('ops.pool.limits.'.$limit, $outside);
+                $this->assertStringContainsString($limit, $this->assertProblem('limits', fn () => $builder->preview($site))->getMessage());
+            }
+            config()->set('ops.pool.limits.'.$limit, $default);
+        }
+    }
+
+    public function test_every_required_key_is_checked(): void
+    {
+        $required = (new ReflectionClassConstant(TenantRecordBuilder::class, 'REQUIRED'))->getValue();
+
+        $this->assertEqualsCanonicalizing(['APP_URL', 'APP_KEY', 'CONTROL_PLANE_AGENT_SECRET', 'DB_HOST', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD',
+            'REDIS_HOST', 'REDIS_USERNAME', 'REDIS_PASSWORD', 'REDIS_PREFIX'], $required);
     }
 
     /**
@@ -132,7 +209,10 @@ class TenantRecordBuilderTest extends AppInstanceTestCase
         $this->assertContains('MAIL_FROM_NAME', $builder->preview($site, settings: ['MAIL_FROM_NAME' => 'Beyaz'])->envKeys());
 
         $bad = [
-            ...array_fill_keys(['DEAMON_TENANCY', 'DEAMON_TENANT', 'LARAVEL_STORAGE_PATH', 'APP_CONFIG_CACHE', 'APP_ROUTES_CACHE', 'APP_SERVICES_CACHE',
+            ...array_fill_keys(['DEAMON_CHANNEL', 'CONTROL_PLANE_HOST_ALLOWLIST', 'DB_CONNECTION', 'REDIS_CLIENT', 'QUEUE_CONNECTION', 'QUEUE_FAILED_DRIVER',
+                'CACHE_STORE', 'SESSION_DRIVER', 'BROADCAST_CONNECTION', 'FILESYSTEM_DISK', 'MAIL_MAILER', 'LOG_CHANNEL'], ['env_shared', 'gizli-deger']),
+            ...array_fill_keys(['DEAMON_TENANTS_ROOT', 'DEAMON_POOL_SCHEDULER', 'DEAMON_ENV_ENCODED', 'DEAMON_THEMES_PATH', 'APP_RUNNING_IN_CONSOLE',
+                'BOT_SHIELD_PASS_KEY', 'BOT_SHIELD_NGINX_BINARY', 'HOME', 'USER', 'TMPDIR', 'DEAMON_TENANCY', 'DEAMON_TENANT', 'LARAVEL_STORAGE_PATH', 'APP_CONFIG_CACHE', 'APP_ROUTES_CACHE', 'APP_SERVICES_CACHE',
                 'APP_PACKAGES_CACHE', 'APP_EVENTS_CACHE', 'VIEW_COMPILED_PATH', 'PATH', 'LD_PRELOAD', 'PHP_INI_SCAN_DIR'], ['env_pool', 'gizli-deger']),
             'APP_KEY' => ['env_owned', 'gizli-deger'],
             'kucuk' => ['env_key', 'gizli-deger'],

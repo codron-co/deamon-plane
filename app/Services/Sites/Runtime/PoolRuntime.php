@@ -62,8 +62,7 @@ final class PoolRuntime implements SiteRuntime
 
     public function delete(Site $site, ?User $actor = null, ?string $ip = null): void
     {
-        // Contract v1 has no "remove this tenant"; suspended is the last state it can express.
-        $this->send('delete', $this->desiredRecord($site, TenantState::Suspended));
+        $this->send('delete', $this->records->previewRemoval($site));
     }
 
     public function move(Site $site, AppInstance $target, ?User $actor = null, ?string $ip = null): void

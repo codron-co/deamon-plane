@@ -80,7 +80,7 @@ class AppInstanceBackfillTest extends AppInstanceTestCase
     private function rebuild(): array
     {
         Schema::withoutForeignKeyConstraints(fn () => $this->migration()->down());
-        $this->assertFalse(Schema::hasTable('app_instances'));
+        $this->assertFalse(Schema::hasTable('app_instances') || Schema::hasTable('tenant_revisions') || Schema::hasColumn('sites', 'tenant_revision'));
         $before = $this->siteRows();
         $this->migration()->up();
 
@@ -98,6 +98,6 @@ class AppInstanceBackfillTest extends AppInstanceTestCase
     private function siteRows(): array
     {
         return DB::table('sites')->orderBy('id')->get()
-            ->map(fn (object $row): array => array_diff_key((array) $row, ['app_instance_id' => 1, 'tenant_revision' => 1]))->all();
+            ->map(fn (object $row): array => array_diff_key((array) $row, ['app_instance_id' => 1]))->all();
     }
 }

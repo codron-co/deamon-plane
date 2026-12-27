@@ -18,6 +18,9 @@ enum TenantState: string
     /** 503, and the queue worker and scheduler stop too. */
     case Suspended = 'suspended';
 
+    /** The pool drops the tenant's settings and keeps the record as a tombstone; the data folder stays. */
+    case Removed = 'removed';
+
     /**
      * What a pool should do with a site in this Plane status. A site that Plane marks
      * `error` or `deploying` keeps serving, as its own container does today.
