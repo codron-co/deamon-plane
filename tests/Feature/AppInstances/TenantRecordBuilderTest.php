@@ -215,6 +215,8 @@ class TenantRecordBuilderTest extends AppInstanceTestCase
                 'BOT_SHIELD_PASS_KEY', 'BOT_SHIELD_NGINX_BINARY', 'HOME', 'USER', 'TMPDIR', 'DEAMON_TENANCY', 'DEAMON_TENANT', 'LARAVEL_STORAGE_PATH', 'APP_CONFIG_CACHE', 'APP_ROUTES_CACHE', 'APP_SERVICES_CACHE',
                 'APP_PACKAGES_CACHE', 'APP_EVENTS_CACHE', 'VIEW_COMPILED_PATH', 'PATH', 'LD_PRELOAD', 'PHP_INI_SCAN_DIR'], ['env_pool', 'gizli-deger']),
             'APP_KEY' => ['env_owned', 'gizli-deger'],
+            'DB_URL' => ['env_url', 'mysql://x:gizli-deger@baska/y'],
+            'REDIS_URL' => ['env_url', 'redis://x:gizli-deger@baska'],
             'kucuk' => ['env_key', 'gizli-deger'],
             'SATIR' => ['env_value', "gizli-deger\nPATH=/x"],
             'DONUS' => ['env_value', "gizli-deger\r"],

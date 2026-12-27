@@ -34,6 +34,9 @@ class TenantRecordBuilder
         'CACHE_STORE', 'SESSION_DRIVER', 'BROADCAST_CONNECTION', 'FILESYSTEM_DISK', 'MAIL_MAILER', 'LOG_CHANNEL',
     ];
 
+    /** Laravel lets these win over DB_* and REDIS_*: a site would land on another server or user. */
+    private const URL_KEYS = ['DB_URL', 'REDIS_URL'];
+
     /** Without one of these the pool refuses the record: a tenant would run on a neighbour's value. */
     private const REQUIRED = [
         'APP_URL', 'APP_KEY', 'CONTROL_PLANE_AGENT_SECRET', 'DB_HOST', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD',
@@ -264,6 +267,8 @@ class TenantRecordBuilder
                 $problems[] = (string) __('sites.runtime.problems.env_key');
             } elseif (preg_match(self::POOL_KEY, $key) === 1) {
                 $problems[] = (string) __('sites.runtime.problems.env_pool', ['key' => $key]);
+            } elseif (in_array($key, self::URL_KEYS, true)) {
+                $problems[] = (string) __('sites.runtime.problems.env_url', ['key' => $key]);
             } elseif (in_array($key, self::SHARED_KEYS, true)) {
                 $problems[] = (string) __('sites.runtime.problems.env_shared', ['key' => $key]);
             } elseif (! is_string($value) || preg_match('/[\r\n\0]/', $value) === 1 || ! mb_check_encoding($value, 'UTF-8')) {

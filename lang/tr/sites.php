@@ -1062,6 +1062,7 @@ return [
             'env_key' => 'Ayar anahtarı büyük harf, rakam ve alt çizgiden oluşmalı.',
             'env_pool' => ':key değerini havuz belirler.',
             'env_shared' => ':key bütün havuz için ortaktır; site kaydına yazılmaz.',
+            'env_url' => ':key verilemez; sitenin DB_* ve REDIS_* bağlantı ayarlarının önüne geçer.',
             'env_value' => ':key değeri satır sonu, NUL ya da bozuk karakter içeriyor.',
         ],
     ],

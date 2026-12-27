@@ -116,6 +116,7 @@ Never empty that table; rolling the migration back loses it. `{version, slug, re
   value for the whole pool (`DEAMON_CHANNEL`, `CONTROL_PLANE_HOST_ALLOWLIST` and the drivers:
   `DB_CONNECTION`, `REDIS_CLIENT`, `QUEUE_CONNECTION`, `QUEUE_FAILED_DRIVER`, `CACHE_STORE`,
   `SESSION_DRIVER`, `BROADCAST_CONNECTION`, `FILESYSTEM_DISK`, `MAIL_MAILER`, `LOG_CHANNEL`),
+  `DB_URL` and `REDIS_URL` (Laravel lets them override `DB_*` and `REDIS_*`),
   line breaks and NUL are refused. `REQUIRED` in the builder lists what may not be empty.
 
 Removing a tenant is its own short record, `{version, slug, revision, state: "removed"}`

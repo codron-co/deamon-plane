@@ -1061,6 +1061,7 @@ return [
             'env_key' => 'A setting key must be upper case letters, digits and underscores.',
             'env_pool' => 'The pool sets :key.',
             'env_shared' => ':key is one value for the whole pool; it is not written per site.',
+            'env_url' => ':key is not allowed; it would override the site\'s DB_* and REDIS_* connection.',
             'env_value' => 'The value of :key has a line break, NUL or broken character.',
         ],
     ],
