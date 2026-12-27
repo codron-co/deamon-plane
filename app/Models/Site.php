@@ -16,8 +16,10 @@ use App\Services\Agent\AgentHealthStatus;
 use App\Services\Agent\ControlPlaneAgentContract;
 use App\Services\AutomationMarket\AutomationMarket;
 use App\Services\Cloudflare\CloudflareHostname;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyDomainParser;
 use App\Services\Sites\SiteAppHealthReport;
+use App\Services\Sites\SiteAppOwnership;
 use App\Services\Sites\SiteFilterVerdict;
 use App\Support\IdentityMark;
 use Database\Factories\SiteFactory;
@@ -230,11 +232,20 @@ class Site extends Model
         // domains). Archive does not: the site keeps running and sending; restore needs nothing.
         static::deleting(function (Site $site): void {
             if ($site->isForceDeleting()) {
+                // The row is the only thing Plane has on a pooled site: without it the tenant,
+                // its schema and its files are left behind unseen.
+                if ($site->isPooled()) {
+                    app(CoolifyAppGuard::class)->assertSite($site);
+                }
                 RevokeComailSmtpPasswordsJob::dispatchForPurge($site);
                 if (! $site->isMailOnly()) {
                     app(AutomationMarket::class)->siteIsGoing($site);
                 }
             }
+        });
+
+        static::forceDeleted(function (Site $site): void {
+            app(SiteAppOwnership::class)->forget($site);
         });
 
         static::saving(function (Site $site): void {
@@ -269,6 +280,48 @@ class Site extends Model
                 SiteFilterVerdict::applyApp($site);
             }
         });
+    }
+
+    /**
+     * One Coolify application, one site: checked and mirrored onto `app_instances` in the
+     * same transaction. In save() and not in an event, so saveQuietly() cannot skip it.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    public function save(array $options = []): bool
+    {
+        $ownership = app(SiteAppOwnership::class);
+        if (! $ownership->touches($this)) {
+            return parent::save($options);
+        }
+
+        return $this->getConnection()->transaction(function () use ($ownership, $options): bool {
+            $ownership->assertAllowed($this);
+            $saved = parent::save($options);
+            if ($saved) {
+                $ownership->sync($this);
+            }
+
+            return $saved;
+        });
+    }
+
+    /**
+     * Where the site runs: its own Coolify application or a pool.
+     *
+     * @return BelongsTo<AppInstance, $this>
+     */
+    public function appInstance(): BelongsTo
+    {
+        return $this->belongsTo(AppInstance::class);
+    }
+
+    /**
+     * The site runs in a shared pool and has no Coolify application of its own.
+     */
+    public function isPooled(): bool
+    {
+        return $this->appInstance?->isPool() ?? false;
     }
 
     /**

@@ -6,12 +6,15 @@ use App\Services\Coolify\CoolifyApiException;
 use App\Services\Coolify\CoolifyClient;
 use App\Services\Coolify\CoolifyCredentials;
 use App\Services\Coolify\CoolifyRateGuard;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
 class CoolifyClientRateLimitTest extends TestCase
 {
+    use RefreshDatabase;
+
     private const TOKEN = 'test-coolify-token';
 
     private const BASE = 'https://coolify.test';

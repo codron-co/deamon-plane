@@ -2,6 +2,7 @@
 
 namespace App\Services\Coolify;
 
+use App\Models\Site;
 use App\Services\Coolify\Dto\CoolifyApplication;
 use App\Services\Coolify\Dto\CoolifyDeployment;
 use App\Services\Coolify\Dto\CoolifyDeployResult;
@@ -23,8 +24,16 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use InvalidArgumentException;
 
+/**
+ * The only class that talks to the Coolify API. Every call passes request(), which
+ * asks CoolifyAppGuard first: an application more than one site depends on is refused
+ * before anything is sent.
+ */
 class CoolifyClient
 {
+    /** The site this client acts for (forSite). Not a constructor argument: the container would inject an empty Site. */
+    private ?Site $site = null;
+
     public function __construct(
         private readonly ?CoolifyCredentials $credentials = null,
     ) {}
@@ -32,6 +41,28 @@ class CoolifyClient
     public function credentials(): CoolifyCredentials
     {
         return $this->credentials ?? CoolifyCredentials::resolve();
+    }
+
+    /**
+     * The same client, acting for one site: it answers for a pooled or shared site
+     * with SharedApplicationException on every call, reads included.
+     */
+    public function forSite(Site $site): static
+    {
+        $bound = clone $this;
+        $bound->site = $site;
+
+        return $bound;
+    }
+
+    /**
+     * For a flow that reads the application before it writes: refuse before the read.
+     *
+     * @throws SharedApplicationException
+     */
+    public function assertMayWrite(string $uuid): void
+    {
+        app(CoolifyAppGuard::class)->assertApplication($uuid, $this->site);
     }
 
     /**
@@ -243,6 +274,8 @@ class CoolifyClient
 
         // Coolify 4.3 has no per-service env field; $service is call-site intent only.
         unset($service);
+
+        $this->assertMayWrite($uuid);
 
         $existing = $this->listEnvs($uuid)->first(
             static fn (CoolifyEnvironmentVariable $env): bool => $env->key === $key,
@@ -461,6 +494,8 @@ class CoolifyClient
      */
     private function request(string $method, string $path, array $query = [], ?array $body = null): mixed
     {
+        app(CoolifyAppGuard::class)->assertRequest($method, $path, $query, $this->site);
+
         $credentials = $this->credentials();
 
         if ($credentials->baseUrl === '') {

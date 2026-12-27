@@ -32,19 +32,30 @@ class CoolifyApplicationService
         private readonly CoolifyClient $client,
     ) {}
 
-    public static function forConnection(CoolifyConnection $connection): self
+    /**
+     * Work done for one site passes that site, so CoolifyAppGuard can refuse a pooled
+     * or shared one. Without it only the application in each write is checked.
+     */
+    public static function forConnection(CoolifyConnection $connection, ?Site $site = null): self
     {
-        return new self(new CoolifyClient($connection->credentials()));
+        $service = new self(new CoolifyClient($connection->credentials()));
+
+        return $site instanceof Site ? $service->actingFor($site) : $service;
+    }
+
+    public function actingFor(Site $site): self
+    {
+        return new self($this->client->forSite($site));
     }
 
     public static function forSite(Site $site): self
     {
         $site->loadMissing('coolifyConnection');
         if ($site->coolifyConnection instanceof CoolifyConnection) {
-            return self::forConnection($site->coolifyConnection);
+            return self::forConnection($site->coolifyConnection, $site);
         }
 
-        return new self(new CoolifyClient(CoolifyCredentials::resolve()));
+        return (new self(new CoolifyClient(CoolifyCredentials::resolve())))->actingFor($site);
     }
 
     public function client(): CoolifyClient
@@ -188,6 +199,8 @@ class CoolifyApplicationService
      */
     public function setDomains(string $uuid, string|array $fqdn, bool $forceDomainOverride = false, ?CoolifyApplication $app = null, array $redirectHosts = []): CoolifyApplication
     {
+        $this->client->assertMayWrite($uuid);
+
         if (! $app instanceof CoolifyApplication) {
             try {
                 $app = $this->client->getApp($uuid);
@@ -288,6 +301,7 @@ class CoolifyApplicationService
 
     public function deploy(string $uuid, bool $force = false): CoolifyDeployResult
     {
+        $this->client->assertMayWrite($uuid);
         $this->assertDeployGate($uuid);
         $this->syncSiteEnv($uuid);
         $this->bindComposeDomainsIfMissing($uuid);

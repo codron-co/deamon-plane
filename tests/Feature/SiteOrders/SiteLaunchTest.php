@@ -59,7 +59,7 @@ class SiteLaunchTest extends SiteOrderTestCase
                 match ($this->build) {
                     'refused' => throw new SiteProvisionException('Coolify bağlantısı yok.'),
                     'crash' => throw new RuntimeException('worker killed'),
-                    default => $site->forceFill(['status' => SiteStatus::from($this->build), 'coolify_app_uuid' => 'app-1'])->save(),
+                    default => $site->forceFill(['status' => SiteStatus::from($this->build), 'coolify_app_uuid' => 'app-'.$site->id])->save(),
                 };
             });
         });

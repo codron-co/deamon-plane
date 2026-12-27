@@ -162,13 +162,13 @@ class SiteTest extends TestCase
 
         $active = Site::factory()->create([
             'status' => SiteStatus::Active,
-            'coolify_app_uuid' => 'app-1',
+            'coolify_app_uuid' => 'app-2',
         ]);
         $this->assertTrue($active->canSwitchChannel());
 
         $deploying = Site::factory()->create([
             'status' => SiteStatus::Deploying,
-            'coolify_app_uuid' => 'app-1',
+            'coolify_app_uuid' => 'app-3',
         ]);
         $this->assertFalse($deploying->canSwitchChannel());
 
@@ -183,14 +183,14 @@ class SiteTest extends TestCase
     {
         $active = Site::factory()->create([
             'status' => SiteStatus::Active,
-            'coolify_app_uuid' => 'app-1',
+            'coolify_app_uuid' => 'app-4',
         ]);
         $this->assertTrue($active->canStopCoolify());
         $this->assertFalse($active->canStartCoolify());
 
         $stopped = Site::factory()->create([
             'status' => SiteStatus::Stopped,
-            'coolify_app_uuid' => 'app-1',
+            'coolify_app_uuid' => 'app-5',
         ]);
         $this->assertTrue($stopped->canStartCoolify());
         $this->assertFalse($stopped->canStopCoolify());

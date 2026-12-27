@@ -66,7 +66,7 @@ class AgentSecretFleetTest extends TestCase
     public function test_the_card_counts_equal_the_filtered_row_counts(): void
     {
         $this->missingSite('Yok Bir');
-        $this->missingSite('Yok İki');
+        $this->missingSite('Yok İki', 'coolify-app-missing-2');
         $this->unverifiedSite('Bekleyen');
         $this->verifiedSite('Hazır');
         Site::factory()->count(2)->withSecrets()->create([

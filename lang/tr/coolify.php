@@ -185,6 +185,11 @@ return [
         'label' => 'Kes',
     ],
     'errors' => [
+        'app_pooled' => ':site ortak havuzda (:pool) çalışıyor. Bu işlem havuzdaki bütün siteleri etkilerdi, bu yüzden reddedildi; Coolify’ye istek gönderilmedi.',
+        'app_is_pool' => 'Bu Coolify uygulaması ortak havuz (:pool). Tek bir site üzerinden değiştirilemez; Coolify’ye istek gönderilmedi.',
+        'app_shared' => 'Aynı Coolify uygulamasını birden fazla site kullanıyor (:sites). İşlem hepsini etkilerdi, bu yüzden reddedildi; Coolify’ye istek gönderilmedi. Önce ops:app-instances komutuyla çakışmayı giderin.',
+        'app_taken' => 'Bu Coolify uygulaması zaten “:holder” kaydına ait (arşivliler dahil). Bir uygulama iki siteye bağlanamaz.',
+        'pooled_site_has_app' => ':site ortak havuza (:pool) bağlıyken kendi Coolify uygulaması olamaz.',
         'destination_invalid' => 'Destination UUID yalnız harf, rakam, - ve _ içerebilir.',
         'rate_limited' => 'Coolify istek sınırına takıldı (429). İşlem otomatik yavaşlatıldı; birkaç saniye sonra tekrar deneyin.',
         'rate_limited_deploy' => 'Coolify istek sınırı nedeniyle deploy durumu okunamadı. Deploy Coolify’de sürüyor olabilir — Sync ile durumu tazeleyin.',

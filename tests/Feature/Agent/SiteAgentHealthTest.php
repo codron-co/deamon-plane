@@ -212,6 +212,7 @@ class SiteAgentHealthTest extends TestCase
             'slug' => 'other',
             'primary_domain' => 'other.example.test',
             'agent_base_url' => 'https://other.example.test',
+            'coolify_app_uuid' => 'coolify-app-2',
         ]);
 
         (new DispatchSiteHealthChecksJob)->handle();

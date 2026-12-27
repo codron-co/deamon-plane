@@ -7,6 +7,7 @@ use App\Services\Coolify\CoolifyClient;
 use App\Services\Coolify\CoolifyCredentials;
 use App\Services\Coolify\Dto\CoolifyApplication;
 use App\Services\Coolify\Dto\CreateComposeAppRequest;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
@@ -14,6 +15,8 @@ use Tests\TestCase;
 
 class CoolifyClientTest extends TestCase
 {
+    use RefreshDatabase;
+
     private const TOKEN = 'test-coolify-token';
 
     private const BASE = 'https://coolify.test';
