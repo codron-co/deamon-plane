@@ -4,6 +4,8 @@ Task 2 client for Deamon Plane. Spike lock: [Coolify spike notes](../plans/2026-
 
 Ops inventory (N connections, allowlists, site dropdowns): this page + [ops-sites.md](ops-sites.md).
 
+Every request passes `CoolifyAppGuard`: an application more than one site depends on is refused before any HTTP. Work done for a site uses `forSite()` or `forConnection($connection, $site)`. See [app-instances.md](app-instances.md).
+
 ## Classes
 
 | Class | Role |
