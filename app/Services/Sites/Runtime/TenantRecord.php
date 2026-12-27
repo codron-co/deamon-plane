@@ -18,6 +18,8 @@ final class TenantRecord
 {
     public const VERSION = 1;
 
+    public const SLUG = '/\A[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?\z/';
+
     /** @var WeakMap<self, array<string, string>>|null */
     private static ?WeakMap $env = null;
 

@@ -18,8 +18,6 @@ use Illuminate\Support\Facades\DB;
  */
 class TenantRecordBuilder
 {
-    private const SLUG = '/\A[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?\z/';
-
     private const HOST = '/\A(?=.{4,253}\z)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\z/';
 
     private const ENV_KEY = '/\A[A-Z][A-Z0-9_]*\z/';
@@ -80,7 +78,7 @@ class TenantRecordBuilder
     private function build(Site $site, int $revision, ?TenantState $state, #[\SensitiveParameter] array $settings): TenantRecord
     {
         $slug = (string) $site->slug;
-        $problems = preg_match(self::SLUG, $slug) === 1 ? [] : [(string) __('sites.runtime.problems.slug')];
+        $problems = preg_match(TenantRecord::SLUG, $slug) === 1 ? [] : [(string) __('sites.runtime.problems.slug')];
 
         $hosts = $this->hosts($site);
         $limits = $this->limits();

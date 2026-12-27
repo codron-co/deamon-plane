@@ -6,9 +6,9 @@ use App\Enums\AppInstanceKind;
 use App\Models\AppInstance;
 use App\Models\Site;
 use App\Services\Sites\SiteAppOwnership;
+use App\Services\Sites\SiteAppOwnershipException;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Pools, and what is wrong with the site ↔ application records.
@@ -33,8 +33,12 @@ class AppInstancesCommand extends Command
         }
 
         if ($this->option('repair')) {
-            foreach (Site::withTrashed()->lazyById(200) as $site) {
-                DB::transaction(static fn () => $ownership->sync($site));
+            try {
+                $ownership->repair();
+            } catch (SiteAppOwnershipException $exception) {
+                $this->error('REPAIR stopped, nothing was changed: '.$exception->getMessage());
+
+                return self::FAILURE;
             }
         }
 
@@ -47,12 +51,23 @@ class AppInstancesCommand extends Command
             $this->error('SHARED '.$uuid.' '.$sites->map(static fn (Site $site): string => $site->slug.($site->trashed() ? ' (archived)' : ''))->implode(', '));
         }
 
+        // A site on a pool's application is in no SHARED line when it is the only site there.
+        $conflicts = AppInstance::query()->whereNotNull('conflict_uuid')->whereNotIn('conflict_uuid', $shared->keys())->orderBy('name')->get();
+        foreach ($conflicts as $instance) {
+            $this->error("CONFLICT {$instance->name} {$instance->conflict_uuid}");
+        }
+
+        $drift = $ownership->drift();
+        foreach ($drift as $row) {
+            $this->error("DRIFT {$row['name']} site={$row['site']} record={$row['record']}");
+        }
+
         $missing = Site::withTrashed()->whereNull('app_instance_id')->count();
         if ($missing > 0) {
             $this->error("MISSING {$missing} site(s) without a record; run with --repair");
         }
 
-        if ($shared->isEmpty() && $missing === 0) {
+        if ($shared->isEmpty() && $conflicts->isEmpty() && $drift === [] && $missing === 0) {
             $this->line('OK every site has its own record and application');
 
             return self::SUCCESS;

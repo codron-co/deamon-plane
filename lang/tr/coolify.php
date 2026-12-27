@@ -190,6 +190,7 @@ return [
         'deployment_owner_unknown' => 'Bu deploy (:deployment) bu siteye ait bir uygulamayla eşleştirilemedi; iptal edilmedi.',
         'app_shared' => 'Aynı Coolify uygulamasını birden fazla site kullanıyor (:sites). İşlem hepsini etkilerdi, bu yüzden reddedildi; Coolify’ye istek gönderilmedi. Önce ops:app-instances komutuyla çakışmayı giderin.',
         'app_taken' => 'Bu Coolify uygulaması zaten “:holder” kaydına ait (arşivliler dahil). Bir uygulama iki siteye bağlanamaz.',
+        'pool_slug' => '“:site” ortak havuza (:pool) bağlanamaz: slug yalnız küçük harf, rakam ve tire içerebilir, en çok 32 karakter olabilir. Site kendi uygulamasında kalmalı.',
         'pooled_site_has_app' => ':site ortak havuza (:pool) bağlıyken kendi Coolify uygulaması olamaz.',
         'destination_invalid' => 'Destination UUID yalnız harf, rakam, - ve _ içerebilir.',
         'rate_limited' => 'Coolify istek sınırına takıldı (429). İşlem otomatik yavaşlatıldı; birkaç saniye sonra tekrar deneyin.',

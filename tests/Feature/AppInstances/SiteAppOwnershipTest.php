@@ -9,6 +9,7 @@ use App\Models\Site;
 use App\Services\Coolify\SharedApplicationException;
 use App\Services\Sites\SiteAppOwnershipException;
 use Closure;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 class SiteAppOwnershipTest extends AppInstanceTestCase
@@ -122,6 +123,105 @@ class SiteAppOwnershipTest extends AppInstanceTestCase
         $this->assertNull($two->fresh()->coolify_app_uuid);
         $this->artisan('ops:app-guard', ['site' => 'bir'])->assertExitCode(0);
         Http::assertNothingSent();
+    }
+
+    public function test_a_mail_customer_loaded_without_its_kind_gets_no_record(): void
+    {
+        $mail = Site::factory()->mailOnly()->create(['slug' => 'posta']);
+
+        Site::withMail()->whereKey($mail->id)->first(['id', 'slug'])->forceFill(['slug' => 'posta-iki'])->save();
+
+        $this->assertDatabaseHas('sites', ['id' => $mail->id, 'slug' => 'posta-iki', 'app_instance_id' => null]);
+        $this->assertDatabaseCount('app_instances', 0);
+    }
+
+    public function test_the_list_shows_records_that_no_longer_match_their_site(): void
+    {
+        $one = $this->site('bir', 'app-1');
+        $this->site('iki', 'app-2');
+        $this->artisan('ops:app-instances')->expectsOutputToContain('OK')->assertExitCode(0);
+
+        DB::table('sites')->where('id', $one->id)->update(['coolify_app_uuid' => 'app-9']);
+
+        $this->artisan('ops:app-instances')->expectsOutputToContain('DRIFT bir site=app-9 record=app-1')->assertExitCode(1);
+        $this->assertSame('app-1', $one->appInstance->fresh()->coolify_uuid);
+    }
+
+    public function test_repair_does_not_depend_on_the_order_of_the_sites(): void
+    {
+        // Every record holds the uuid the next site has now, in both id orders.
+        $sites = [$this->site('bir', 'app-1'), $this->site('iki', 'app-2'), $this->site('uc', 'app-3')];
+        foreach ([['app-2', 'app-3', 'app-1'], ['app-3', 'app-1', 'app-2']] as $uuids) {
+            DB::table('sites')->update(['coolify_app_uuid' => null]);
+            foreach ($sites as $i => $site) {
+                DB::table('sites')->where('id', $site->id)->update(['coolify_app_uuid' => $uuids[$i]]);
+            }
+
+            $this->artisan('ops:app-instances', ['--repair' => true])->assertExitCode(0);
+
+            $this->assertSame($uuids, array_map(fn (Site $site): ?string => $site->appInstance->fresh()->coolify_uuid, $sites));
+        }
+    }
+
+    public function test_repair_takes_a_uuid_off_a_record_no_site_uses(): void
+    {
+        $site = $this->site('bir');
+        AppInstance::factory()->create(['name' => 'eski', 'coolify_uuid' => 'app-1']);
+        DB::table('sites')->where('id', $site->id)->update(['coolify_app_uuid' => 'app-1']);
+
+        $this->artisan('ops:app-instances')->expectsOutputToContain('DRIFT eski site=- record=app-1')->assertExitCode(1);
+        $this->artisan('ops:app-instances', ['--repair' => true])->assertExitCode(0);
+
+        $this->assertSame('app-1', $site->appInstance->fresh()->coolify_uuid);
+    }
+
+    public function test_repair_never_takes_an_application_from_a_pool(): void
+    {
+        $pooled = $this->pooledSite();
+        $site = $this->site('bir', 'app-1');
+        DB::table('sites')->where('id', $site->id)->update(['coolify_app_uuid' => self::POOL_APP]);
+        DB::table('sites')->where('id', $pooled->id)->update(['coolify_app_uuid' => 'app-5']);
+
+        $this->artisan('ops:app-instances', ['--repair' => true])
+            ->expectsOutputToContain('DRIFT havuz site=app-5 record=pool:'.self::POOL_APP)
+            ->expectsOutputToContain('CONFLICT bir '.self::POOL_APP)
+            ->assertExitCode(1);
+
+        $this->assertSame(self::POOL_APP, $pooled->appInstance->fresh()->coolify_uuid);
+        $own = $site->appInstance->fresh();
+        $this->assertSame([null, self::POOL_APP, AppInstanceStatus::Conflict], [$own->coolify_uuid, $own->conflict_uuid, $own->status]);
+    }
+
+    public function test_a_repair_that_fails_leaves_everything_as_it_was(): void
+    {
+        $one = $this->site('bir', 'app-1');
+        $two = $this->site('iki', 'app-2');
+        DB::table('sites')->where('id', $one->id)->update(['coolify_app_uuid' => 'app-9']);
+        $calls = 0;
+        AppInstance::saving(function () use (&$calls): void {
+            throw_if(++$calls === 2, new SiteAppOwnershipException('stopped'));
+        });
+
+        $this->artisan('ops:app-instances', ['--repair' => true])->expectsOutputToContain('stopped')->assertExitCode(1);
+
+        $this->assertSame(['app-1', 'app-2'], [$one->appInstance->fresh()->coolify_uuid, $two->appInstance->fresh()->coolify_uuid]);
+    }
+
+    public function test_a_slug_the_pool_would_refuse_keeps_the_site_out(): void
+    {
+        $pool = $this->pooledSite()->app_instance_id;
+        $long = $this->site(str_repeat('a', 33));
+        $this->assertDenied(fn () => $long->forceFill(['app_instance_id' => $pool])->save());
+        $this->assertNotSame($pool, $long->fresh()->app_instance_id);
+
+        $fits = $this->site(str_repeat('b', 32));
+        $own = $fits->app_instance_id;
+        $fits->forceFill(['app_instance_id' => $pool])->save();
+        $this->assertDenied(fn () => $fits->forceFill(['slug' => str_repeat('b', 33)])->save());
+
+        // Its own application takes any slug.
+        $fits->refresh()->forceFill(['app_instance_id' => $own, 'slug' => str_repeat('b', 40)])->save();
+        $this->assertSame(str_repeat('b', 40), $fits->fresh()->slug);
     }
 
     private function assertDenied(Closure $call): void
