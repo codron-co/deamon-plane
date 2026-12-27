@@ -16,6 +16,18 @@ return [
 
     'locales' => ['en', 'tr'],
 
+    /*
+    | Shared pool (docs/modules/app-instances.md): php-fpm children and PHP memory limit
+    | of one site, written into its tenant record.
+    */
+    'pool' => [
+        'limits' => [
+            'web_children' => (int) env('DEAMON_POOL_WEB_CHILDREN', 4),
+            'ops_children' => (int) env('DEAMON_POOL_OPS_CHILDREN', 2),
+            'memory_mb' => (int) env('DEAMON_POOL_MEMORY_MB', 256),
+        ],
+    ],
+
     'channel_switch' => [
         'main_minimum_version' => env('DEAMON_MAIN_MINIMUM_VERSION'),
         'downgrade_requires_confirm' => [

@@ -1,0 +1,275 @@
+<?php
+
+namespace Tests\Feature\AppInstances;
+
+use App\Enums\AppInstanceKind;
+use App\Enums\SiteStatus;
+use App\Enums\TenantState;
+use App\Models\AppInstance;
+use App\Models\DatabaseServer;
+use App\Models\RedisServer;
+use App\Models\Site;
+use App\Services\Sites\Runtime\DedicatedRuntime;
+use App\Services\Sites\Runtime\PoolRuntime;
+use App\Services\Sites\Runtime\SiteRuntime;
+use App\Services\Sites\Runtime\SiteRuntimeException;
+use App\Services\Sites\Runtime\SiteRuntimes;
+use App\Services\Sites\Runtime\TenantRecordBuilder;
+use App\Services\Sites\Runtime\TenantRecordException;
+use App\Services\Sites\SiteLifecycleException;
+use Closure;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+class TenantRecordBuilderTest extends AppInstanceTestCase
+{
+    private const DB_PASSWORD = 'db-pass-never-show';
+
+    private const REDIS_PASSWORD = 'redis-pass-never-show';
+
+    public function test_the_record_has_the_shape_of_contract_v1(): void
+    {
+        $site = $this->tenant('beyaz');
+
+        $record = json_decode(app(TenantRecordBuilder::class)->preview($site)->toJson(), true);
+
+        $this->assertSame(['version', 'slug', 'revision', 'state', 'hosts', 'limits', 'env'], array_keys($record));
+        $this->assertSame([1, 'beyaz', 1, 'active'], [$record['version'], $record['slug'], $record['revision'], $record['state']]);
+        $this->assertSame('beyaz.example.test', $record['hosts'][0]);
+        $this->assertSame(['web_children' => 4, 'ops_children' => 2, 'memory_mb' => 256], $record['limits']);
+        $this->assertEquals([
+            'APP_URL' => 'https://beyaz.example.test',
+            'DEAMON_SITE_HOST' => 'beyaz.example.test',
+            'APP_KEY' => $site->app_key_encrypted,
+            'CONTROL_PLANE_AGENT_SECRET' => $site->agent_secret_encrypted,
+            'DB_HOST' => 'deamon-db-mysql', 'DB_PORT' => '3306', 'DB_DATABASE' => 'site_beyaz', 'DB_USERNAME' => 'site_beyaz', 'DB_PASSWORD' => self::DB_PASSWORD,
+            'REDIS_HOST' => 'deamon-redis', 'REDIS_PORT' => '6379', 'REDIS_USERNAME' => 'site_beyaz', 'REDIS_PASSWORD' => self::REDIS_PASSWORD,
+            'REDIS_DB' => (string) $site->redis_db, 'REDIS_CACHE_DB' => (string) ($site->redis_db + 1), 'REDIS_PREFIX' => 'site_beyaz:',
+        ], $record['env']);
+    }
+
+    public function test_only_an_issued_record_uses_up_a_revision(): void
+    {
+        $site = $this->tenant('beyaz');
+        $builder = app(TenantRecordBuilder::class);
+
+        $this->assertSame([1, 1, 1, 2, 3], [
+            $builder->preview($site)->revision, $builder->preview($site)->revision,
+            $builder->issue($site)->revision, $builder->issue($site)->revision, $builder->preview($site)->revision,
+        ]);
+
+        $site->forceFill(['slug' => 'Gecersiz_Slug'])->save();
+        $this->assertProblem('slug', fn () => $builder->issue($site));
+        $this->assertSame(2, (int) $site->fresh()->tenant_revision);
+    }
+
+    /**
+     * @return array<string, array{0: SiteStatus, 1: string}>
+     */
+    public static function states(): array
+    {
+        return [
+            'active' => [SiteStatus::Active, 'active'],
+            'a failed deploy keeps serving' => [SiteStatus::Error, 'active'],
+            'draft' => [SiteStatus::Draft, 'maintenance'],
+            'stopped' => [SiteStatus::Stopped, 'suspended'],
+            'retired' => [SiteStatus::Archived, 'suspended'],
+        ];
+    }
+
+    #[DataProvider('states')]
+    public function test_the_state_follows_the_site_status(SiteStatus $status, string $state): void
+    {
+        $site = $this->tenant('beyaz', ['status' => $status]);
+
+        $this->assertSame($state, app(TenantRecordBuilder::class)->preview($site)->state->value);
+        $this->assertSame('readonly', app(TenantRecordBuilder::class)->preview($site, TenantState::ReadOnly)->state->value);
+    }
+
+    public function test_a_slug_the_pool_would_refuse_is_refused_here(): void
+    {
+        foreach (['-basta', 'sonda-', 'Buyuk', 'alt_cizgi', str_repeat('a', 33)] as $i => $slug) {
+            $site = $this->tenant('s'.$i);
+            $site->forceFill(['slug' => $slug])->save();
+            $this->assertProblem('slug', fn () => app(TenantRecordBuilder::class)->preview($site));
+        }
+        $this->assertSame(32, strlen(app(TenantRecordBuilder::class)->preview($this->tenant(str_repeat('b', 32)))->slug));
+    }
+
+    public function test_a_host_of_another_site_is_refused_even_when_that_site_is_archived(): void
+    {
+        $site = $this->tenant('beyaz');
+        $other = $this->site('kara');
+        $other->forceFill(['temporary_domain' => 'beyaz.example.test'])->save();
+        $other->delete();
+
+        $this->assertProblem('host_taken', fn () => app(TenantRecordBuilder::class)->preview($site));
+
+        $other->forceFill(['temporary_domain' => null])->save();
+        $this->assertContains('beyaz.example.test', app(TenantRecordBuilder::class)->preview($site)->hosts);
+    }
+
+    public function test_a_wildcard_or_broken_host_is_refused(): void
+    {
+        foreach (['*.example.test', 'bos luk.test', 'tek'] as $i => $host) {
+            $this->assertProblem('host', fn () => app(TenantRecordBuilder::class)->preview($this->tenant('h'.$i, ['primary_domain' => $host])));
+        }
+    }
+
+    public function test_settings_obey_the_env_rules_and_never_show_a_value(): void
+    {
+        $site = $this->tenant('beyaz');
+        $builder = app(TenantRecordBuilder::class);
+        $this->assertContains('MAIL_FROM_NAME', $builder->preview($site, settings: ['MAIL_FROM_NAME' => 'Beyaz'])->envKeys());
+
+        $bad = [
+            ...array_fill_keys(['DEAMON_TENANCY', 'DEAMON_TENANT', 'LARAVEL_STORAGE_PATH', 'APP_CONFIG_CACHE', 'APP_ROUTES_CACHE', 'APP_SERVICES_CACHE',
+                'APP_PACKAGES_CACHE', 'APP_EVENTS_CACHE', 'VIEW_COMPILED_PATH', 'PATH', 'LD_PRELOAD', 'PHP_INI_SCAN_DIR'], ['env_pool', 'gizli-deger']),
+            'APP_KEY' => ['env_owned', 'gizli-deger'],
+            'kucuk' => ['env_key', 'gizli-deger'],
+            'SATIR' => ['env_value', "gizli-deger\nPATH=/x"],
+            'DONUS' => ['env_value', "gizli-deger\r"],
+            'BOS_BAYT' => ['env_value', "gizli-deger\0"],
+            'BOZUK' => ['env_value', "gizli-deger\xff"],
+        ];
+        foreach ($bad as $key => [$problem, $value]) {
+            $exception = $this->assertProblem($problem, fn () => $builder->preview($site, settings: [$key => $value]));
+            $this->assertStringNotContainsString('gizli-deger', (string) $exception);
+        }
+    }
+
+    public function test_a_line_break_in_a_stored_secret_is_refused_without_showing_it(): void
+    {
+        $site = $this->tenant('beyaz', ['db_password_encrypted' => "gizli\nPATH=/x"]);
+
+        $this->assertStringNotContainsString('gizli', (string) $this->assertProblem('env_value', fn () => app(TenantRecordBuilder::class)->preview($site)));
+    }
+
+    public function test_a_site_without_secrets_or_on_its_own_database_has_no_record(): void
+    {
+        $this->assertProblem('env_missing', fn () => app(TenantRecordBuilder::class)->preview($this->tenant('a', ['app_key_encrypted' => null])));
+        $this->assertProblem('local_database', fn () => app(TenantRecordBuilder::class)->preview($this->site('b')));
+        $this->assertProblem('local_redis', fn () => app(TenantRecordBuilder::class)->preview($this->site('c')));
+    }
+
+    public function test_secrets_stay_out_of_dumps_logs_and_queues(): void
+    {
+        $record = app(TenantRecordBuilder::class)->issue($this->tenant('beyaz'));
+
+        $seen = print_r($record, true).json_encode($record).json_encode($record->summary());
+        ob_start();
+        var_dump($record);
+        $seen .= ob_get_clean();
+        $this->assertStringNotContainsString(self::DB_PASSWORD, $seen);
+        $this->assertStringNotContainsString(self::REDIS_PASSWORD, $seen);
+        $this->assertDatabaseCount('audit_logs', 0);
+
+        $this->expectException(LogicException::class);
+        serialize($record);
+    }
+
+    /**
+     * @return array<string, array{0: Closure(SiteRuntime, Site): mixed}>
+     */
+    public static function operations(): array
+    {
+        return [
+            'provision' => [fn (SiteRuntime $r, Site $s) => $r->provision($s)],
+            'bind domains' => [fn (SiteRuntime $r, Site $s) => $r->bindDomains($s)],
+            'write settings' => [fn (SiteRuntime $r, Site $s) => $r->writeSettings($s, ['MAIL_FROM_NAME' => 'x'])],
+            'suspend' => [fn (SiteRuntime $r, Site $s) => $r->suspend($s)],
+            'resume' => [fn (SiteRuntime $r, Site $s) => $r->resume($s)],
+            'delete' => [fn (SiteRuntime $r, Site $s) => $r->delete($s)],
+            'move' => [fn (SiteRuntime $r, Site $s) => $r->move($s, AppInstance::factory()->pool('p2')->create())],
+        ];
+    }
+
+    #[DataProvider('operations')]
+    public function test_a_pool_operation_says_it_does_not_exist_yet_and_changes_nothing(Closure $operation): void
+    {
+        Http::fake();
+        Log::spy();
+        $site = $this->tenant('beyaz', pooled: true);
+        $runtime = app(SiteRuntimes::class)->for($site);
+        $this->assertInstanceOf(PoolRuntime::class, $runtime);
+        $before = $site->fresh()->getAttributes();
+
+        try {
+            $operation($runtime, $site);
+            $this->fail('Looked like a success.');
+        } catch (SiteRuntimeException $exception) {
+            $this->assertStringContainsString(explode('”', __('sites.runtime.not_yet', ['site' => 'beyaz', 'operation' => 'x']))[1], $exception->getMessage());
+        }
+
+        Http::assertNothingSent();
+        $this->assertSame($before, $site->fresh()->getAttributes());
+    }
+
+    public function test_a_dedicated_site_uses_the_existing_services(): void
+    {
+        Http::fake(['*' => Http::response(['message' => 'ok'])]);
+        $site = $this->site('tek', 'app-1');
+        $runtime = app(SiteRuntimes::class)->for($site);
+        $this->assertInstanceOf(DedicatedRuntime::class, $runtime);
+        $this->assertSame(AppInstanceKind::Dedicated, $runtime->kind());
+
+        $runtime->suspend($site);
+        $this->assertSame(SiteStatus::Stopped, $site->fresh()->status);
+        Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/applications/app-1/stop'));
+
+        $runtime->resume($site->refresh());
+        Http::assertSent(fn ($request): bool => str_ends_with(strtok($request->url(), '?'), '/applications/app-1/start'));
+
+        $runtime->writeSettings($site->refresh(), ['MAIL_FROM_NAME' => 'Tek']);
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/applications/app-1/envs') && $request->method() !== 'GET');
+
+        try {
+            $runtime->suspend($this->site('taslak', null, ['status' => SiteStatus::Draft]));
+            $this->fail('The service rules were skipped.');
+        } catch (SiteLifecycleException) {
+        }
+
+        $site->refresh()->delete();
+        $runtime->delete($site);
+        Http::assertSent(fn ($request): bool => $request->method() === 'DELETE' && str_contains($request->url(), '/applications/app-1'));
+        $this->assertNull(Site::withTrashed()->find($site->id));
+
+        $this->expectException(SiteRuntimeException::class);
+        $runtime->move($this->site('iki', 'app-2'), AppInstance::factory()->pool('p')->create());
+    }
+
+    private function tenant(string $slug, array $attributes = [], bool $pooled = false): Site
+    {
+        $database = DatabaseServer::query()->first() ?? DatabaseServer::factory()->create();
+        $redis = RedisServer::query()->first() ?? RedisServer::factory()->create();
+        $attributes += [
+            'database_server_id' => $database->id,
+            'db_database' => 'site_'.$slug,
+            'db_username' => substr('site_'.$slug, 0, 32),
+            'db_password_encrypted' => self::DB_PASSWORD,
+            'redis_server_id' => $redis->id,
+            'redis_db' => 2 + 2 * Site::query()->count(),
+            'redis_username' => 'site_'.$slug,
+            'redis_password_encrypted' => self::REDIS_PASSWORD,
+            'redis_shared' => true,
+        ];
+
+        return $pooled ? $this->pooledSite($slug, $attributes) : $this->site($slug, null, $attributes);
+    }
+
+    private function assertProblem(string $problem, Closure $call): TenantRecordException
+    {
+        try {
+            $call();
+        } catch (TenantRecordException $exception) {
+            foreach (preg_split('/:[a-z]+/', __('sites.runtime.problems.'.$problem)) as $part) {
+                $this->assertStringContainsString($part, $exception->getMessage());
+            }
+
+            return $exception;
+        }
+        $this->fail('A record was built.');
+    }
+}
