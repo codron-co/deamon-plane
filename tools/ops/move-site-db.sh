@@ -37,6 +37,8 @@ kv() { sed -n "s/^$1=//p" <<< "$2" | head -1; }
 coolify_q() { docker exec coolify-db psql -U coolify -d coolify -At -c "$1" 2>/dev/null; }
 
 status=$(artisan ops:site-db status "$SITE") || die "Plane does not know this site"
+# Plane refuses a site in a shared pool, or an application a second site uses too.
+artisan ops:app-guard "$SITE" || die "Plane does not allow app-level work on this site"
 uuid=$(kv APP_UUID "$status"); target_db=$(kv TARGET_DATABASE "$status")
 [ "$(kv SHARED "$status")" = no ] || die "already on the shared server"
 

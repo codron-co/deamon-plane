@@ -17,6 +17,8 @@ die() { log "ABORT: $*"; exit 1; }
 
 plane=$(docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' | head -1)
 [ -n "$plane" ] || die "Plane container not found"
+# Plane refuses a site in a shared pool, or an application a second site uses too.
+docker exec "$plane" php artisan ops:app-guard "$UUID" || die "Plane does not allow app-level work on this app"
 [ -f "$APPDIR/.env" ] && [ -f "$APPDIR/docker-compose.yaml" ] || die "no Coolify compose/.env in $APPDIR"
 app=$(docker ps --format '{{.Names}}' | grep "^app-$UUID" | head -1)
 [ -n "$app" ] || die "app container not running"

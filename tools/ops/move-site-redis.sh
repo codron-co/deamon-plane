@@ -36,6 +36,8 @@ plane=$(docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' |
 artisan() { docker exec "$plane" php artisan "$@"; }
 
 status=$(artisan ops:site-redis status "$SITE") || die "Plane does not know this site"
+# Plane refuses a site in a shared pool, or an application a second site uses too.
+artisan ops:app-guard "$SITE" || die "Plane does not allow app-level work on this site"
 uuid=$(kv APP_UUID "$status")
 shared=$(kv SHARED "$status")
 if [ -n "$BACK" ]; then [ "$shared" = yes ] || die "not on the shared Redis"; else [ "$shared" = no ] || die "already on the shared Redis"; fi

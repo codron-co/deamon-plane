@@ -17,6 +17,9 @@ log() { echo "$(date '+%F %T') [$OLD] $*" | tee -a "$LOG"; }
 die() { log "STOP: $*"; exit 1; }
 q() { docker exec coolify-db psql -U coolify -d coolify -At -c "$1"; }
 plane=$(docker ps --format '{{.Names}}' | grep -m1 '^app-d6ovbjzxgpao23faam3vrcve') || die "Plane container not found"
+# Plane refuses a site in a shared pool, or an application a second site uses too.
+# Asked here because cool.php calls the Coolify API past Plane's own check.
+docker exec "$plane" php artisan ops:app-guard "$OLD" || die "Plane does not allow app-level work on this app"
 docker exec "$plane" test -f /tmp/cool.php || docker cp "$DIR/cool.php" "$plane:/tmp/cool.php" >/dev/null \
   || die "/tmp/cool.php missing in $plane and no $DIR/cool.php"
 tinker() { # <php file>: run it in Plane, print its output

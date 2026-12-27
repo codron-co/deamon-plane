@@ -9,6 +9,8 @@ Scripts that run on the servers, kept here so the live copies have a source.
 | `move-site-db.sh` | coolify VPS | Move one site from its own MySQL to the shared one |
 | `deamon-redis/` | coolify VPS (`/opt/deamon-redis`) | Shared Redis for CMS sites, watch (cron `*/5`), nightly RDB (03:40) |
 
+Scripts that change a site's application first run `php artisan ops:app-guard` in the Plane container and stop when it refuses ([app-instances.md](../../docs/modules/app-instances.md)). Deploy Plane before copying them here.
+
 ## deamon-redis (shared Redis) — plan: `docs/plans/2026-10-25-shared-redis.md`
 
 - Container/service/alias `deamon-redis` (never `redis`), `redis:7.4.11-alpine`, network

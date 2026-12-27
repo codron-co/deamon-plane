@@ -69,6 +69,13 @@ name_of() { q "SELECT name FROM applications WHERE uuid = '$1'"; }
 
 log "=== start: deploy $(uuids "$DEPLOY_LIST" | wc -l), move $(uuids "$MOVE_LIST" | wc -l)"
 
+# Plane refuses a site in a shared pool, or an application a second site uses too.
+# Asked for the whole list before the first deploy, so a run never stops half-way on it.
+for u in $(uuids "$DEPLOY_LIST"; uuids "$MOVE_LIST"); do
+  docker exec "$(plane)" php artisan ops:app-guard "$u" >> "$LOG" 2>&1 \
+    || { alert "$(name_of "$u") ($u) ortak ya da Plane'de tanımsız bir uygulama; gece işi başlamadı"; exit 1; }
+done
+
 # 1-2. deploys
 for u in $(uuids "$DEPLOY_LIST"); do
   n=$(name_of "$u")

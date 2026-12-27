@@ -26,6 +26,14 @@ curl -sf -o /dev/null -H 'Accept: application/vnd.docker.distribution.manifest.v
 
 if [ -n "$LIST" ]; then uuids=$(grep -vE '^\s*(#|$)' "$LIST" | awk '{print $1}')
 else uuids=$(tinker "echo App\Models\Site::where('channel', '$BRANCH')->where('status', 'active')->whereNotNull('coolify_app_uuid')->orderBy('slug')->pluck('coolify_app_uuid')->implode(' ');"); fi
+# Plane refuses a site in a shared pool, or an application a second site uses too.
+# Such an app is left out and reported; the other sites are released.
+allowed=""; for u in $uuids; do
+  if docker exec "$plane" php artisan ops:app-guard "$u" >> "$LOG" 2>&1; then allowed="$allowed $u"
+  else alert "$(q "SELECT name FROM applications WHERE uuid = '$u'") ($u) ortak ya da Plane'de tanımsız bir uygulama; yayına alınmadı"; fi
+done
+[ -z "$uuids" ] || [ -n "$allowed" ] || { log "no app left to release"; exit 1; }
+uuids=$allowed
 n=$(wc -w <<< "$uuids"); log "=== start: ${sha:0:8} to $n sites"
 
 cpu_busy() { local a b; a=($(awk '/^cpu /{print $2+$3+$4+$6+$7+$8+$9, $5}' /proc/stat)); sleep 5

@@ -16,6 +16,8 @@ plane=$(docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' |
 art() { docker exec "$plane" php artisan "$@"; }
 kv() { sed -n "s/^$1=//p" <<< "$2" | head -1; }
 
+# Plane refuses a site in a shared pool, or an application a second site uses too.
+art ops:app-guard "$SLUG" || { log "ABORT: Plane does not allow app-level work on this site (see above)"; exit 1; }
 dbst=$(art ops:site-db status "$SLUG"); rst=$(art ops:site-redis status "$SLUG")
 uuid=$(kv APP_UUID "$rst"); db=$(kv DB_DATABASE "$dbst"); dbuser=$(kv DB_USERNAME "$dbst")
 rdb=$(kv TARGET_DB "$rst"); rprefix=$(kv PREFIX "$rst"); ruser=$(kv TARGET_USERNAME "$rst")
