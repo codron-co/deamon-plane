@@ -38,6 +38,10 @@
                 <p class="site-note">{{ __('search_console.account.none') }}</p>
             @endif
 
+            @if ($settings->isConnected() && \App\Services\SearchConsole\SiteSearchConsole::cannotWrite())
+                <p class="ops-alert" role="status">{{ __('search_console.account.read_only') }}</p>
+            @endif
+
             @if ($settings->last_error)
                 <p class="ops-alert" role="alert">
                     {{ __('search_console.account.last_error', ['time' => $settings->last_error_at?->format('d.m.Y H:i')]) }}

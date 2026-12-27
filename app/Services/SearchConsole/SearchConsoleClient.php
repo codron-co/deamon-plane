@@ -15,7 +15,9 @@ final class SearchConsoleClient
 
     private const QUOTA_REASONS = ['quotaExceeded', 'rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded', 'RATE_LIMIT_EXCEEDED', 'RESOURCE_EXHAUSTED'];
 
-    private const SETUP_REASONS = ['accessNotConfigured', 'SERVICE_DISABLED', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT', 'insufficientPermissions'];
+    private const SCOPE_REASONS = ['ACCESS_TOKEN_SCOPE_INSUFFICIENT', 'insufficientPermissions'];
+
+    private const SETUP_REASONS = ['accessNotConfigured', 'SERVICE_DISABLED', ...self::SCOPE_REASONS];
 
     public function __construct(private readonly GoogleOAuth $oauth) {}
 
@@ -66,11 +68,48 @@ final class SearchConsoleClient
     }
 
     /**
+     * Submits a sitemap, or submits it again (https://developers.google.com/webmaster-tools/v1/sitemaps/submit).
+     *
+     * @return bool false when the connection has no write permission; reading works on, so no error is recorded
+     */
+    public function submitSitemap(string $property, string $url): bool
+    {
+        $response = $this->authorized('PUT', self::API.'/sites/'.rawurlencode($property).'/sitemaps/'.rawurlencode($url));
+        if ($response->successful()) {
+            $this->oauth->clearError();
+
+            return true;
+        }
+        if ($response->status() === 403 && array_intersect($this->reasons($response), self::SCOPE_REASONS) !== []) {
+            return false;
+        }
+
+        throw $this->problem($response);
+    }
+
+    /**
      * @param  array<string, mixed>|null  $body
      *
      * @throws SearchConsoleException
      */
     private function send(string $method, string $url, ?array $body = null): Response
+    {
+        $response = $this->authorized($method, $url, $body);
+        if ($response->successful() && is_array($response->json())) {
+            $this->oauth->clearError();
+
+            return $response;
+        }
+
+        throw $this->problem($response);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $body
+     *
+     * @throws SearchConsoleException
+     */
+    private function authorized(string $method, string $url, ?array $body = null): Response
     {
         $response = $this->attempt($method, $url, $body, false);
         if ($response->status() === 401) {
@@ -83,13 +122,7 @@ final class SearchConsoleClient
             }
         }
 
-        if ($response->successful() && is_array($response->json())) {
-            $this->oauth->clearError();
-
-            return $response;
-        }
-
-        throw $this->problem($response);
+        return $response;
     }
 
     /**
@@ -102,7 +135,12 @@ final class SearchConsoleClient
         try {
             $request = Http::withToken($token)->acceptJson()->timeout(25)->connectTimeout(5)->withOptions(['allow_redirects' => false]);
 
-            return $method === 'GET' ? $request->get($url) : $request->post($url, $body ?? []);
+            return match ($method) {
+                'GET' => $request->get($url),
+                // Google wants no body here.
+                'PUT' => $request->send('PUT', $url),
+                default => $request->post($url, $body ?? []),
+            };
         } catch (ConnectionException) {
             $this->oauth->recordError('unreachable');
 
@@ -113,11 +151,7 @@ final class SearchConsoleClient
     private function problem(Response $response): SearchConsoleException
     {
         $status = $response->status();
-        $reasons = array_filter([
-            $response->json('error.status'),
-            ...array_column($this->rows($response, 'error.errors'), 'reason'),
-            ...array_column($this->rows($response, 'error.details'), 'reason'),
-        ], is_string(...));
+        $reasons = $this->reasons($response);
 
         if ($status === 429 || ($status === 403 && array_intersect($reasons, self::QUOTA_REASONS) !== [])) {
             $this->oauth->recordError('google_quota');
@@ -137,6 +171,18 @@ final class SearchConsoleClient
         $this->oauth->recordError('http_'.$status);
 
         return SearchConsoleException::google();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function reasons(Response $response): array
+    {
+        return array_values(array_filter([
+            $response->json('error.status'),
+            ...array_column($this->rows($response, 'error.errors'), 'reason'),
+            ...array_column($this->rows($response, 'error.details'), 'reason'),
+        ], is_string(...)));
     }
 
     /**

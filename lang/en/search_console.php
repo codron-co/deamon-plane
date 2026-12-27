@@ -22,6 +22,7 @@ return [
         'unknown' => 'Email unknown',
         'since' => 'connected on :time',
         'last_error' => 'Last error (:time):',
+        'read_only' => 'This connection can only read, so the sites cannot submit their sitemaps to Google. Use “Reconnect” to grant the permission.',
         'needs_client' => 'Save the client details below before you connect.',
         'connect' => 'Connect with Google',
         'reconnect' => 'Connect again',

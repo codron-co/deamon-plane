@@ -47,6 +47,15 @@ class SiteSearchConsoleController extends Controller
         });
     }
 
+    public function submitSitemap(Request $request): JsonResponse
+    {
+        return $this->run($request, function (Site $site) use ($request): array {
+            $this->search->submitSitemap($site, SearchConsoleInput::sitemap($request));
+
+            return ['submitted' => true];
+        });
+    }
+
     public static function error(string $error, string $message, int $status): JsonResponse
     {
         return response()->json(['ok' => false, 'error' => $error, 'message' => $message], $status, [], JSON_UNESCAPED_UNICODE);

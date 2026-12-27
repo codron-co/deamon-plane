@@ -12,4 +12,5 @@ Route::middleware(['throttle:site-search-console-ip', LimitSitePackageBody::clas
     Route::post('/query', [SiteSearchConsoleController::class, 'query']);
     Route::post('/inspect', [SiteSearchConsoleController::class, 'inspect']);
     Route::get('/sitemaps', [SiteSearchConsoleController::class, 'sitemaps']);
+    Route::post('/sitemaps', [SiteSearchConsoleController::class, 'submitSitemap']);
 });

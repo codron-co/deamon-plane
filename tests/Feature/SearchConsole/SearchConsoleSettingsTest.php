@@ -66,7 +66,7 @@ class SearchConsoleSettingsTest extends SearchConsoleTestCase
             'client_id' => 'client-1.apps.googleusercontent.com',
             'redirect_uri' => GoogleOAuth::redirectUri(),
             'response_type' => 'code',
-            'scope' => 'https://www.googleapis.com/auth/webmasters.readonly openid email',
+            'scope' => 'https://www.googleapis.com/auth/webmasters openid email',
             'access_type' => 'offline',
             'prompt' => 'consent',
         ], $query);

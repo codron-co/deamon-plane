@@ -27,6 +27,11 @@ final class SearchConsoleException extends RuntimeException
         return new self('addon_required', 'Bu özellik için Deamon SEO+ eklentisi gerekir.', 403);
     }
 
+    public static function writeNotAllowed(): self
+    {
+        return new self('write_not_allowed', 'Google bağlantısının site haritası gönderme izni yok.', 409);
+    }
+
     public static function validation(string $message): self
     {
         return new self('validation_failed', $message, 422);

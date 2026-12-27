@@ -17,7 +17,8 @@ use SensitiveParameter;
  */
 final class GoogleOAuth
 {
-    public const SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
+    /** Reading and submitting sitemaps. A connection from before 2026-12-27 has `webmasters.readonly`: it still reads. */
+    public const SCOPE = 'https://www.googleapis.com/auth/webmasters';
 
     public const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 

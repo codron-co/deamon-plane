@@ -10,7 +10,8 @@ Panel: **Search Console** (`/search-console`). Everybody signed in reads it; sav
 
 `search_console_settings` has one row: `client_id`, `client_secret`, `refresh_token`, `access_token` (the last three encrypted at rest, hidden, never echoed), `access_token_expires_at`, `account_email`, `connected_at`, `broken_at`, `last_error`, `last_error_at`. The access token is kept in this row and not in the cache, so no token is stored in plain text.
 
-- Authorization code flow with `access_type=offline` and `prompt=consent`. Scopes: `webmasters.readonly`, plus `openid email` to show the connected account. The callback refuses an answer without the Search Console scope or without a refresh token, and then keeps the old connection.
+- Authorization code flow with `access_type=offline` and `prompt=consent`. Scopes: `webmasters` (read, and submit sitemaps), plus `openid email` to show the connected account. The callback refuses an answer without the Search Console scope or without a refresh token, and then keeps the old connection.
+- A connection made before 27 December 2026 has `webmasters.readonly`. It keeps reading, but Google refuses a sitemap submission: the site gets `write_not_allowed`, the connection is not marked as faulty and the screen asks for **Yeniden bağlan** once. Google is then not asked again for 7 days or until somebody reconnects.
 - `state` is random, bound to the session and the user, valid for 10 minutes and used once, also when the answer is wrong.
 - Another client ID drops the connection: a refresh token only works with the client it was given to. A blank secret keeps the stored one.
 - Disconnecting revokes the token at Google (best effort) and forgets the account.
@@ -39,6 +40,7 @@ Prefix `/internal/site/v1/search-console`, same signature and order as the packa
 | `POST query` | `start_date`, `end_date`, `dimensions` (0 to 3 of `date`, `query`, `page`, `device`, `country`), `row_limit` (1 to 5000, default 1000), `start_row` (default 0) | `rows`: `keys`, `clicks`, `impressions`, `ctr` (0 to 1), `position` |
 | `POST inspect` | `url` (https, own host) | `result`: `verdict`, `coverage_state`, `robots_txt_state`, `indexing_state`, `page_fetch_state`, `google_canonical`, `user_canonical`, `last_crawl_time` |
 | `GET sitemaps` | none | `sitemaps`: `path`, `last_submitted`, `last_downloaded`, `is_pending`, `errors`, `warnings` |
+| `POST sitemaps` | `url`: exactly `https://{own host}/sitemap.xml` | `submitted: true`. Submits the sitemap to Google again |
 
 Success is `{"ok": true, ...}`, an error `{"ok": false, "error": code, "message": Turkish text}`:
 
@@ -46,6 +48,7 @@ Success is `{"ok": true, ...}`, an error `{"ok": false, "error": code, "message"
 |--------|------|------|
 | 403 | `addon_required` | The site has a package without the module `seo-plus`. A package with every module has it; a site without an agreement is not limited |
 | 409 | `not_connected` | No working Google connection |
+| 409 | `write_not_allowed` | `POST sitemaps`: Google was connected for reading only |
 | 404 | `property_missing` | No verified property covers the domain, or the domain is not proven to be this site's |
 | 422 | `validation_failed` | Bad or unknown field, range above 490 days, end in the future, foreign URL, a query string |
 | 429 | `rate_limited` | Quota of the site, daily inspections, or Google's quota |
@@ -56,6 +59,8 @@ A wrong signature is 401 `unauthorized`, as on the other site APIs. `status` sta
 Equal questions are answered from the cache for an hour (site + connection + property + hosts + body), the list of properties for 10 minutes. Errors are not cached.
 
 **Inspections** are limited per site and day (`module_limits` `seo-plus.inspections_daily`; missing = 10, `null` = unlimited). A cached answer and a call Google did not carry out cost nothing. The count is in the cache, so clearing the cache restarts it. `seo-plus.history_days` is the CMS's business.
+
+**Sitemap submissions** come from the CMS about 10 minutes after the last publish, at most 6 a day. Plane stops a site at 12 a day (`rate_limited`); a call Google did not carry out costs nothing. A submission drops the cached `GET sitemaps` answer of the site.
 
 ## Which data belongs to a site
 

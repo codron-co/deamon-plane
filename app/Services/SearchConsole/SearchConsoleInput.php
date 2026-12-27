@@ -74,6 +74,17 @@ final class SearchConsoleInput
         return parse_url($url, PHP_URL_PATH) === null && ! str_contains($url, '?') && ! str_contains($url, '#') ? $url.'/' : $url;
     }
 
+    /** Only the sitemap index the CMS serves; its section files are listed in it. */
+    public static function sitemap(Request $request): string
+    {
+        $url = self::url($request);
+        if (preg_match('#\Ahttps://[a-z0-9.\-]+/sitemap\.xml\z#', $url) !== 1) {
+            throw SearchConsoleException::validation('Yalnız sitenin /sitemap.xml adresi gönderilebilir.');
+        }
+
+        return $url;
+    }
+
     /**
      * @param  list<string>  $allowed
      * @return array<string, mixed>

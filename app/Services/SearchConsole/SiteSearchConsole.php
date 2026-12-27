@@ -20,6 +20,9 @@ final class SiteSearchConsole
     /** What the CMS uses as well when the package does not say. */
     public const DEFAULT_INSPECTIONS_DAILY = 10;
 
+    /** The CMS sends at most 6 a day; this only stops a site that misbehaves. */
+    public const SITEMAP_SUBMITS_DAILY = 12;
+
     private const RESULT_SECONDS = 3600;
 
     private const PROPERTIES_SECONDS = 600;
@@ -163,6 +166,49 @@ final class SiteSearchConsole
         });
     }
 
+    /** Submits the site's own sitemap to Google again. */
+    public function submitSitemap(Site $site, string $url): void
+    {
+        $scope = $this->scope($site);
+        if (! $scope->owns($url) || ! $scope->covers($url)) {
+            throw SearchConsoleException::validation('Yalnız kendi sitenizin site haritası gönderilebilir.');
+        }
+        if (self::cannotWrite()) {
+            throw SearchConsoleException::writeNotAllowed();
+        }
+
+        $release = $this->count('sitemap-submits', $site, self::SITEMAP_SUBMITS_DAILY, 'Bugünkü site haritası gönderim sınırına ulaşıldı.');
+        try {
+            $sent = $this->client->submitSitemap($scope->property, $url);
+        } catch (SearchConsoleException $exception) {
+            $release();
+            if ($exception->error === 'property_missing') {
+                Cache::forget($this->propertiesKey());
+            }
+
+            throw $exception;
+        }
+        if (! $sent) {
+            $release();
+            Cache::put(self::readOnlyKey(), true, now()->addDays(7));
+
+            throw SearchConsoleException::writeNotAllowed();
+        }
+
+        Cache::forget($this->answerKey($site, $scope, 'sitemaps', []));
+    }
+
+    /** Google refused a submission because the account was connected for reading only; a new connection starts clean. */
+    public static function cannotWrite(): bool
+    {
+        return Cache::has(self::readOnlyKey());
+    }
+
+    private static function readOnlyKey(): string
+    {
+        return 'search-console:read-only:'.hash('sha256', self::connection());
+    }
+
     /** @throws SearchConsoleException */
     private function scope(Site $site): SearchScope
     {
@@ -201,12 +247,8 @@ final class SiteSearchConsole
      */
     private function remember(Site $site, SearchScope $scope, string $kind, array $question, Closure $ask): array
     {
-        $key = 'search-console:'.$kind.':'.$site->id.':'.hash('sha256', (string) json_encode([
-            self::connection(), $scope->property, $scope->hosts, $question,
-        ]));
-
         try {
-            return Cache::remember($key, self::RESULT_SECONDS, $ask);
+            return Cache::remember($this->answerKey($site, $scope, $kind, $question), self::RESULT_SECONDS, $ask);
         } catch (SearchConsoleException $exception) {
             if ($exception->error === 'property_missing') {
                 Cache::forget($this->propertiesKey());
@@ -214,6 +256,16 @@ final class SiteSearchConsole
 
             throw $exception;
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $question
+     */
+    private function answerKey(Site $site, SearchScope $scope, string $kind, array $question): string
+    {
+        return 'search-console:'.$kind.':'.$site->id.':'.hash('sha256', (string) json_encode([
+            self::connection(), $scope->property, $scope->hosts, $question,
+        ]));
     }
 
     private function propertiesKey(): string
@@ -242,12 +294,20 @@ final class SiteSearchConsole
             return static fn (): null => null;
         }
 
-        $key = 'search-console:inspections:'.$site->id.':'.now()->format('Y-m-d');
+        return $this->count('inspections', $site, $limit, 'Bugünkü adres denetimi sınırına ulaşıldı ('.$limit.'). Yarın yeniden deneyin.');
+    }
+
+    /**
+     * @return Closure(): void
+     */
+    private function count(string $kind, Site $site, int $limit, string $message): Closure
+    {
+        $key = 'search-console:'.$kind.':'.$site->id.':'.now()->format('Y-m-d');
         Cache::add($key, 0, now()->addDay()->endOfDay());
         if ((int) Cache::increment($key) > $limit) {
             Cache::decrement($key);
 
-            throw SearchConsoleException::rateLimited('Bugünkü adres denetimi sınırına ulaşıldı ('.$limit.'). Yarın yeniden deneyin.');
+            throw SearchConsoleException::rateLimited($message);
         }
 
         return static function () use ($key): void {

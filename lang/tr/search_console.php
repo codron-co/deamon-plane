@@ -22,6 +22,7 @@ return [
         'unknown' => 'E-posta bilinmiyor',
         'since' => ':time tarihinde bağlandı',
         'last_error' => 'Son hata (:time):',
+        'read_only' => 'Bu bağlantı yalnız okuyor; siteler site haritasını Google\'a gönderemiyor. «Yeniden bağlan» ile gönderme iznini verin.',
         'needs_client' => 'Bağlanmak için önce aşağıdaki istemci bilgilerini kaydedin.',
         'connect' => 'Google ile bağlan',
         'reconnect' => 'Yeniden bağlan',
