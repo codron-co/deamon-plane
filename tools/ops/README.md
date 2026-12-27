@@ -9,7 +9,7 @@ Scripts that run on the servers, kept here so the live copies have a source.
 | `move-site-db.sh` | coolify VPS | Move one site from its own MySQL to the shared one |
 | `deamon-redis/` | coolify VPS (`/opt/deamon-redis`) | Shared Redis for CMS sites, watch (cron `*/5`), nightly RDB (03:40) |
 
-Scripts that change a site's application first run `php artisan ops:app-guard` in the Plane container and stop when it refuses ([app-instances.md](../../docs/modules/app-instances.md)). Deploy Plane before copying them here.
+Scripts that change a site's application first run `php artisan ops:app-guard` in the Plane container and stop when it refuses ([app-instances.md](../../docs/modules/app-instances.md)). Deploy Plane before copying them here. If Plane goes back to a version without that command, put the older scripts back too: these stop with "no answer from Plane".
 
 ## deamon-redis (shared Redis) — plan: `docs/plans/2026-10-25-shared-redis.md`
 
@@ -130,7 +130,9 @@ Coolify auto-deploy is off and `include_source_commit_in_build` is on (Coolify l
   commit, deploys, and requires finished + `deamon-cms:<sha>` + healthy + `/up` 200. Stops at the
   first bad site with a WhatsApp alert (running ones finish). Up to `PARALLEL` (3) sites at once;
   Coolify `concurrent_builds` on this host is 3. A site already healthy on the target image is
-  skipped, so a stopped release can be run again. ~1 min per site, ~2-3 s of downtime
+  skipped, so a stopped release can be run again. An app Plane refuses is left out and named in one
+  alert and in the last message; when Plane does not answer for ~5 min the release stops before the
+  first site (exit 1). ~1 min per site, ~2-3 s of downtime
   (deamon-test probe). Log `release.log`.
 - `deamon-image/run-after-build.sh <builder-deployment-uuid> <branch>`: waits for that builder
   deployment, then runs `release.sh` (start with `setsid -f`).
