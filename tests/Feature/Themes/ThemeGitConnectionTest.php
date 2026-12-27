@@ -327,7 +327,7 @@ class ThemeGitConnectionTest extends TestCase
     public function test_mint_clone_token_never_returns_a_pat(): void
     {
         $pat = ThemeGitConnection::factory()->pat(self::PAT)->connected()->create();
-        $this->assertNull(GitHubAppClient::fromConnection($pat)->mintCloneToken($pat));
+        $this->assertNull(GitHubAppClient::fromConnection($pat)->mintCloneToken('acme/deamon-theme-x', $pat));
 
         GithubSetting::factory()->withApp('2002')->create();
         $app = ThemeGitConnection::factory()->githubApp('2002')->connected()->create();
@@ -340,7 +340,7 @@ class ThemeGitConnectionTest extends TestCase
 
         $this->assertSame(
             'ghs_install_only',
-            GitHubAppClient::fromConnection($app)->mintCloneToken($app),
+            GitHubAppClient::fromConnection($app)->mintCloneToken('acme/deamon-theme-x', $app),
         );
     }
 

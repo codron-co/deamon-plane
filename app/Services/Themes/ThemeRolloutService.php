@@ -464,7 +464,13 @@ class ThemeRolloutService
         $progress = self::installProgress($installation);
 
         if (! in_array('install', $progress, true)) {
-            $payload = $this->themePayload($theme, $installation);
+            try {
+                $payload = $this->themePayload($theme, $installation);
+            } catch (ThemeRolloutException $exception) {
+                $this->markError($installation, $site, $theme, $actor, $ip, 'theme.install_failed', $exception->getMessage());
+
+                return;
+            }
             $result = $this->agent->installTheme($site, $payload);
 
             if ($result->isSyncLocked()) {
@@ -568,7 +574,13 @@ class ThemeRolloutService
         $installation->save();
         $installation->touch();
 
-        $payload = $this->themePayload($theme, $installation, preferLatest: true);
+        try {
+            $payload = $this->themePayload($theme, $installation, preferLatest: true);
+        } catch (ThemeRolloutException $exception) {
+            $this->markError($installation, $site, $theme, $actor, $ip, 'theme.update_failed', $exception->getMessage());
+
+            return;
+        }
         $result = $this->healMissing($site, $theme, $actor, $ip, fn (): ThemeAgentResult => $this->agent->updateTheme($site, $payload));
 
         if ($result->isSyncLocked()) {
@@ -798,6 +810,8 @@ class ThemeRolloutService
      * (cloned from the default branch, then checked out).
      *
      * @return array<string, mixed>
+     *
+     * @throws ThemeRolloutException when GitHub gives no token for the theme's repo
      */
     private function themePayload(
         Theme $theme,
@@ -823,9 +837,14 @@ class ThemeRolloutService
 
         try {
             $theme->loadMissing('gitConnection');
-            $cloneToken = $this->github->mintCloneToken($theme->gitConnection);
+            $cloneToken = $this->github->mintCloneToken((string) $theme->repo_full_name, $theme->gitConnection);
         } catch (GitHubCredentialsException) {
             $cloneToken = null;
+        } catch (GitHubApiException $exception) {
+            throw new ThemeRolloutException(__('sites.theme_flash.clone_token_refused', [
+                'repo' => $theme->repo_full_name ?: '-',
+                'status' => $exception->status ?: '-',
+            ]), 0, $exception);
         }
 
         return ControlPlaneAgentContract::installBody(

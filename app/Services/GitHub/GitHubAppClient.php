@@ -298,9 +298,13 @@ class GitHubAppClient
     }
 
     /**
-     * Short-lived installation token for a one-time CMS clone. Never a PAT. Never log the value.
+     * Short-lived token for a CMS site to clone one theme: read access to the contents of
+     * that repo only, so a site cannot read other themes with it. Never a PAT, never the
+     * wide installation token Plane uses itself. Never log the value.
+     *
+     * @throws GitHubApiException when the repo is not `owner/name` or GitHub refuses it
      */
-    public function mintCloneToken(?ThemeGitConnection $connection = null): ?string
+    public function mintCloneToken(string $repoFullName, ?ThemeGitConnection $connection = null): ?string
     {
         $connection ??= $this->connection;
         if ($connection === null || ! $connection->isGithubApp()) {
@@ -312,14 +316,34 @@ class GitHubAppClient
             return null;
         }
 
-        return $this->installationAccessTokenFor($installationId);
+        if (preg_match('/\A[A-Za-z0-9_.-]+\/([A-Za-z0-9_.-]+)\z/', $repoFullName, $repo) !== 1) {
+            throw new GitHubApiException('A clone token needs the theme repo as owner/name.');
+        }
+
+        return $this->requestInstallationToken($installationId, [
+            'repositories' => [$repo[1]],
+            'permissions' => ['contents' => 'read'],
+        ], $repoFullName);
     }
 
-    public function installationAccessTokenFor(string $installationId): string
+    /**
+     * Everything the installation may do, on all of its repos. For Plane's own calls; private
+     * so that it cannot be handed to a site.
+     */
+    private function installationAccessTokenFor(string $installationId): string
     {
-        $jwt = $this->appJwt();
-        $response = $this->http($jwt)
-            ->post($this->apiUrl('/app/installations/'.$installationId.'/access_tokens'));
+        return $this->requestInstallationToken($installationId);
+    }
+
+    /**
+     * Tokens are not cached. A cache added here has to key on the scope as well.
+     *
+     * @param  array{repositories?: list<string>, permissions?: array<string, string>}  $scope
+     */
+    private function requestInstallationToken(string $installationId, array $scope = [], ?string $onlyRepo = null): string
+    {
+        $response = $this->http($this->appJwt())
+            ->post($this->apiUrl('/app/installations/'.$installationId.'/access_tokens'), $scope);
 
         if ($response->failed()) {
             throw new GitHubApiException(
@@ -331,6 +355,13 @@ class GitHubAppClient
         $token = trim((string) $response->json('token'));
         if ($token === '') {
             throw new GitHubApiException('GitHub App installation token response omitted token.');
+        }
+
+        // The request names the repo without its owner; GitHub answers with the full name.
+        $granted = $response->json('repositories');
+        if ($onlyRepo !== null && is_array($granted)
+            && array_map(strtolower(...), array_column($granted, 'full_name')) !== [strtolower($onlyRepo)]) {
+            throw new GitHubApiException('GitHub App installation token was made for another repo than '.$onlyRepo.'.');
         }
 
         return $token;

@@ -48,7 +48,7 @@ Owner/name = `[A-Za-z0-9_.-]+`, no `..`. ZIP / ssh / `file://` / `http://` / non
 
 Plane remains the trust boundary: only connected/selected catalog rows are assigned. Coolify `GET /github-apps` is still a different object. ZIP stays out of Plane.
 
-`clone_token` is a short-lived GitHub App **installation** token minted for the theme’s `theme_git_connections.installation_id`. A PAT (`github_settings.token` leftover or `theme_git_connections.token`) is **never** sent to the site. Token is not written to logs, audit `after`, or Blade.
+`clone_token` is a short-lived GitHub App **installation** token minted for the theme’s `theme_git_connections.installation_id`, limited to the theme’s repo (`repositories`) and `contents: read` (`permissions`). A PAT (`github_settings.token` leftover or `theme_git_connections.token`) is **never** sent to the site. Token is not written to logs, audit `after`, or Blade.
 
 CMS `auto_update` is always `false` in agent JSON. Opt-in lives on Plane `site_theme_installations`.
 

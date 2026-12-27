@@ -706,6 +706,7 @@ return [
         'ran_on_local_services' => 'Bu site daha önce kendi MySQL’i veya Redis’iyle çalıştı. Önce verisini paylaşılan sunuculara taşıyın (tools/ops/move-site-db.sh, move-site-redis.sh), sonra yeniden provision edin.',
     ],
     'theme_flash' => [
+        'clone_token_refused' => 'GitHub, :repo reposu için okuma anahtarı vermedi (HTTP :status); siteye bir şey gönderilmedi. Repo adını ve GitHub uygulamasının bu repoya erişimini kontrol edin.',
         'reinstall_queued' => 'Tema siteye yeniden gönderiliyor. Bitince durum “aktif” olur.',
         'removed_removed' => 'Tema siteden ve Plane’den kaldırıldı.',
         'removed_already_gone' => 'Tema sitede zaten yoktu; Plane kaydı kaldırıldı.',

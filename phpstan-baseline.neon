@@ -1297,7 +1297,7 @@ parameters:
 			path: app/Services/Themes/ThemeRolloutService.php
 
 		-
-			message: '#^Parameter \#1 \$connection of method App\\Services\\GitHub\\GitHubAppClient\:\:mintCloneToken\(\) expects App\\Models\\ThemeGitConnection\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			message: '#^Parameter \#2 \$connection of method App\\Services\\GitHub\\GitHubAppClient\:\:mintCloneToken\(\) expects App\\Models\\ThemeGitConnection\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Services/Themes/ThemeRolloutService.php

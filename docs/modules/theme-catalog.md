@@ -58,7 +58,7 @@ predicate the toolbar posts — and jumps to `ops.themes.show`. Tests: `PaletteS
 
 Assign is Task 12 (`ThemeRolloutService`) via the CMS theme agent — [theme-agent-client.md](theme-agent-client.md). CMS **1.2.7** accepts any github.com `owner/name` (and https / `.git` forms) for `source=git`; Plane still only assigns connected/selected catalog rows. GitHub push fan-out is Task 13 — [github-webhooks.md](github-webhooks.md). A theme with `ci_gate` on moves its catalog sha and fans out only after its repo's `CI` workflow is green for the pushed commit — [ci-gated-rollout.md](ci-gated-rollout.md#themes). Site Themes tab / list / overview show a Plane installation when one exists; otherwise they show `last_health_payload.active_theme_id` as reported-by-health and do not claim the site has no theme.
 
-`clone_token` is minted from the **theme’s connection** installation id. PAT connections never send a token to the site.
+`clone_token` is minted from the **theme’s connection** installation id, for the theme’s own repo with `contents: read` only. No wider token leaves Plane: when GitHub refuses the repo, the installation gets the reason and nothing is sent to the site. PAT connections never send a token to the site.
 
 **CMS version gate on assign.** When the site's last health reports a `deamon_version` below the theme's `minimum_deamon_version`, assign is refused before anything is sent (`sites.theme_flash.cms_too_old`). Unknown version does not block (same rule as updates, `ThemeVersionGate`).
 

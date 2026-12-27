@@ -705,6 +705,7 @@ return [
         'ran_on_local_services' => 'This site already ran on its own MySQL or Redis. Move its data to the shared servers first (tools/ops/move-site-db.sh, move-site-redis.sh), then provision again.',
     ],
     'theme_flash' => [
+        'clone_token_refused' => 'GitHub gave no read token for the repo :repo (HTTP :status); nothing was sent to the site. Check the repo name and that the GitHub App can reach it.',
         'reinstall_queued' => 'The theme is being sent to the site again. Status turns active when done.',
         'removed_removed' => 'Theme removed from the site and from Plane.',
         'removed_already_gone' => 'The site no longer had this theme; the Plane row was removed.',
