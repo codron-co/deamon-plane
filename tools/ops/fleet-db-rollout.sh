@@ -17,7 +17,12 @@ LOG=${ROLLOUT_LOG:-/opt/deamon-db/rollout.log}; WA_ALERT=${WA_ALERT:-/usr/local/
 MAX_CPU=${MAX_CPU:-80}
 MOVE_SCRIPT=${MOVE_SCRIPT:-/opt/deamon-db/move-site-db.sh}; MOVE_TARGET=${MOVE_TARGET:-MySQL}
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
-alert() { log "ALERT: $*"; "$WA_ALERT" "Deamon gece işi: $*" >/dev/null 2>&1 || true; }
+alert() { # <lead: what stopped> <fact lines>   (WhatsApp: "Gece İşi Durdu", wa-alert.sh structured format)
+  log "ALERT: $1; ${2//$'\n'/; }"
+  "$WA_ALERT" --title "Gece İşi Durdu" --mark "🔴" "Deamon gece işi *durdu*: $1
+
+$2" >/dev/null 2>&1 || true
+}
 q() { docker exec coolify-db psql -U coolify -d coolify -At -c "$1" 2>/dev/null; }
 plane() { docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' | head -1; }
 uuids() { grep -vE '^\s*(#|$)' "$1" | awk '{print $1}'; }
@@ -83,16 +88,20 @@ for u in $(uuids "$DEPLOY_LIST"; uuids "$MOVE_LIST"); do
   done
   case "$answer" in
     APP_GUARD=ok*) ;;
-    APP_GUARD=refused*) log "refused $u: $answer"; refused="$refused${refused:+, }$(name_of "$u") ($u)";;
-    *) alert "Plane cevap vermiyor; gece işi başlamadı, hiçbir siteye dokunulmadı"; exit 1;;
+    APP_GUARD=refused*) log "refused $u: $answer"; refused="$refused
+* $(name_of "$u") ($u)";;
+    *) alert "Plane cevap vermiyor" "Hiçbir siteye dokunulmadı"; exit 1;;
   esac
 done
-[ -z "$refused" ] || { alert "Plane reddetti (ortak ya da Plane'de tanımsız uygulama): $refused; gece işi başlamadı"; exit 1; }
+[ -z "$refused" ] || { alert "Plane reddetti (ortak ya da Plane'de tanımsız uygulama)" "Hiçbir siteye dokunulmadı
+
+*Reddedilen*$refused"; exit 1; }
 
 # 1-2. deploys
 for u in $(uuids "$DEPLOY_LIST"); do
   n=$(name_of "$u")
-  wait_calm || { alert "deploy sırası durdu: $MAX_WAIT_MIN dk boyunca kuyruk/yük sakinleşmedi ($n bekliyordu)"; exit 1; }
+  wait_calm || { alert "deploy sırası" "$MAX_WAIT_MIN dk boyunca kuyruk/yük sakinleşmedi
+Bekleyen site: $n"; exit 1; }
   since=$(date -u '+%F %T')
   out=$(docker exec "$(plane)" php artisan tinker --execute "\$s = App\Models\Site::where('coolify_app_uuid','$u')->first(); echo \$s ? json_encode(App\Services\Coolify\CoolifyApplicationService::forSite(\$s)->deploy('$u')) : 'NO_SITE';" 2>&1 | tail -1)
   log "deploy $n ($u): $out"
@@ -103,24 +112,31 @@ for u in $(uuids "$DEPLOY_LIST"); do
     sleep 20
   done
   sleep 30
-  if site_ok "$u"; then log "deploy $n: $s, healthy"; else alert "$n deploy sonrası sağlıksız (deploy: ${s:-?}); sıra durdu"; exit 1; fi
+  if site_ok "$u"; then log "deploy $n: $s, healthy"; else alert "$n deploy sonrası sağlıksız" "Deploy: ${s:-?}"; exit 1; fi
 done
 
 # 3. moves
-moved=0; skipped=""
+moved=0; skipped=""; skipped_list=""
 for u in $(uuids "$MOVE_LIST"); do
   n=$(name_of "$u")
-  wait_cpu || { alert "taşıma sırası durdu: CPU $MAX_WAIT_MIN dk boyunca %$MAX_CPU üstünde kaldı ($n bekliyordu); $moved site taşındı"; exit 1; }
+  wait_cpu || { alert "taşıma sırası" "CPU $MAX_WAIT_MIN dk boyunca %$MAX_CPU üstünde kaldı
+Bekleyen site: $n
+$moved site taşındı"; exit 1; }
   log "move $n ($u)"
   if "$MOVE_SCRIPT" "$u" --yes >> "$LOG" 2>&1; then
     moved=$((moved + 1))
   else
-    skipped="$skipped $n"
+    skipped="$skipped $n"; skipped_list="$skipped_list
+* $n"
   fi
   sleep 20
-  if ! site_ok "$u"; then alert "$n taşıma sonrası sağlıksız; sıra durdu ($moved site taşındı)"; exit 1; fi
+  if ! site_ok "$u"; then alert "$n taşıma sonrası sağlıksız" "$moved site taşındı"; exit 1; fi
   sleep 40
 done
 
 log "=== done: $moved moved; skipped:${skipped:- none}"
-"$WA_ALERT" "Deamon gece işi bitti: $moved site paylaşılan $MOVE_TARGET'e taşındı.${skipped:+ Atlanan/geri alınan:$skipped}" >/dev/null 2>&1 || true
+"$WA_ALERT" --title "Gece İşi Bitti" --mark "✅" "Deamon gece işi *bitti*.
+
+$moved site paylaşılan $MOVE_TARGET'e taşındı${skipped_list:+
+
+*Atlanan/geri alınan*$skipped_list}" >/dev/null 2>&1 || true

@@ -22,6 +22,8 @@ class HostScriptRunTest extends TestCase
 
     private const POOL = 'poolxxxxxxxxxxxxxxxxxxx3';
 
+    private const FINISHED = "✅ Yayın Bitti\nDeamon yayını (beta) *bitti*.\n\n2 site aaaaaaaa sürümünde";
+
     private string $dir;
 
     protected function setUp(): void
@@ -63,7 +65,10 @@ class HostScriptRunTest extends TestCase
         foreach (['sleep', 'flock', 'curl'] as $command) {
             $this->fake($command, 'exit 0');
         }
-        $this->fake('alert', 'echo "$*" >> "$FAKE/alerts"');
+        // wa-alert.sh --title <title> --mark <mark> <body>; a call in the old one-line form shows up as such.
+        $this->fake('alert', '[ "$1$3$#" = "--title--mark5" ] && printf "%s %s\\n%s\\036" "$4" "$2" "$5" >> "$FAKE/alerts" || printf "UNSTRUCTURED %s\\036" "$*" >> "$FAKE/alerts"');
+        // macOS pads the count with spaces, the server does not.
+        $this->fake('wc', '/usr/bin/wc "$@" | tr -d " "');
         $this->fake('move', 'echo "$*" >> "$FAKE/moves"');
         File::copy($this->dir.'/bin/sleep', $this->dir.'/tag-images.sh');
         File::chmod($this->dir.'/tag-images.sh', 0700);
@@ -80,7 +85,7 @@ class HostScriptRunTest extends TestCase
     {
         $this->assertSame(0, $this->release());
 
-        $this->assertSame(['Deamon yayın (beta) bitti: 2 site aaaaaaaa sürümünde.'], $this->alerts());
+        $this->assertSame([self::FINISHED], $this->alerts());
     }
 
     public function test_a_release_waits_for_a_restarting_plane_and_leaves_no_site_out(): void
@@ -90,7 +95,7 @@ class HostScriptRunTest extends TestCase
             File::put($this->dir.'/down', (string) $failures);
 
             $this->assertSame(0, $this->release());
-            $this->assertSame(['Deamon yayın (beta) bitti: 2 site aaaaaaaa sürümünde.'], $this->alerts());
+            $this->assertSame([self::FINISHED], $this->alerts());
         }
     }
 
@@ -101,7 +106,7 @@ class HostScriptRunTest extends TestCase
         File::put($this->dir.'/down', '4');
 
         $this->assertSame(0, $this->release($this->dir.'/list'));
-        $this->assertSame(['Deamon yayın (beta) bitti: 2 site aaaaaaaa sürümünde.'], $this->alerts());
+        $this->assertSame([self::FINISHED], $this->alerts());
     }
 
     public function test_a_release_stops_with_one_alert_when_plane_does_not_come_back(): void
@@ -113,8 +118,7 @@ class HostScriptRunTest extends TestCase
 
             $this->assertSame(1, $this->release($list));
             $this->assertCount(1, $this->alerts());
-            $this->assertStringContainsString('Plane cevap vermiyor', $this->alerts()[0]);
-            $this->assertStringNotContainsString('ortak', $this->alerts()[0]);
+            $this->assertSame("🔴 Yayın Başlamadı\nDeamon yayını (beta) *başlamadı*: Plane cevap vermiyor.\n\nHiçbir siteye dokunulmadı", $this->alerts()[0]);
         }
     }
 
@@ -134,14 +138,11 @@ class HostScriptRunTest extends TestCase
 
         $this->assertSame(0, $this->release());
 
-        [$first, $last] = $this->alerts();
-        foreach (['Site-'.self::POOL, 'Site-'.$second] as $name) {
-            $this->assertStringContainsString($name, $first);
-            $this->assertStringContainsString($name, $last);
-        }
-        $this->assertStringContainsString('bitti: 1 site', $last);
-        $this->assertStringContainsString('2 site yayına alınmadı', $last);
-        $this->assertCount(2, $this->alerts());
+        $list = '* Site-'.self::POOL.' ('.self::POOL.")\n* Site-{$second} ({$second})";
+        $this->assertSame([
+            "🔴 Yayına Alınmayan Siteler\nDeamon yayını (beta): Plane 2 uygulamayı *reddetti* (ortak ya da Plane'de tanımsız).\n\n*Yayına alınmadı*\n{$list}",
+            "✅ Yayın Bitti\nDeamon yayını (beta) *bitti*.\n\n1 site aaaaaaaa sürümünde\n\n*Yayına alınmadı (2)*\n{$list}",
+        ], $this->alerts());
     }
 
     public function test_only_refused_sites_is_not_a_finished_release(): void
@@ -160,15 +161,13 @@ class HostScriptRunTest extends TestCase
 
         $this->assertSame(1, $this->fleet());
         $this->assertCount(1, $this->alerts());
-        $this->assertStringContainsString('Site-'.self::POOL, $this->alerts()[0]);
-        $this->assertStringContainsString('reddetti', $this->alerts()[0]);
+        $this->assertSame("🔴 Gece İşi Durdu\nDeamon gece işi *durdu*: Plane reddetti (ortak ya da Plane'de tanımsız uygulama)\n\nHiçbir siteye dokunulmadı\n\n*Reddedilen*\n* Site-".self::POOL.' ('.self::POOL.')', $this->alerts()[0]);
 
         File::delete($this->dir.'/alerts');
         File::put($this->dir.'/down', '9999');
         $this->assertSame(1, $this->fleet());
         $this->assertCount(1, $this->alerts());
-        $this->assertStringContainsString('Plane cevap vermiyor', $this->alerts()[0]);
-        $this->assertStringNotContainsString('ortak', $this->alerts()[0]);
+        $this->assertSame("🔴 Gece İşi Durdu\nDeamon gece işi *durdu*: Plane cevap vermiyor\n\nHiçbir siteye dokunulmadı", $this->alerts()[0]);
         $this->assertFileDoesNotExist($this->dir.'/moves');
 
         File::delete([$this->dir.'/alerts', $this->dir.'/restarted']);
@@ -176,6 +175,36 @@ class HostScriptRunTest extends TestCase
         File::put($this->dir.'/down', '2');
         $this->assertSame(0, $this->fleet());
         $this->assertSame(self::ONE." --yes\n", File::get($this->dir.'/moves'));
+        $this->assertSame(["✅ Gece İşi Bitti\nDeamon gece işi *bitti*.\n\n1 site paylaşılan MySQL'e taşındı"], $this->alerts());
+
+        File::delete($this->dir.'/alerts');
+        $this->fake('move', 'exit 1');
+        $this->assertSame(0, $this->fleet());
+        $this->assertSame(["✅ Gece İşi Bitti\nDeamon gece işi *bitti*.\n\n0 site paylaşılan MySQL'e taşındı\n\n*Atlanan/geri alınan*\n* Site-".self::ONE], $this->alerts());
+    }
+
+    public function test_a_missing_image_stops_the_release(): void
+    {
+        $this->fake('curl', 'exit 22');
+
+        $this->assertSame(1, $this->release());
+        $this->assertSame(["🔴 Yayın Başlamadı\nDeamon yayını (beta) *başlamadı*: imaj registry'de yok.\n\nİmaj: 127.0.0.1:5000/deamon-cms:aaaaaaaa"], $this->alerts());
+    }
+
+    public function test_the_docker_image_fleet_reports_in_the_same_format(): void
+    {
+        File::put($this->dir.'/list', self::ONE."\n".self::POOL."\n");
+        File::put($this->dir.'/to-dockerimage.sh', "#!/usr/bin/env bash\ncase \"\$1\" in *pool*) exit 1;; esac\n");
+        File::chmod($this->dir.'/to-dockerimage.sh', 0700);
+        $script = base_path('tools/ops/deamon-image/to-dockerimage-fleet.sh');
+
+        $this->assertSame(1, $this->bash([$script, $this->dir.'/list'])->exitCode());
+        $this->assertSame("🔴 Dockerimage Geçişi Durdu\nDeamon dockerimage geçişi *durdu*.\n\nDuran site: ".self::POOL." (2/2)\nÖnceki 1 site taşındı\nAyrıntı: {$this->dir}/to-dockerimage.log", $this->alerts()[0]);
+
+        File::delete($this->dir.'/alerts');
+        File::put($this->dir.'/list', self::ONE."\n");
+        $this->assertSame(0, $this->bash([$script, $this->dir.'/list'])->exitCode());
+        $this->assertSame(["✅ Dockerimage Geçişi Bitti\nDeamon dockerimage geçişi *bitti*.\n\n1 site kesintisiz deploy'a geçti"], $this->alerts());
     }
 
     /**
@@ -262,7 +291,7 @@ class HostScriptRunTest extends TestCase
     {
         $file = $this->dir.'/alerts';
 
-        return is_file($file) ? array_values(array_filter(explode("\n", File::get($file)))) : [];
+        return is_file($file) ? array_values(array_filter(explode("\x1e", File::get($file)))) : [];
     }
 
     private function fake(string $command, string $body): void

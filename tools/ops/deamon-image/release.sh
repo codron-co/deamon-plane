@@ -9,7 +9,10 @@ BRANCH=${1:?usage: release.sh <alpha|beta> [site-list-file]}; LIST=${2:-}
 DIR=${IMAGE_DIR:-/opt/deamon-image}; WA_ALERT=${WA_ALERT:-/usr/local/bin/wa-alert.sh}; LOG=$DIR/release.log; MAX_CPU=${MAX_CPU:-80}
 exec 9> "$DIR/.release.lock"; flock -w 600 9 || { echo "another release (or a dockerimage move) is running"; exit 1; }
 log() { echo "$(date '+%F %T') [$BRANCH] $*" | tee -a "$LOG"; }
-alert() { log "ALERT: $*"; "$WA_ALERT" "Deamon yayın ($BRANCH): $*" >/dev/null 2>&1 || true; }
+alert() { # <title> <body>   (wa-alert.sh structured format; the log gets one line)
+  log "ALERT: $1: ${2//$'\n'/; }"
+  "$WA_ALERT" --title "$1" --mark "🔴" "$2" >/dev/null 2>&1 || true
+}
 q() { docker exec coolify-db psql -U coolify -d coolify -At -c "$1" 2>/dev/null; }
 plane=$(docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' | head -1)
 tinker() { docker exec "$plane" php artisan tinker --execute "$1" 2>&1 | tail -1; }
@@ -19,10 +22,14 @@ builder=$(awk -v b="$BRANCH" '$1 == b {print $2}' "$DIR/builders")
 sha=$(q "SELECT q.commit FROM application_deployment_queues q JOIN applications a ON a.id::text = q.application_id::text WHERE a.uuid = '$builder' AND q.status = 'finished' ORDER BY q.id DESC LIMIT 1")
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { log "builder has no finished build ($sha)"; exit 1; }
 "$DIR/tag-images.sh"
-docker image inspect "deamon-cms:$sha" >/dev/null 2>&1 || { alert "deamon-cms:${sha:0:8} yok; yayın başlamadı"; exit 1; }
+docker image inspect "deamon-cms:$sha" >/dev/null 2>&1 || { alert "Yayın Başlamadı" "Deamon yayını ($BRANCH) *başlamadı*: imaj yok.
+
+İmaj: deamon-cms:${sha:0:8}"; exit 1; }
 # Docker Image sites (zero-downtime rolling update) pull 127.0.0.1:5000/deamon-cms:<sha>.
 REG=127.0.0.1:5000/deamon-cms
-curl -sf -o /dev/null -H 'Accept: application/vnd.docker.distribution.manifest.v2+json,application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json' "http://127.0.0.1:5000/v2/deamon-cms/manifests/$sha"   || { alert "$REG:${sha:0:8} registry'de yok; yayın başlamadı"; exit 1; }
+curl -sf -o /dev/null -H 'Accept: application/vnd.docker.distribution.manifest.v2+json,application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json' "http://127.0.0.1:5000/v2/deamon-cms/manifests/$sha"   || { alert "Yayın Başlamadı" "Deamon yayını ($BRANCH) *başlamadı*: imaj registry'de yok.
+
+İmaj: $REG:${sha:0:8}"; exit 1; }
 
 # Plane may be restarting (its own deploy): find the container again and ask again, up to ~5 min.
 # $answer: what it said, once that holds <pattern>; no such answer stops the release.
@@ -36,7 +43,9 @@ ask_plane() { # <pattern> <artisan args...>
     [ -z "$answer" ] || return 0
     log "no answer from Plane ($1, try $try): $(grep -m1 '[^ ]' <<< "$out" | cut -c1-200)"
   done
-  alert "Plane cevap vermiyor; yayın başlamadı, hiçbir siteye dokunulmadı"; exit 1
+  alert "Yayın Başlamadı" "Deamon yayını ($BRANCH) *başlamadı*: Plane cevap vermiyor.
+
+Hiçbir siteye dokunulmadı"; exit 1
 }
 if [ -n "$LIST" ]; then uuids=$(grep -vE '^\s*(#|$)' "$LIST" | awk '{print $1}')
 else
@@ -50,10 +59,13 @@ for u in $uuids; do
   ask_plane 'APP_GUARD=(ok|refused).*' ops:app-guard "$u"
   case "$answer" in
     APP_GUARD=ok*) allowed="$allowed $u";;
-    *) log "left out $u: $answer"; excluded_n=$((excluded_n + 1)); excluded="$excluded${excluded:+, }$(q "SELECT name FROM applications WHERE uuid = '$u'") ($u)";;
+    *) log "left out $u: $answer"; excluded_n=$((excluded_n + 1)); excluded="$excluded
+* $(q "SELECT name FROM applications WHERE uuid = '$u'") ($u)";;
   esac
 done
-[ -z "$excluded" ] || alert "Plane $excluded_n uygulamayı reddetti (ortak ya da Plane'de tanımsız), yayına alınmadı: $excluded"
+[ -z "$excluded" ] || alert "Yayına Alınmayan Siteler" "Deamon yayını ($BRANCH): Plane $excluded_n uygulamayı *reddetti* (ortak ya da Plane'de tanımsız).
+
+*Yayına alınmadı*$excluded"
 [ -z "$excluded" ] || [ -n "$allowed" ] || { log "no app left to release"; exit 1; }
 uuids=$allowed
 n=$(wc -w <<< "$uuids"); log "=== start: ${sha:0:8} to $n sites"
@@ -118,7 +130,16 @@ done
 wait
 done_n=$(( $(ls "$RES"/*.ok 2>/dev/null | wc -l) + $(ls "$RES"/*.skip 2>/dev/null | wc -l) ))
 if ls "$RES"/*.fail >/dev/null 2>&1; then
-  alert "$(cat "$RES"/*.fail | paste -sd';') sorunlu; $done_n/$n site yayında, sıra durdu"; exit 1
+  alert "Yayın Durdu" "Deamon yayını ($BRANCH) *durdu*.
+
+$done_n/$n site yayında
+
+*Sorunlu*
+$(sed 's/^/* /' "$RES"/*.fail)"; exit 1
 fi
-log "=== done: $done_n/$n sites on deamon-cms:${sha:0:8}${excluded:+; left out: $excluded}"
-"$WA_ALERT" "Deamon yayın ($BRANCH) bitti: $done_n site ${sha:0:8} sürümünde.${excluded:+ $excluded_n site yayına alınmadı: $excluded.}" >/dev/null 2>&1 || true
+log "=== done: $done_n/$n sites on deamon-cms:${sha:0:8}${excluded:+; left out: $excluded_n}"
+"$WA_ALERT" --title "Yayın Bitti" --mark "✅" "Deamon yayını ($BRANCH) *bitti*.
+
+$done_n site ${sha:0:8} sürümünde${excluded:+
+
+*Yayına alınmadı ($excluded_n)*$excluded}" >/dev/null 2>&1 || true

@@ -73,9 +73,15 @@ answer; then it stops with exit 1 before the first site. `fleet-db-rollout.sh` d
 but starts nothing when one application is refused. The scripts for one site stop in both
 cases and say which it was.
 
-Not guarded: `deamon-image/tag-images.sh` (cron) writes Coolify settings and labels of
-every Deamon application by image name, a pool included. Decide what a pool needs there
-before the first pool is created. Someone working in Coolify itself is not guarded either.
+Not guarded, on purpose: `deamon-image/tag-images.sh` (cron) writes Coolify settings and
+labels of every Deamon application by image name, a pool included. What it enforces is what a
+pool application needs too: auto-deploy off, labels not read-only, the image's own
+HEALTHCHECK, Traefik retry and fast dial. It deploys nothing; a change applies on the next
+deploy. Someone working in Coolify itself is not guarded either.
+
+Before copying a script to the server, diff the server's copy with the repo
+(`diff <(ssh coolify cat /opt/deamon-image/release.sh) tools/ops/deamon-image/release.sh`).
+A line only the server has goes into the repo first; copying over it would delete it.
 
 `tests/Feature/AppInstances` holds the lists: every client method, every service path,
 every file that sends HTTP, every host script. `HostScriptRunTest` runs the scripts with a
