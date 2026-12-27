@@ -57,6 +57,7 @@ final class SiteAppHealthIssue
             'core_theme_stale' => __('sites.app_health.issues.core_theme_stale'),
             'domain_unbound' => __('sites.app_health.issues.domain_unbound', $replace),
             'agent_unhealthy' => __('sites.app_health.issues.agent_unhealthy'),
+            'app_shared' => __('sites.app_health.issues.app_shared'),
             'coolify_unreachable' => __('sites.app_health.issues.coolify_unreachable'),
             default => __('sites.app_health.issues.unknown'),
         };

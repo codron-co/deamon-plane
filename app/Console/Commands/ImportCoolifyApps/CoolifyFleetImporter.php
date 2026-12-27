@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands\ImportCoolifyApps;
 
+use App\Enums\AppInstanceKind;
 use App\Enums\Channel;
 use App\Enums\SiteStatus;
+use App\Models\AppInstance;
 use App\Models\Site;
 use App\Models\SiteDomain;
 use App\Services\Coolify\Dto\CoolifyApplication;
@@ -124,6 +126,19 @@ class CoolifyFleetImporter
         }
 
         $existing = $this->findExisting($app->uuid, $host);
+
+        // A pool is not a site, and a pooled site gets no application of its own.
+        if ($existing?->isPooled() || AppInstance::query()->where('kind', AppInstanceKind::Pool->value)->where('coolify_uuid', $app->uuid)->exists()) {
+            return $this->skipRow(
+                $app,
+                $host,
+                $repoDisplay,
+                'shared pool',
+                $flags,
+                $dockerfile,
+                $needsReview,
+            );
+        }
 
         if ($existing instanceof Site && $this->isConflict($existing, $app->uuid, $host)) {
             return $this->skipRow(

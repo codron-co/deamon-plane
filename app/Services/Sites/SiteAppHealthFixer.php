@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Agent\SiteHealthChecker;
 use App\Services\Coolify\CoolifyApiException;
 use App\Services\Coolify\CoolifyAppEnvSync;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Coolify\CoolifyDeploymentSync;
 use App\Services\Ops\BulkResultSummary;
@@ -274,6 +275,8 @@ class SiteAppHealthFixer
 
     private function syncEnv(Site $site): void
     {
+        app(CoolifyAppGuard::class)->assertSiteAs(SiteAppHealthException::class, $site);
+
         if (blank($site->coolify_app_uuid)) {
             throw new SiteAppHealthException(__('site_ops.pack.missing_app'));
         }
@@ -283,6 +286,8 @@ class SiteAppHealthFixer
 
     private function bindDomains(Site $site): void
     {
+        app(CoolifyAppGuard::class)->assertSiteAs(SiteAppHealthException::class, $site);
+
         if (blank($site->coolify_app_uuid)) {
             throw new SiteAppHealthException(__('site_ops.pack.missing_app'));
         }
@@ -358,6 +363,8 @@ class SiteAppHealthFixer
 
     private function requireApp(Site $site): string
     {
+        app(CoolifyAppGuard::class)->assertSiteAs(SiteAppHealthException::class, $site);
+
         $uuid = trim((string) $site->coolify_app_uuid);
         if ($uuid === '') {
             throw new SiteAppHealthException(__('site_ops.pack.missing_app'));

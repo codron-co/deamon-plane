@@ -4,6 +4,7 @@ namespace App\Services\Databases;
 
 use App\Models\RedisServer;
 use App\Models\Site;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -28,6 +29,8 @@ class SiteRedisMover
      */
     public function prepare(Site $site, RedisServer $server): array
     {
+        app(CoolifyAppGuard::class)->assertSite($site);
+
         SiteRedisPlacement::reserve($site, $server);
         $this->client->ensureSiteUser($server, $site);
 
@@ -48,6 +51,9 @@ class SiteRedisMover
      */
     public function switchTo(Site $site, ?RedisServer $server, CoolifyApplicationService $coolify, bool $restart = true): array
     {
+        // The placement is saved before the env is written.
+        app(CoolifyAppGuard::class)->assertSite($site);
+
         $uuid = trim((string) $site->coolify_app_uuid);
         if ($uuid === '') {
             throw new RuntimeException('Site has no Coolify application.');

@@ -12,6 +12,7 @@ use App\Models\FleetRollout;
 use App\Models\Site;
 use App\Models\User;
 use App\Services\Coolify\CoolifyApiException;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Coolify\CoolifyDeployBusyException;
 use App\Services\Coolify\CoolifyDeployGate;
@@ -533,6 +534,8 @@ class CoolifyDeploySettings
 
     private function requireApp(Site $site): string
     {
+        app(CoolifyAppGuard::class)->assertSiteAs(ComposePackException::class, $site);
+
         $uuid = trim((string) $site->coolify_app_uuid);
         if ($uuid === '') {
             throw new ComposePackException(__('site_ops.pack.missing_app'));

@@ -11,6 +11,7 @@ use App\Models\Deployment;
 use App\Models\Site;
 use App\Models\User;
 use App\Services\Coolify\CoolifyApiException;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyDeployBusyException;
 use App\Services\Coolify\CoolifyDeployGate;
 use App\Services\Sites\ChannelSwitcher;
@@ -67,6 +68,9 @@ class WaitingDeployQueue
         ?User $actor = null,
         ?string $ip = null,
     ): DeployRequestOutcome {
+        // Before the row: a refused site must not leave a deploy waiting in the line.
+        app(CoolifyAppGuard::class)->assertSite($site);
+
         $payload = $this->normalizePayload($action, $payload);
         $release = $this->acquire(self::lockKey($site), $this->requestLockWait());
         $outcome = null;

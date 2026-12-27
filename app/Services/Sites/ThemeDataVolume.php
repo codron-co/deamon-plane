@@ -8,6 +8,7 @@ use App\Models\Site;
 use App\Models\SiteThemeInstallation;
 use App\Services\Agent\ControlPlaneAgentContract;
 use App\Services\Agent\SiteAgentClient;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Coolify\Dto\CoolifyStorages;
 use Illuminate\Database\Eloquent\Builder;
@@ -91,6 +92,8 @@ class ThemeDataVolume
      */
     public function state(Site $site): string
     {
+        app(CoolifyAppGuard::class)->assertSite($site);
+
         $coolify = CoolifyApplicationService::forSite($site);
         $uuid = (string) $site->coolify_app_uuid;
 

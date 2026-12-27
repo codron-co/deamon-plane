@@ -3,6 +3,7 @@
 namespace App\Services\Agent;
 
 use App\Models\Site;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Ops\AutomationGuard;
 use Illuminate\Support\Facades\Cache;
@@ -29,6 +30,12 @@ class CoreThemeHealer
 
         $guard = app(AutomationGuard::class);
         if (! $guard->enabled(AutomationGuard::CORE_THEME_RESTART) || blank($site->coolify_app_uuid)) {
+            return false;
+        }
+
+        // Automatic, so it stays quiet: a restart here would hit every site on the application.
+        // Asked before the throttle and the budgets, which a refusal must not use up.
+        if (! app(CoolifyAppGuard::class)->allowsSite($site)) {
             return false;
         }
 

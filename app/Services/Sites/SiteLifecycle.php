@@ -8,6 +8,7 @@ use App\Models\Site;
 use App\Models\User;
 use App\Services\Cloudflare\CloudflareHostname;
 use App\Services\Coolify\CoolifyApiException;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -20,6 +21,8 @@ class SiteLifecycle
 
     public function activate(Site $site, ?User $actor, ?string $ip): void
     {
+        app(CoolifyAppGuard::class)->assertSite($site);
+
         if (! $site->canBeActivated()) {
             throw new SiteLifecycleException(__('sites.flash.activate_blocked'));
         }
@@ -30,6 +33,8 @@ class SiteLifecycle
 
     public function deactivate(Site $site, ?User $actor, ?string $ip): void
     {
+        app(CoolifyAppGuard::class)->assertSite($site);
+
         if (! $site->canBeDeactivated()) {
             throw new SiteLifecycleException(__('sites.flash.deactivate_blocked'));
         }
@@ -44,6 +49,8 @@ class SiteLifecycle
 
     public function purge(Site $site, ?User $actor, ?string $ip): void
     {
+        app(CoolifyAppGuard::class)->assertSite($site);
+
         // Read hosts before forceDelete cascades the site_domains rows away.
         $hosts = $this->dnsHosts($site);
 

@@ -168,8 +168,9 @@ class CoolifyWebhookHandler
             return null;
         }
 
-        return Site::query()
-            ->where('coolify_app_uuid', $remote->applicationUuid)
-            ->first();
+        // A deployment of an application two sites hold says nothing about either one.
+        $sites = Site::query()->where('coolify_app_uuid', $remote->applicationUuid)->limit(2)->get();
+
+        return $sites->count() === 1 ? $sites->first() : null;
     }
 }

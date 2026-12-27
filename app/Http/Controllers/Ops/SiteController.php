@@ -31,6 +31,7 @@ use App\Services\Agent\AgentHealthStatus;
 use App\Services\Agent\SiteHealthChecker;
 use App\Services\Cloudflare\CloudflareAccounts;
 use App\Services\Coolify\CoolifyApiException;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Hostinger\HostingerMailException;
 use App\Services\Mail\PlatformNotificationCatalog;
 use App\Services\Mail\SiteMailConfigurer;
@@ -1277,6 +1278,9 @@ class SiteController extends Controller
     public function purge(Request $request, Site $site, SiteLifecycle $lifecycle): RedirectResponse
     {
         $this->authorize('forceDelete', $site);
+
+        // purge() asks too, but the Turnstile hostnames are released before it.
+        app(CoolifyAppGuard::class)->assertSite($site);
 
         // Kalıcı silinen sitenin alan adları paylaşılan Turnstile widget'ında yer tutmasın.
         $turnstile = $site->turnstile()->first();

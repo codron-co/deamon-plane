@@ -6,6 +6,7 @@ use App\Console\Commands\ImportCoolifyApps\CoolifyFleetClassifier;
 use App\Enums\Channel;
 use App\Enums\CoolifyGitSourceKind;
 use App\Enums\SiteStatus;
+use App\Models\AppInstance;
 use App\Models\CoolifyConnection;
 use App\Models\Site;
 use App\Services\Coolify\CoolifyApiException;
@@ -141,6 +142,7 @@ class SiteAttacher
         $attached = Site::withTrashed()
             ->whereNotNull('coolify_app_uuid')
             ->pluck('coolify_app_uuid')
+            ->merge(AppInstance::query()->whereNotNull('coolify_uuid')->pluck('coolify_uuid'))
             ->flip();
 
         return $apps

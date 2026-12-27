@@ -113,6 +113,8 @@ class CoolifyAppEnvSync
      */
     public function sync(Site $site, CoolifyApplicationService $coolify, ?Channel $channel = null): array
     {
+        app(CoolifyAppGuard::class)->assertSite($site);
+
         $uuid = trim((string) $site->coolify_app_uuid);
         if ($uuid === '') {
             return [];

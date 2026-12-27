@@ -6,6 +6,7 @@ use App\Models\Site;
 use App\Models\User;
 use App\Services\Coolify\CoolifyApiException;
 use App\Services\Coolify\CoolifyAppEnvSync;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Coolify\CoolifyDomainParser;
 use App\Services\Coolify\Dto\CoolifyApplication;
@@ -24,6 +25,8 @@ class ComposePackMigrator
 
     public function migrate(Site $site, ?User $actor = null, ?string $ip = null): void
     {
+        app(CoolifyAppGuard::class)->assertSiteAs(ComposePackException::class, $site);
+
         $uuid = trim((string) $site->coolify_app_uuid);
         if ($uuid === '') {
             throw new ComposePackException(__('site_ops.pack.missing_app'));

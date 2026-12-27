@@ -14,6 +14,7 @@ use App\Models\Deployment;
 use App\Models\Site;
 use App\Models\User;
 use App\Services\Coolify\CoolifyApiException;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Coolify\CoolifyCredentials;
 use App\Services\Coolify\Dto\CoolifyApplication;
@@ -53,6 +54,7 @@ class ChannelSwitcher
         bool $force = false,
     ): void {
         Channel::assertAllowed($target);
+        app(CoolifyAppGuard::class)->assertSiteAs(ChannelSwitchException::class, $site);
 
         $from = $site->channel instanceof Channel
             ? $site->channel
@@ -130,6 +132,8 @@ class ChannelSwitcher
      */
     public function switchOnCoolify(Site $site, ?int $actorUserId = null, ?string $ip = null, ?Deployment $into = null): Deployment
     {
+        app(CoolifyAppGuard::class)->assertSiteAs(ChannelSwitchException::class, $site);
+
         $appUuid = (string) $site->coolify_app_uuid;
         $target = $site->desired_channel instanceof Channel
             ? $site->desired_channel

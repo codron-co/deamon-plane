@@ -21,6 +21,7 @@ use App\Services\Cloudflare\CloudflareAccounts;
 use App\Services\Cloudflare\CloudflareApiException;
 use App\Services\Cloudflare\CloudflareZoneService;
 use App\Services\Coolify\CoolifyApiException;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Coolify\CoolifyCredentials;
 use App\Services\Coolify\CoolifyProvisionPreflight;
@@ -61,6 +62,8 @@ class SiteProvisioner
             throw new SiteProvisionException(__('sites.provision_errors.not_provisionable'));
         }
 
+        // A pooled site gets no application of its own, nor DNS on the way to it.
+        app(CoolifyAppGuard::class)->assertSiteAs(SiteProvisionException::class, $site);
         $this->assertCloudflareReady($this->cloudflareSettingsFor($site));
         $this->assertCoolifyReady($site);
         $this->placement->targets($site);
@@ -100,6 +103,8 @@ class SiteProvisioner
 
     public function provision(Site $site, ?int $actorUserId = null, ?string $ip = null): Deployment
     {
+        app(CoolifyAppGuard::class)->assertSiteAs(SiteProvisionException::class, $site);
+
         // Checked again here (start() did too): a default server removed meanwhile must
         // fail the job before Cloudflare or Coolify is touched.
         $this->placement->targets($site);
@@ -111,6 +116,8 @@ class SiteProvisioner
 
     public function provisionOnCloudflare(Site $site, ?int $actorUserId = null, ?string $ip = null): void
     {
+        app(CoolifyAppGuard::class)->assertSiteAs(SiteProvisionException::class, $site);
+
         $settings = $this->cloudflareSettingsFor($site);
         $this->assertCloudflareReady($settings);
         if (! $settings instanceof CloudflareSetting) {
@@ -161,10 +168,12 @@ class SiteProvisioner
 
     public function provisionOnCoolify(Site $site, ?int $actorUserId = null, ?string $ip = null): Deployment
     {
+        app(CoolifyAppGuard::class)->assertSiteAs(SiteProvisionException::class, $site);
+
         $connection = $this->connectionFor($site);
         $coolify = $connection instanceof CoolifyConnection
-            ? CoolifyApplicationService::forConnection($connection)
-            : $this->coolify;
+            ? CoolifyApplicationService::forConnection($connection, $site)
+            : $this->coolify->actingFor($site);
 
         $appUuid = $site->coolify_app_uuid;
 
@@ -255,10 +264,12 @@ class SiteProvisioner
      */
     public function startProvisionDeploy(Site $site, ?int $actorUserId = null, ?string $ip = null, ?Deployment $into = null): Deployment
     {
+        app(CoolifyAppGuard::class)->assertSiteAs(SiteProvisionException::class, $site);
+
         $connection = $this->connectionFor($site);
         $coolify = $connection instanceof CoolifyConnection
-            ? CoolifyApplicationService::forConnection($connection)
-            : $this->coolify;
+            ? CoolifyApplicationService::forConnection($connection, $site)
+            : $this->coolify->actingFor($site);
         $appUuid = (string) $site->coolify_app_uuid;
 
         $deployed = $coolify->deploy($appUuid);

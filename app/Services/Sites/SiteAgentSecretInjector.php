@@ -9,6 +9,7 @@ use App\Models\DeskronSetting;
 use App\Models\Site;
 use App\Models\User;
 use App\Services\Coolify\CoolifyApiException;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Turnstile\SiteTurnstileSync;
 use Illuminate\Support\Str;
@@ -17,6 +18,9 @@ class SiteAgentSecretInjector
 {
     public function inject(Site $site, ?User $actor = null, ?string $ip = null, bool $rotate = false): void
     {
+        // Before the secret is rotated in Plane: the CMS would keep the old one.
+        app(CoolifyAppGuard::class)->assertSiteAs(SiteProvisionException::class, $site);
+
         if (blank($site->coolify_app_uuid)) {
             throw new SiteProvisionException('Coolify uygulama UUID’si yok. Önce provision edin veya mevcut uygulamayı bağlayın.');
         }
@@ -32,7 +36,7 @@ class SiteAgentSecretInjector
         }
 
         try {
-            CoolifyApplicationService::forConnection($connection)->updateEnvs((string) $site->coolify_app_uuid, [
+            CoolifyApplicationService::forConnection($connection, $site)->updateEnvs((string) $site->coolify_app_uuid, [
                 'CONTROL_PLANE_AGENT_SECRET' => (string) $site->agent_secret_encrypted,
             ]);
         } catch (CoolifyApiException $exception) {

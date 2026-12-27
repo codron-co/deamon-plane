@@ -13,6 +13,7 @@ use App\Services\Cloudflare\CloudflareClient;
 use App\Services\Cloudflare\CloudflareHostname;
 use App\Services\Cloudflare\CloudflareZoneService;
 use App\Services\Coolify\CoolifyApiException;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Ops\WaitingDeployQueue;
 use Throwable;
@@ -46,6 +47,7 @@ class SiteLanding
     public function bindAndRedeploy(Site $site, ?User $actor = null, ?string $ip = null): string
     {
         $fresh = $site->fresh() ?? $site;
+        app(CoolifyAppGuard::class)->assertSiteAs(SiteProvisionException::class, $fresh);
         if (! $fresh->canBindCoolifyDomains()) {
             return self::BIND_NO_APP;
         }
@@ -205,6 +207,9 @@ class SiteLanding
 
     public function syncCoolifyDomains(Site $site): void
     {
+        // Before the "no app" return below: a pooled site has none and must not look bound.
+        app(CoolifyAppGuard::class)->assertSiteAs(SiteProvisionException::class, $site);
+
         if (! $site->canBindCoolifyDomains()) {
             return;
         }
@@ -219,8 +224,8 @@ class SiteLanding
 
         $connection = $site->coolifyConnection ?: CoolifyConnection::default();
         $coolify = $connection instanceof CoolifyConnection
-            ? CoolifyApplicationService::forConnection($connection)
-            : $this->coolify;
+            ? CoolifyApplicationService::forConnection($connection, $site)
+            : $this->coolify->actingFor($site);
 
         try {
             $coolify->setDomains((string) $site->coolify_app_uuid, $binding, false, null, $current->primaryRedirectHosts());

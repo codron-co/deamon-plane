@@ -7,6 +7,7 @@ use App\Enums\CoolifyEnvKind;
 use App\Models\CoolifyEnvDefault;
 use App\Models\Site;
 use App\Services\Coolify\CoolifyAppEnvSync;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Coolify\Dto\CoolifyEnvironmentVariable;
 use Illuminate\Support\Collection;
@@ -269,6 +270,8 @@ class SiteEnvEditor
 
     private function uuid(Site $site): string
     {
+        app(CoolifyAppGuard::class)->assertSite($site);
+
         return trim((string) $site->coolify_app_uuid);
     }
 }

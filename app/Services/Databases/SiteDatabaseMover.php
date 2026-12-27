@@ -5,6 +5,7 @@ namespace App\Services\Databases;
 use App\Models\DatabaseServer;
 use App\Models\Site;
 use App\Services\Coolify\CoolifyAppEnvSync;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -28,6 +29,7 @@ class SiteDatabaseMover
      */
     public function prepare(Site $site, DatabaseServer $server, CoolifyApplicationService $coolify): array
     {
+        app(CoolifyAppGuard::class)->assertSite($site);
         $this->assertPasswordMatchesCoolify($site, $coolify);
 
         $names = $this->client->ensureSiteDatabase($server, $site);
@@ -41,6 +43,9 @@ class SiteDatabaseMover
      */
     public function switchTo(Site $site, ?DatabaseServer $server, CoolifyApplicationService $coolify, bool $restart = true): array
     {
+        // The placement is saved before the env is written.
+        app(CoolifyAppGuard::class)->assertSite($site);
+
         $uuid = trim((string) $site->coolify_app_uuid);
         if ($uuid === '') {
             throw new RuntimeException('Site has no Coolify application.');

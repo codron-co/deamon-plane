@@ -15,6 +15,7 @@ use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Coolify\Dto\CoolifyApplication;
 use App\Services\Coolify\Dto\CoolifyEnvironmentVariable;
 use App\Services\Coolify\Dto\CreateComposeAppRequest;
+use App\Services\Coolify\SharedApplicationException;
 
 class SiteAppHealthInspector
 {
@@ -53,9 +54,9 @@ class SiteAppHealthInspector
                 if ($site->canBindCoolifyDomains()) {
                     $issues = $this->mergeIssues($issues, $this->liveDomainIssues($site, $app));
                 }
-            } catch (CoolifyApiException) {
+            } catch (CoolifyApiException $exception) {
                 $issues = $this->mergeIssues($issues, [
-                    new SiteAppHealthIssue('coolify_unreachable'),
+                    new SiteAppHealthIssue($exception instanceof SharedApplicationException ? 'app_shared' : 'coolify_unreachable'),
                 ]);
             }
         }
@@ -109,7 +110,7 @@ class SiteAppHealthInspector
         // Failed provision: only "no Coolify app". Redeploy / agent check are the wrong CTA.
         if ($status === SiteStatus::Error) {
             $issues = [];
-            if (blank($site->coolify_app_uuid)) {
+            if (blank($site->coolify_app_uuid) && ! $site->isPooled()) {
                 $issues[] = new SiteAppHealthIssue('missing_app');
             }
             if ($site->hasDockerfileBuildPackWarning()) {
@@ -121,7 +122,7 @@ class SiteAppHealthInspector
 
         $issues = [];
 
-        if (blank($site->coolify_app_uuid)) {
+        if (blank($site->coolify_app_uuid) && ! $site->isPooled()) {
             $issues[] = new SiteAppHealthIssue('missing_app');
         }
 

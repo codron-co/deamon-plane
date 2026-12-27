@@ -9,6 +9,7 @@ use App\Models\Deployment;
 use App\Models\Site;
 use App\Models\User;
 use App\Services\Coolify\CoolifyApiException;
+use App\Services\Coolify\CoolifyAppGuard;
 use App\Services\Coolify\CoolifyApplicationService;
 use App\Services\Coolify\CoolifyDeployGate;
 use App\Services\Coolify\CoolifyDeploymentSync;
@@ -365,6 +366,7 @@ class OpsCoolifyDeployQueue
         if ($uuid === '' || $deployment->site === null) {
             abort(422, __('ops.jobs.cancel_unavailable'));
         }
+        app(CoolifyAppGuard::class)->assertSite(Site::query()->findOrFail($deployment->site_id));
 
         if (! in_array($deployment->status, [DeploymentStatus::Queued, DeploymentStatus::InProgress], true)) {
             abort(422, __('ops.jobs.cancel_unavailable'));
@@ -415,6 +417,9 @@ class OpsCoolifyDeployQueue
         if ($deployment->status !== DeploymentStatus::Queued && $deployment->status !== DeploymentStatus::InProgress) {
             abort(422, __('ops.jobs.force_start_unavailable'));
         }
+
+        // Before anything: a refused start would otherwise retire the queue row.
+        app(CoolifyAppGuard::class)->assertSite(Site::query()->findOrFail($deployment->site_id));
 
         // Only queued rows are force-started; in_progress already runs.
         if ($deployment->status !== DeploymentStatus::Queued) {
@@ -674,13 +679,22 @@ class OpsCoolifyDeployQueue
                 continue;
             }
 
+            // matchSite() falls back to the app name; a pool's deployment must not land on a site.
+            app(CoolifyAppGuard::class)->assertApplication((string) ($remote->applicationUuid ?? $remote->raw['application_uuid'] ?? ''));
+
             $sites = Site::query()
                 ->whereNotNull('coolify_app_uuid')
                 ->get(['id', 'name', 'slug', 'coolify_app_uuid', 'coolify_connection_id', 'channel']);
             $byUuid = $sites->keyBy(static fn (Site $site): string => (string) $site->coolify_app_uuid);
             $byName = $sites->keyBy(static fn (Site $site): string => mb_strtolower(trim((string) $site->name)));
 
-            return $this->matchSite($remote, $byUuid, $byName);
+            $site = $this->matchSite($remote, $byUuid, $byName);
+            if ($site instanceof Site) {
+                // Before forceStartRemote() adds a deployment row for it.
+                app(CoolifyAppGuard::class)->assertSite($site);
+            }
+
+            return $site;
         }
 
         return null;
