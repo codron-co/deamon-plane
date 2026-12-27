@@ -12,12 +12,12 @@
 # Log: /opt/deamon-db/rollout.log
 set -uo pipefail
 DEPLOY_LIST=${1:?deploy list}; MOVE_LIST=${2:?move list}
-LOG=/opt/deamon-db/rollout.log; MAX_LOAD=${MAX_LOAD:-6}; MAX_WAIT_MIN=${MAX_WAIT_MIN:-120}
+LOG=${ROLLOUT_LOG:-/opt/deamon-db/rollout.log}; WA_ALERT=${WA_ALERT:-/usr/local/bin/wa-alert.sh}; MAX_LOAD=${MAX_LOAD:-6}; MAX_WAIT_MIN=${MAX_WAIT_MIN:-120}
 # Moves do not build (the app is recreated from its image), so they wait on CPU use, not load.
 MAX_CPU=${MAX_CPU:-80}
 MOVE_SCRIPT=${MOVE_SCRIPT:-/opt/deamon-db/move-site-db.sh}; MOVE_TARGET=${MOVE_TARGET:-MySQL}
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
-alert() { log "ALERT: $*"; /usr/local/bin/wa-alert.sh "Deamon gece işi: $*" >/dev/null 2>&1 || true; }
+alert() { log "ALERT: $*"; "$WA_ALERT" "Deamon gece işi: $*" >/dev/null 2>&1 || true; }
 q() { docker exec coolify-db psql -U coolify -d coolify -At -c "$1" 2>/dev/null; }
 plane() { docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' | head -1; }
 uuids() { grep -vE '^\s*(#|$)' "$1" | awk '{print $1}'; }
@@ -71,10 +71,23 @@ log "=== start: deploy $(uuids "$DEPLOY_LIST" | wc -l), move $(uuids "$MOVE_LIST
 
 # Plane refuses a site in a shared pool, or an application a second site uses too.
 # Asked for the whole list before the first deploy, so a run never stops half-way on it.
+# No answer is not a refusal: Plane may be restarting, so ask again for ~5 min.
+refused=""
 for u in $(uuids "$DEPLOY_LIST"; uuids "$MOVE_LIST"); do
-  docker exec "$(plane)" php artisan ops:app-guard "$u" >> "$LOG" 2>&1 \
-    || { alert "$(name_of "$u") ($u) ortak ya da Plane'de tanımsız bir uygulama; gece işi başlamadı"; exit 1; }
+  answer=""
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    [ "$try" = 1 ] || sleep 30
+    answer=$(docker exec "$(plane)" php artisan ops:app-guard "$u" 2>&1 | grep -oE 'APP_GUARD=(ok|refused).*' | head -1)
+    [ -z "$answer" ] || break
+    log "no answer from Plane about $u (try $try)"
+  done
+  case "$answer" in
+    APP_GUARD=ok*) ;;
+    APP_GUARD=refused*) log "refused $u: $answer"; refused="$refused${refused:+, }$(name_of "$u") ($u)";;
+    *) alert "Plane cevap vermiyor; gece işi başlamadı, hiçbir siteye dokunulmadı"; exit 1;;
+  esac
 done
+[ -z "$refused" ] || { alert "Plane reddetti (ortak ya da Plane'de tanımsız uygulama): $refused; gece işi başlamadı"; exit 1; }
 
 # 1-2. deploys
 for u in $(uuids "$DEPLOY_LIST"); do
@@ -110,4 +123,4 @@ for u in $(uuids "$MOVE_LIST"); do
 done
 
 log "=== done: $moved moved; skipped:${skipped:- none}"
-/usr/local/bin/wa-alert.sh "Deamon gece işi bitti: $moved site paylaşılan $MOVE_TARGET'e taşındı.${skipped:+ Atlanan/geri alınan:$skipped}" >/dev/null 2>&1 || true
+"$WA_ALERT" "Deamon gece işi bitti: $moved site paylaşılan $MOVE_TARGET'e taşındı.${skipped:+ Atlanan/geri alınan:$skipped}" >/dev/null 2>&1 || true

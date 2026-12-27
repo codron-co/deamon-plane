@@ -15,10 +15,14 @@ APPDIR=/data/coolify/applications/$UUID
 log() { echo "$(date '+%F %T') [$UUID] $*" | tee -a "$LOG"; }
 die() { log "ABORT: $*"; exit 1; }
 
-plane=$(docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' | head -1)
+plane=$(docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' | head -1) || true
 [ -n "$plane" ] || die "Plane container not found"
 # Plane refuses a site in a shared pool, or an application a second site uses too.
-docker exec "$plane" php artisan ops:app-guard "$UUID" || die "Plane does not allow app-level work on this app"
+# No answer (Plane restarting, or an older Plane without the command) is not a refusal; both stop here.
+guard=$(docker exec "$plane" php artisan ops:app-guard "$UUID" 2>&1) || case "$guard" in
+  *APP_GUARD=refused*) die "Plane refuses app-level work on this app: ${guard##*APP_GUARD=refused }";;
+  *) die "no answer from Plane about this app, nothing was changed; try again (${guard:-no output})";;
+esac
 [ -f "$APPDIR/.env" ] && [ -f "$APPDIR/docker-compose.yaml" ] || die "no Coolify compose/.env in $APPDIR"
 app=$(docker ps --format '{{.Names}}' | grep "^app-$UUID" | head -1)
 [ -n "$app" ] || die "app container not running"

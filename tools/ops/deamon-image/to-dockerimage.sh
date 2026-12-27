@@ -19,7 +19,11 @@ q() { docker exec coolify-db psql -U coolify -d coolify -At -c "$1"; }
 plane=$(docker ps --format '{{.Names}}' | grep -m1 '^app-d6ovbjzxgpao23faam3vrcve') || die "Plane container not found"
 # Plane refuses a site in a shared pool, or an application a second site uses too.
 # Asked here because cool.php calls the Coolify API past Plane's own check.
-docker exec "$plane" php artisan ops:app-guard "$OLD" || die "Plane does not allow app-level work on this app"
+# No answer (Plane restarting, or an older Plane without the command) is not a refusal; both stop here.
+guard=$(docker exec "$plane" php artisan ops:app-guard "$OLD" 2>&1) || case "$guard" in
+  *APP_GUARD=refused*) die "Plane refuses app-level work on this app: ${guard##*APP_GUARD=refused }";;
+  *) die "no answer from Plane about this app, nothing was changed; try again (${guard:-no output})";;
+esac
 docker exec "$plane" test -f /tmp/cool.php || docker cp "$DIR/cool.php" "$plane:/tmp/cool.php" >/dev/null \
   || die "/tmp/cool.php missing in $plane and no $DIR/cool.php"
 tinker() { # <php file>: run it in Plane, print its output

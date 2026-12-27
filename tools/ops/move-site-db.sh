@@ -30,15 +30,19 @@ trap 'rm -rf "$WORK"' EXIT
 log() { echo "$(date '+%F %T') [$SITE] $*" | tee -a "$LOG"; }
 die() { log "ABORT: $*"; exit 1; }
 
-plane=$(docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' | head -1)
+plane=$(docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' | head -1) || true
 [ -n "$plane" ] || die "Plane container not found"
 artisan() { docker exec "$plane" php artisan "$@"; }
 kv() { sed -n "s/^$1=//p" <<< "$2" | head -1; }
 coolify_q() { docker exec coolify-db psql -U coolify -d coolify -At -c "$1" 2>/dev/null; }
 
-status=$(artisan ops:site-db status "$SITE") || die "Plane does not know this site"
+status=$(artisan ops:site-db status "$SITE") || die "no status from Plane: it does not know this site, or it is restarting"
 # Plane refuses a site in a shared pool, or an application a second site uses too.
-artisan ops:app-guard "$SITE" || die "Plane does not allow app-level work on this site"
+# No answer (Plane restarting, or an older Plane without the command) is not a refusal; both stop here.
+guard=$(artisan ops:app-guard "$SITE" 2>&1) || case "$guard" in
+  *APP_GUARD=refused*) die "Plane refuses app-level work on this site: ${guard##*APP_GUARD=refused }";;
+  *) die "no answer from Plane about this site, nothing was changed; try again (${guard:-no output})";;
+esac
 uuid=$(kv APP_UUID "$status"); target_db=$(kv TARGET_DATABASE "$status")
 [ "$(kv SHARED "$status")" = no ] || die "already on the shared server"
 

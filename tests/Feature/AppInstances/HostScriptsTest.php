@@ -31,7 +31,7 @@ class HostScriptsTest extends TestCase
     public function test_the_guard_runs_before_the_first_change(string $script, string $change): void
     {
         $code = (string) file_get_contents(base_path('tools/ops/'.$script));
-        $guard = strpos($code, 'php artisan ops:app-guard') ?: strpos($code, 'art ops:app-guard') ?: strpos($code, 'artisan ops:app-guard');
+        $guard = strpos($code, 'ops:app-guard "$');
 
         $this->assertIsInt($guard);
         $this->assertIsInt(strpos($code, $change));

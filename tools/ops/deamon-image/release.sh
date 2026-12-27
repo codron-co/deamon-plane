@@ -6,10 +6,10 @@
 # Stops at the first site that does not come back and sends a WhatsApp alert. Log: release.log
 set -uo pipefail
 BRANCH=${1:?usage: release.sh <alpha|beta> [site-list-file]}; LIST=${2:-}
-DIR=/opt/deamon-image; LOG=$DIR/release.log; MAX_CPU=${MAX_CPU:-80}
+DIR=${IMAGE_DIR:-/opt/deamon-image}; WA_ALERT=${WA_ALERT:-/usr/local/bin/wa-alert.sh}; LOG=$DIR/release.log; MAX_CPU=${MAX_CPU:-80}
 exec 9> "$DIR/.release.lock"; flock -w 600 9 || { echo "another release (or a dockerimage move) is running"; exit 1; }
 log() { echo "$(date '+%F %T') [$BRANCH] $*" | tee -a "$LOG"; }
-alert() { log "ALERT: $*"; /usr/local/bin/wa-alert.sh "Deamon yayın ($BRANCH): $*" >/dev/null 2>&1 || true; }
+alert() { log "ALERT: $*"; "$WA_ALERT" "Deamon yayın ($BRANCH): $*" >/dev/null 2>&1 || true; }
 q() { docker exec coolify-db psql -U coolify -d coolify -At -c "$1" 2>/dev/null; }
 plane=$(docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' | head -1)
 tinker() { docker exec "$plane" php artisan tinker --execute "$1" 2>&1 | tail -1; }
@@ -24,15 +24,37 @@ docker image inspect "deamon-cms:$sha" >/dev/null 2>&1 || { alert "deamon-cms:${
 REG=127.0.0.1:5000/deamon-cms
 curl -sf -o /dev/null -H 'Accept: application/vnd.docker.distribution.manifest.v2+json,application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json' "http://127.0.0.1:5000/v2/deamon-cms/manifests/$sha"   || { alert "$REG:${sha:0:8} registry'de yok; yayın başlamadı"; exit 1; }
 
+# Plane may be restarting (its own deploy): find the container again and ask again, up to ~5 min.
+# $answer: what it said, once that holds <pattern>; no such answer stops the release.
+ask_plane() { # <pattern> <artisan args...>
+  local want=$1 try out; shift
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    [ "$try" = 1 ] || sleep 30
+    plane=$(docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' | head -1)
+    out=$([ -n "$plane" ] && docker exec "$plane" php artisan "$@" 2>&1)
+    answer=$(grep -oE "$want" <<< "$out" | head -1)
+    [ -z "$answer" ] || return 0
+    log "no answer from Plane ($1, try $try): $(grep -m1 '[^ ]' <<< "$out" | cut -c1-200)"
+  done
+  alert "Plane cevap vermiyor; yayın başlamadı, hiçbir siteye dokunulmadı"; exit 1
+}
 if [ -n "$LIST" ]; then uuids=$(grep -vE '^\s*(#|$)' "$LIST" | awk '{print $1}')
-else uuids=$(tinker "echo App\Models\Site::where('channel', '$BRANCH')->where('status', 'active')->whereNotNull('coolify_app_uuid')->orderBy('slug')->pluck('coolify_app_uuid')->implode(' ');"); fi
+else
+  ask_plane '^SITES=[a-z0-9 ]*$' tinker --execute "echo 'SITES='.App\Models\Site::where('channel', '$BRANCH')->where('status', 'active')->whereNotNull('coolify_app_uuid')->orderBy('slug')->pluck('coolify_app_uuid')->implode(' ');"
+  uuids=${answer#SITES=}
+fi
 # Plane refuses a site in a shared pool, or an application a second site uses too.
-# Such an app is left out and reported; the other sites are released.
-allowed=""; for u in $uuids; do
-  if docker exec "$plane" php artisan ops:app-guard "$u" >> "$LOG" 2>&1; then allowed="$allowed $u"
-  else alert "$(q "SELECT name FROM applications WHERE uuid = '$u'") ($u) ortak ya da Plane'de tanımsız bir uygulama; yayına alınmadı"; fi
+# Only such an app is left out (reported in one message); the other sites are released.
+allowed=""; excluded=""; excluded_n=0
+for u in $uuids; do
+  ask_plane 'APP_GUARD=(ok|refused).*' ops:app-guard "$u"
+  case "$answer" in
+    APP_GUARD=ok*) allowed="$allowed $u";;
+    *) log "left out $u: $answer"; excluded_n=$((excluded_n + 1)); excluded="$excluded${excluded:+, }$(q "SELECT name FROM applications WHERE uuid = '$u'") ($u)";;
+  esac
 done
-[ -z "$uuids" ] || [ -n "$allowed" ] || { log "no app left to release"; exit 1; }
+[ -z "$excluded" ] || alert "Plane $excluded_n uygulamayı reddetti (ortak ya da Plane'de tanımsız), yayına alınmadı: $excluded"
+[ -z "$excluded" ] || [ -n "$allowed" ] || { log "no app left to release"; exit 1; }
 uuids=$allowed
 n=$(wc -w <<< "$uuids"); log "=== start: ${sha:0:8} to $n sites"
 
@@ -98,5 +120,5 @@ done_n=$(( $(ls "$RES"/*.ok 2>/dev/null | wc -l) + $(ls "$RES"/*.skip 2>/dev/nul
 if ls "$RES"/*.fail >/dev/null 2>&1; then
   alert "$(cat "$RES"/*.fail | paste -sd';') sorunlu; $done_n/$n site yayında, sıra durdu"; exit 1
 fi
-log "=== done: $done_n/$n sites on deamon-cms:${sha:0:8}"
-/usr/local/bin/wa-alert.sh "Deamon yayın ($BRANCH) bitti: $done_n site ${sha:0:8} sürümünde." >/dev/null 2>&1 || true
+log "=== done: $done_n/$n sites on deamon-cms:${sha:0:8}${excluded:+; left out: $excluded}"
+"$WA_ALERT" "Deamon yayın ($BRANCH) bitti: $done_n site ${sha:0:8} sürümünde.${excluded:+ $excluded_n site yayına alınmadı: $excluded.}" >/dev/null 2>&1 || true

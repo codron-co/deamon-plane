@@ -12,12 +12,17 @@ SLUG=${1:?usage: retire-site.sh <slug> --yes}; [ "${2:-}" = --yes ] || { echo "a
 OUT=/root/retired-sites/$SLUG-$(date +%F); LOG=/root/retired-sites/retire.log
 mkdir -p "$OUT"; chmod 700 /root/retired-sites "$OUT"
 log() { echo "$(date '+%F %T') [$SLUG] $*" | tee -a "$LOG"; }
-plane=$(docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' | head -1)
+die() { log "ABORT: $*"; exit 1; }
+plane=$(docker ps --format '{{.Names}}' | grep '^app-d6ovbjzxgpao23faam3vrcve' | head -1) || true
 art() { docker exec "$plane" php artisan "$@"; }
 kv() { sed -n "s/^$1=//p" <<< "$2" | head -1; }
 
 # Plane refuses a site in a shared pool, or an application a second site uses too.
-art ops:app-guard "$SLUG" || { log "ABORT: Plane does not allow app-level work on this site (see above)"; exit 1; }
+# No answer (Plane restarting, or an older Plane without the command) is not a refusal; both stop here.
+guard=$(art ops:app-guard "$SLUG" 2>&1) || case "$guard" in
+  *APP_GUARD=refused*) die "Plane refuses app-level work on this site: ${guard##*APP_GUARD=refused }";;
+  *) die "no answer from Plane about this site, nothing was changed; try again (${guard:-no output})";;
+esac
 dbst=$(art ops:site-db status "$SLUG"); rst=$(art ops:site-redis status "$SLUG")
 uuid=$(kv APP_UUID "$rst"); db=$(kv DB_DATABASE "$dbst"); dbuser=$(kv DB_USERNAME "$dbst")
 rdb=$(kv TARGET_DB "$rst"); rprefix=$(kv PREFIX "$rst"); ruser=$(kv TARGET_USERNAME "$rst")
