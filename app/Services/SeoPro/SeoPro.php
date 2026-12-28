@@ -24,6 +24,12 @@ final class SeoPro
 {
     public const MODULE = 'seo-pro';
 
+    /** Pool of credits => its key in the module limits. */
+    private const POOLS = [SeoProLedger::GENERAL => 'credits_monthly', SeoProLedger::LIVE => 'live_credits_monthly'];
+
+    /** A waiting task is asked for at most this often, and by one process at a time. */
+    private const ASK_SECONDS = 30;
+
     public function __construct(
         private readonly SeoProLedger $ledger,
         private readonly ProviderRegistry $providers,
@@ -54,6 +60,7 @@ final class SeoPro
                 'ai' => array_values(array_filter(SeoProProvider::ENGINES, $ready)),
             ],
             'credits' => $this->credits($site) + ['resets_at' => $this->ledger->resetsAt()],
+            'live_credits' => $this->credits($site, SeoProLedger::LIVE) + ['resets_at' => $this->ledger->resetsAt()],
             'costs' => array_map(intval(...), (array) config('seo_pro.credits')),
         ];
     }
@@ -71,16 +78,23 @@ final class SeoPro
     }
 
     /**
-     * @param  array{request_id: string, params: array{keyword: string, device: string}}  $request
+     * Live: the answer comes with this call. Queued: `state: queued` until the provider is done; the
+     * site asks again with the same body. A CMS that sends no speed measures live and pays from the
+     * general pool, as it did before there were two.
+     *
+     * @param  array{request_id: string, params: array{keyword: string, device: string}, speed: 'live'|'queued'|null}  $request
      * @return array<string, mixed>
      */
     public function rank(Site $site, array $request): array
     {
         ['keyword' => $keyword, 'device' => $device] = $request['params'];
+        $kind = $request['speed'] === 'queued' ? 'rank_queued' : 'rank';
 
-        return $this->measure($site, 'rank', SeoProProvider::DATAFORSEO, $request,
-            fn (SeoProProvider $account, array $hosts): Measured => $this->providers->searchData($account)->rank($keyword, $device, $hosts),
-            hosts: fn (): array => $this->ownHosts($site));
+        return $this->measure($site, $kind, SeoProProvider::DATAFORSEO, $request,
+            fn (SeoProProvider $account, array $hosts): Measured|QueuedTask => $kind === 'rank_queued'
+                ? $this->providers->searchData($account)->queueRank($keyword, $device)
+                : $this->providers->searchData($account)->rank($keyword, $device, $hosts),
+            hosts: fn (): array => $this->ownHosts($site), pool: $request['speed'] === 'live' ? SeoProLedger::LIVE : SeoProLedger::GENERAL);
     }
 
     /**
@@ -135,37 +149,45 @@ final class SeoPro
     }
 
     /**
-     * The most a month of this many credits can cost: all of them spent on the dearest measurement
-     * that is open now, or the daily share of the site used up every day, whichever is less.
+     * The most a month of this many credits can cost: each pool spent on the dearest measurement it
+     * pays for and that is open now, or the daily share of the site used up every day, whichever is less.
      */
-    public static function worstMonthMicros(?int $credits): int
+    public static function worstMonthMicros(?int $credits, ?int $live = 0): int
     {
         $settings = SeoProSetting::current();
         $days = 31 * $settings->siteCapMicros();
-        if ($credits === null) {
-            return $days;
-        }
-
-        $dearest = 0;
-        foreach (self::openMeasurements($settings->spends()) as [$kind, $account, $rows]) {
+        $dearest = [SeoProLedger::GENERAL => 0, SeoProLedger::LIVE => 0];
+        foreach (self::openMeasurements($settings->spends()) as [$kind, $account, $rows, $pools]) {
             $price = (int) config('seo_pro.credits.'.$kind);
-            $dearest = $price > 0 ? max($dearest, self::estimate($kind, $account, $rows) / $price) : $dearest;
+            if ($price > 0) {
+                foreach ($pools as $pool) {
+                    $dearest[$pool] = max($dearest[$pool], self::estimate($kind, $account, $rows) / $price);
+                }
+            }
         }
 
-        return (int) min($days, ceil($credits * $dearest));
+        $worst = 0;
+        foreach ([SeoProLedger::GENERAL => $credits, SeoProLedger::LIVE => $live] as $pool => $count) {
+            // Unlimited: only the daily share stops it, unless nothing is open for this pool.
+            $worst += $count === null ? ($dearest[$pool] > 0 ? $days : 0) : $count * $dearest[$pool];
+        }
+
+        return (int) min($days, ceil($worst));
     }
 
-    /** @return list<array{string, SeoProProvider, int}> paid measurement, its account, the most rows it can ask for */
+    /** @return list<array{string, SeoProProvider, int, list<'general'|'live'>}> paid measurement, its account, the most rows it can ask for, the pools it is paid from */
     private static function openMeasurements(bool $spends): array
     {
         $accounts = SeoProProvider::everyone();
         $data = $accounts[SeoProProvider::DATAFORSEO];
-        $all = [['rank', $data, 0], ['map_point', $data, 0], ['keywords', $data, SeoProInput::MAX_KEYWORDS], ['backlinks', $data, SeoProInput::MAX_BACKLINKS]];
+        $general = [SeoProLedger::GENERAL];
+        $all = [['rank', $data, 0, [SeoProLedger::GENERAL, SeoProLedger::LIVE]], ['rank_queued', $data, 0, $general], ['map_point', $data, 0, $general],
+            ['keywords', $data, SeoProInput::MAX_KEYWORDS, $general], ['backlinks', $data, SeoProInput::MAX_BACKLINKS, $general]];
         foreach (SeoProProvider::ENGINES as $engine) {
-            $all[] = ['ai_answer', $accounts[$engine], 0];
+            $all[] = ['ai_answer', $accounts[$engine], 0, $general];
         }
 
-        return array_values(array_filter($all, static fn (array $row): bool => self::isOpen($row[1], $spends)));
+        return array_values(array_filter($all, static fn (array $row): bool => $spends && $row[1]->isReady()));
     }
 
     /**
@@ -173,18 +195,19 @@ final class SeoPro
      * check, then the reservation, and only then the provider.
      *
      * @param  array{request_id: string, params: array<string, mixed>}  $request
-     * @param  Closure(SeoProProvider, list<string>): Measured  $call
+     * @param  Closure(SeoProProvider, list<string>): (Measured|QueuedTask)  $call
      * @param  (Closure(): list<string>)|null  $hosts  the site's own hosts, when the measurement is about them
+     * @param  'general'|'live'  $pool
      * @return array<string, mixed>
      *
      * @throws SeoProException
      */
-    private function measure(Site $site, string $kind, string $provider, array $request, Closure $call, ?Closure $hosts = null, int $rows = 0): array
+    private function measure(Site $site, string $kind, string $provider, array $request, Closure $call, ?Closure $hosts = null, int $rows = 0, string $pool = SeoProLedger::GENERAL): array
     {
         $hash = hash('sha256', $kind.'|'.json_encode($request['params'], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
         $known = $this->ledger->known($site, $request['request_id'], $hash);
         if ($known !== null) {
-            return $this->answered($site, $known);
+            return $this->answered($site, $known, $known->state === SeoProCall::QUEUED ? $this->waiting($site, $known) : $known->answer ?? []);
         }
 
         $account = SeoProProvider::named($provider);
@@ -196,12 +219,14 @@ final class SeoPro
         $slots = $this->slots($site);
         try {
             $reserved = $this->ledger->reserve($site, $request['request_id'], $hash, $kind, $provider,
-                max(0, (int) config('seo_pro.credits.'.$kind)), $this->limit($site), self::estimate($kind, $account, $rows));
-            if (is_array($reserved)) {
-                return $this->answered($site, $reserved);
-            }
+                max(0, (int) config('seo_pro.credits.'.$kind)), $this->limit($site, $pool), self::estimate($kind, $account, $rows), $pool);
 
-            return $this->answered($site, $this->run($reserved, $account, $call, $own));
+            return $this->answered($site, $reserved, match ($reserved->state) {
+                // The same request was answered or got into the queue while this one was on its way.
+                SeoProCall::SETTLED => $reserved->answer ?? [],
+                SeoProCall::QUEUED => self::queued($reserved),
+                default => $this->run($reserved, $account, $call, $own),
+            });
         } finally {
             foreach ($slots as $slot) {
                 $slot->release();
@@ -210,7 +235,83 @@ final class SeoPro
     }
 
     /**
-     * @param  Closure(SeoProProvider, list<string>): Measured  $call
+     * A measurement in the provider's queue: its result when it is there. Nothing is charged here.
+     * Trouble on the way (no connection, a refused key, no free place) leaves it waiting, because
+     * the task is paid; only a failed task, or a result that is still missing at the end of the time,
+     * gives the credits back. The ledger gives up what cannot be asked for after a day.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws SeoProException
+     */
+    private function waiting(Site $site, SeoProCall $call): array
+    {
+        $account = SeoProProvider::named($call->provider);
+        // Not released on purpose: it also spaces the questions out.
+        if (! $account->hasSecret() || ! Cache::lock('seo-pro:task:'.$call->id, self::ASK_SECONDS)->get()) {
+            return self::queued($call);
+        }
+        try {
+            $slots = $this->slots($site);
+        } catch (SeoProException) {
+            return self::queued($call);
+        }
+
+        try {
+            $measured = $this->providers->searchData($account)->queuedRank((string) $call->task_id, array_values($call->answer['hosts'] ?? []));
+            if ($measured === null) {
+                if ($call->running_until?->isFuture() === true) {
+                    return self::queued($call);
+                }
+                $this->ledger->release($call, null);
+
+                throw SeoProException::provider('Kuyruktaki ölçüm zamanında tamamlanmadı, hakkınız geri verildi. Yeniden deneyebilirsiniz.');
+            }
+            if (self::quotes($measured->data, $account)) {
+                throw new ProviderException('invalid_response', final: true);
+            }
+        } catch (ProviderException $exception) {
+            // Fetching is free, so it says nothing about the balance.
+            if (! $account->isOutOfMoney()) {
+                $account->recordError($exception->error);
+            }
+            if (! $exception->final) {
+                return self::queued($call);
+            }
+            $this->ledger->release($call, null);
+
+            throw SeoProException::provider();
+        } finally {
+            foreach ($slots as $slot) {
+                $slot->release();
+            }
+        }
+        if (! $account->isOutOfMoney()) {
+            $account->recordSuccess();
+        }
+        // Given up in the same moment: the credits are back, so there is no answer either.
+        if (! $this->ledger->settle($call, $measured->data, null)) {
+            throw SeoProException::provider();
+        }
+
+        return $measured->data;
+    }
+
+    /**
+     * Half the time it has waited so far, 2 to 15 minutes: the standard queue takes about 5 on
+     * average and up to 45, and a whole weekly run asks for its tasks one by one.
+     *
+     * @return array{state: 'queued', retry_after: int}
+     */
+    private static function queued(SeoProCall $call): array
+    {
+        $waited = max(0, now()->getTimestamp() - ($call->created_at?->getTimestamp() ?? 0));
+
+        return ['state' => 'queued', 'retry_after' => min(900, max(120, intdiv($waited, 2)))];
+    }
+
+    /**
+     * @param  Closure(SeoProProvider, list<string>): (Measured|QueuedTask)  $call
      * @param  list<string>  $hosts
      * @return array<string, mixed>
      *
@@ -220,6 +321,14 @@ final class SeoPro
     {
         try {
             $measured = $call($account, $hosts);
+            if ($measured instanceof QueuedTask) {
+                if (! $this->ledger->queue($reserved, $measured, $hosts)) {
+                    throw new ProviderException('timeout', $measured->costUsd);
+                }
+                $account->recordSuccess();
+
+                return self::queued($reserved);
+            }
             if (self::quotes($measured->data, $account)) {
                 throw new ProviderException('invalid_response', $measured->costUsd);
             }
@@ -248,31 +357,45 @@ final class SeoPro
     }
 
     /**
+     * With the credits of the pool the call was paid from, whatever the request says now.
+     *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function answered(Site $site, array $data): array
+    private function answered(Site $site, SeoProCall $call, array $data): array
     {
-        return $data + ['credits' => $this->credits($site)];
+        return $data + ['credits' => $this->credits($site, $call->pool)]
+            + (in_array($call->kind, ['rank', 'rank_queued'], true) ? ['pool' => $call->pool] : []);
     }
 
     /** @return array{limit: int|null, used: int} */
-    private function credits(Site $site): array
+    private function credits(Site $site, string $pool = SeoProLedger::GENERAL): array
     {
-        return ['limit' => $this->limit($site), 'used' => $this->ledger->used($site)];
+        return ['limit' => $this->limit($site, $pool), 'used' => $this->ledger->used($site, $pool)];
     }
 
-    /** Credits a month; without a package that names them there are none. null = unlimited. */
-    private function limit(Site $site): ?int
+    private function limit(Site $site, string $pool): ?int
     {
-        $limits = SiteEntitlements::forSite($site)?->moduleLimits[self::MODULE] ?? [];
+        return self::limits(SiteEntitlements::forSite($site)->moduleLimits ?? [])[$pool];
+    }
 
-        return array_key_exists('credits_monthly', $limits) ? $limits['credits_monthly'] : 0;
+    /**
+     * Credits a month of both pools; what the module limits do not name is 0. null = unlimited.
+     *
+     * @param  array<string, array<string, int|null>>  $moduleLimits
+     * @return array{general: int|null, live: int|null}
+     */
+    public static function limits(array $moduleLimits): array
+    {
+        $limits = $moduleLimits[self::MODULE] ?? [];
+        $of = static fn (string $pool): ?int => array_key_exists(self::POOLS[$pool], $limits) ? $limits[self::POOLS[$pool]] : 0;
+
+        return ['general' => $of(SeoProLedger::GENERAL), 'live' => $of(SeoProLedger::LIVE)];
     }
 
     private static function isOpen(SeoProProvider $account, bool $spends): bool
     {
-        return $account->isReady() && ($spends || ! $account->isPaid());
+        return $account->isReady() && ! $account->isOutOfMoney() && ($spends || ! $account->isPaid());
     }
 
     private static function estimate(string $kind, SeoProProvider $account, int $rows): int

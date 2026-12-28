@@ -36,7 +36,8 @@ class SiteSeoProApiTest extends SeoProTestCase
             'ok' => true,
             'providers' => ['keywords' => false, 'maps' => false, 'backlinks' => false, 'pagespeed' => false, 'ai' => []],
             'credits' => ['limit' => 500, 'used' => 0, 'resets_at' => '2027-01-01T00:00:00+03:00'],
-            'costs' => ['keywords' => 5, 'rank' => 1, 'backlinks' => 10, 'map_point' => 1, 'ai_answer' => 3, 'pagespeed' => 0],
+            'live_credits' => ['limit' => 500, 'used' => 0, 'resets_at' => '2027-01-01T00:00:00+03:00'],
+            'costs' => ['keywords' => 5, 'rank' => 1, 'rank_queued' => 1, 'backlinks' => 10, 'map_point' => 1, 'ai_answer' => 3, 'pagespeed' => 0],
         ]);
 
         $this->configure();
@@ -212,7 +213,7 @@ class SiteSeoProApiTest extends SeoProTestCase
         $fail = fn (mixed $answer): SeoProCall => tap(new SeoProCall, function () use ($answer, $site, $id): void {
             $this->api[self::RANK] = $answer;
             $this->assertError($this->rank($site, ['request_id' => $id]), 502, 'provider_error');
-            $this->cms('GET', '/status', $site)->assertJsonPath('credits.used', 0);
+            $this->cms('GET', '/status', $site)->assertJsonPath('live_credits.used', 0);
         });
 
         $fail(fn () => Http::response(['error' => 'fake-dataforseo-secret'], 500));

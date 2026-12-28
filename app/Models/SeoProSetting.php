@@ -14,12 +14,12 @@ class SeoProSetting extends Model
     public $incrementing = false;
 
     /** @var list<string> */
-    protected $fillable = ['id', 'daily_cap_usd', 'site_daily_cap_usd'];
+    protected $fillable = ['id', 'daily_cap_usd', 'site_daily_cap_usd', 'usd_try_rate'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['daily_cap_usd' => 'float', 'site_daily_cap_usd' => 'float'];
+        return ['daily_cap_usd' => 'float', 'site_daily_cap_usd' => 'float', 'usd_try_rate' => 'float'];
     }
 
     public static function current(): self
@@ -31,6 +31,14 @@ class SeoProSetting extends Model
     public function spends(): bool
     {
         return $this->siteCapMicros() > 0;
+    }
+
+    /** Dollars as kuruş at the rate typed in here; null without one. Plane asks nobody for a rate. */
+    public function kurus(int $micros): ?int
+    {
+        $rate = (float) $this->usd_try_rate;
+
+        return $rate > 0 ? (int) round($micros * $rate / 10_000) : null;
     }
 
     public function capMicros(): int

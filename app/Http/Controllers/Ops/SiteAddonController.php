@@ -76,7 +76,7 @@ class SiteAddonController extends Controller
     {
         return view('ops.site-packages.addons.edit', [
             'addon' => $siteAddon->loadCount('agreementAddons'),
-            'missing' => ModuleCatalog::missingRequirements($siteAddon->moduleSlugs()),
+            'missing' => ModuleCatalog::missingRequirements($siteAddon->moduleSlugs(), array_fill_keys(array_keys($siteAddon->moduleLimits()), [$siteAddon->slug])),
             'canManage' => $request->user()?->can('ops.packages') ?? false,
         ]);
     }
@@ -137,7 +137,7 @@ class SiteAddonController extends Controller
             'is_active' => $addon->is_active,
             'sites' => $addon->getAttribute('agreement_addons_count') ?? $addon->agreementAddons()->count(),
             // The package has to bring these.
-            'needs_modules' => array_keys(ModuleCatalog::missingRequirements($addon->moduleSlugs())),
+            'needs_modules' => array_keys(ModuleCatalog::missingRequirements($addon->moduleSlugs(), array_fill_keys(array_keys($addon->moduleLimits()), [$addon->slug]))),
         ];
     }
 

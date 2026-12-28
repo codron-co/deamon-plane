@@ -26,6 +26,12 @@ abstract class SeoProTestCase extends SitePackageTestCase
 
     protected const RANK = self::DATA.'serp/google/organic/live/advanced';
 
+    protected const TASK_POST = self::DATA.'serp/google/organic/task_post';
+
+    protected const TASK_GET = self::DATA.'serp/google/organic/task_get/advanced/';
+
+    protected const TASK_ID = '12281200-1535-0066-0000-a1b2c3d4e5f6';
+
     protected const MAPS = self::DATA.'serp/google/maps/live/advanced';
 
     protected const SUMMARY = self::DATA.'backlinks/summary/live';
@@ -77,15 +83,19 @@ abstract class SeoProTestCase extends SitePackageTestCase
         });
     }
 
-    /** A site with the add-on whose domain really is served by it. */
-    protected function customer(string $slug = 'firma', string $domain = 'firma.com.tr', ?int $credits = 500, bool $proven = true): Site
+    /**
+     * A site with the add-on whose domain really is served by it.
+     *
+     * @param  int|false|null  $live  credits of the live pool; false = the same as the general ones
+     */
+    protected function customer(string $slug = 'firma', string $domain = 'firma.com.tr', ?int $credits = 500, bool $proven = true, int|false|null $live = false): Site
     {
         $site = $this->site(['slug' => $slug, 'name' => $slug, 'primary_domain' => $domain, 'agent_base_url' => 'https://'.$domain, 'agent_secret_encrypted' => 'agent-secret-of-'.$slug]);
         $site->domains()->create(['domain' => $domain, 'is_primary' => true]);
         if ($proven) {
             $this->served[$domain] = 'agent-secret-of-'.$slug;
         }
-        SiteAddon::query()->where('slug', 'seo-pro')->sole()->update(['module_limits' => ['seo-pro' => ['credits_monthly' => $credits]]]);
+        SiteAddon::query()->where('slug', 'seo-pro')->sole()->update(['module_limits' => ['seo-pro' => ['credits_monthly' => $credits, 'live_credits_monthly' => $live === false ? $credits : $live]]]);
         $this->agree($site);
         app(SiteAgreementManager::class)->saveAddon($site, $this->addon('seo-pro'), [], null, null);
 
@@ -125,6 +135,16 @@ abstract class SeoProTestCase extends SitePackageTestCase
     protected function rank(Site $site, array $extra = []): TestResponse
     {
         return $this->cms('POST', '/rank', $site, $extra + ['request_id' => (string) Str::uuid(), 'keyword' => 'çelik silo', 'device' => 'desktop']);
+    }
+
+    /**
+     * The answer to task_post, or to task_get for a task that is not ready.
+     *
+     * @return array<string, mixed>
+     */
+    protected function task(int $code = 20100, ?float $cost = 0.0066): array
+    {
+        return ['status_code' => 20000, 'cost' => $cost, 'tasks' => [['id' => self::TASK_ID, 'status_code' => $code, 'cost' => $cost, 'result' => null]]];
     }
 
     /**

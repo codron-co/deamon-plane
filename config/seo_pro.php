@@ -5,10 +5,12 @@
  * and stored encrypted, and nothing here is secret.
  */
 return [
-    // What a site pays per measurement, out of module_limits seo-pro.credits_monthly.
+    // What a site pays per measurement. `rank` (live) is taken from the pool live_credits_monthly
+    // when the CMS asks for that speed, everything else from credits_monthly (module_limits of seo-pro).
     'credits' => [
         'keywords' => 5,
         'rank' => 1,
+        'rank_queued' => 1,
         'backlinks' => 10,
         'map_point' => 1,
         'ai_answer' => 3,
@@ -16,10 +18,11 @@ return [
     ],
 
     // Dollars booked before the call, rounded up; the real cost replaces them afterwards. Prices of
-    // 25.12.2026, sources in the docs.
+    // 25.12.2026, the queued rank of 28.12.2026; sources in the docs.
     'estimates' => [
         'keywords' => ['call' => 0.012, 'row' => 0.00012],
         'rank' => ['call' => 0.022],
+        'rank_queued' => ['call' => 0.0066],
         'map_point' => ['call' => 0.002],
         'backlinks' => ['call' => 0.048036, 'row' => 0.000036],
         'pagespeed' => ['call' => 0],
@@ -66,6 +69,7 @@ return [
     'concurrent_calls' => 3,
     'concurrent_calls_per_site' => 2,
 
-    'site_per_minute' => 60,
+    // A site sends or collects its queued ranks 40 at a time, one call each.
+    'site_per_minute' => 120,
     'ip_per_minute' => 1200,
 ];

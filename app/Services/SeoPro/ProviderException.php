@@ -15,8 +15,9 @@ final class ProviderException extends RuntimeException
 
     /**
      * @param  float|null  $costUsd  what the failed call cost; null when nobody knows, so the estimate stays booked
+     * @param  bool  $final  a queued task is over without a result; asking for it again will not help
      */
-    public function __construct(public readonly string $error, public readonly ?float $costUsd = 0.0)
+    public function __construct(public readonly string $error, public readonly ?float $costUsd = 0.0, public readonly bool $final = false)
     {
         parent::__construct($error);
     }

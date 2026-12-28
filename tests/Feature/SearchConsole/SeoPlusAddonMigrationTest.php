@@ -39,7 +39,7 @@ class SeoPlusAddonMigrationTest extends SitePackageTestCase
     {
         Queue::fake();
         $this->migration()->down();
-        $this->assertSame(20, SiteAddon::query()->count());
+        $this->assertSame(24, SiteAddon::query()->count());
 
         $this->migration()->up();
         $site = $this->site();
@@ -47,7 +47,7 @@ class SeoPlusAddonMigrationTest extends SitePackageTestCase
         app(SiteAgreementManager::class)->saveAddon($site, $this->addon('seo-plus'), [], null, null);
         $this->migration()->down();
 
-        $this->assertSame(21, SiteAddon::query()->count());
+        $this->assertSame(25, SiteAddon::query()->count());
         $this->assertTrue(SiteEntitlements::forSite($site->fresh())->allowsModule('seo-plus'));
     }
 

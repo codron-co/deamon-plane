@@ -10,6 +10,7 @@ use App\Models\SiteAddon;
 use App\Services\SeoPro\ProviderException;
 use App\Services\SeoPro\ProviderRegistry;
 use App\Services\SeoPro\SeoPro;
+use App\Services\SeoPro\SeoProIncome;
 use App\Services\SeoPro\SeoProLedger;
 use App\Services\SitePackages\SiteEntitlements;
 use Illuminate\Contracts\View\View;
@@ -23,20 +24,26 @@ class SeoProSettingsController extends Controller
     {
         $this->authorize('ops.write');
 
-        $usage = array_map(static function (array $row): array {
-            $limits = $row['site'] === null ? [] : SiteEntitlements::forSite($row['site'])?->moduleLimits[SeoPro::MODULE] ?? [];
+        $settings = SeoProSetting::current();
+        $usage = array_map(static function (array $row) use ($settings): array {
+            $limits = SeoPro::limits($row['site'] === null ? [] : SiteEntitlements::forSite($row['site'])->moduleLimits ?? []);
+            $income = $row['site'] === null ? null : SeoProIncome::monthly($row['site']);
+            $cost = $settings->kurus($row['cost_micros']);
 
-            $limit = array_key_exists('credits_monthly', $limits) ? $limits['credits_monthly'] : 0;
-
-            return $row + ['limit' => $limit, 'worst_micros' => SeoPro::worstMonthMicros($limit)];
+            return $row + [
+                'limits' => $limits,
+                'worst_micros' => SeoPro::worstMonthMicros($limits['general'], $limits['live']),
+                'cost_kurus' => $cost,
+                'income_kurus' => $income,
+                'profit_kurus' => $income === null || $cost === null ? null : $income - $cost,
+            ];
         }, $ledger->month());
 
-        $offered = SiteAddon::query()->where('slug', SeoPro::MODULE)->first()?->moduleLimits()[SeoPro::MODULE] ?? [];
-        $credits = array_key_exists('credits_monthly', $offered) ? $offered['credits_monthly'] : 0;
+        $package = SeoPro::limits(SiteAddon::query()->where('slug', SeoPro::MODULE)->first()?->moduleLimits() ?? []);
 
         return view('ops.seo-pro.edit', [
-            'package' => ['credits' => $credits, 'worst_micros' => SeoPro::worstMonthMicros($credits)],
-            'settings' => SeoProSetting::current(),
+            'package' => $package + ['worst_micros' => SeoPro::worstMonthMicros($package['general'], $package['live'])],
+            'settings' => $settings,
             'providers' => SeoProProvider::everyone(),
             'spentToday' => $ledger->spentToday(),
             'usage' => $usage,
@@ -50,13 +57,18 @@ class SeoProSettingsController extends Controller
         $data = $request->validate([
             'daily_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:1000'],
             'site_daily_cap_usd' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'lte:daily_cap_usd'],
+            // Optional: blank clears it, a form without the field leaves it alone.
+            'usd_try_rate' => ['nullable', 'numeric', 'decimal:0,4', 'min:1', 'max:10000'],
         ], ['site_daily_cap_usd.lte' => __('seo_pro.site_cap_too_high')], (array) __('seo_pro.fields'));
 
         $settings = SeoProSetting::current();
-        $caps = static fn (): array => ['daily_cap_usd' => $settings->daily_cap_usd, 'site_daily_cap_usd' => $settings->site_daily_cap_usd];
+        $caps = static fn (): array => ['daily_cap_usd' => $settings->daily_cap_usd, 'site_daily_cap_usd' => $settings->site_daily_cap_usd, 'usd_try_rate' => $settings->usd_try_rate];
         $before = $caps();
         $settings->daily_cap_usd = (float) $data['daily_cap_usd'];
         $settings->site_daily_cap_usd = (float) $data['site_daily_cap_usd'];
+        if (array_key_exists('usd_try_rate', $data)) {
+            $settings->usd_try_rate = $data['usd_try_rate'] === null ? null : (float) $data['usd_try_rate'];
+        }
         $settings->save();
         $this->audit($request, 'seo_pro.settings_updated', SeoProSetting::class, '1', $before, $caps());
 

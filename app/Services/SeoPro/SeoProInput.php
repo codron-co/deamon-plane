@@ -33,12 +33,19 @@ final class SeoProInput
         return self::request($body, ['seeds' => $seeds, 'limit' => self::whole($body['limit'] ?? null, 1, self::MAX_KEYWORDS, 'Satır sayısı')]);
     }
 
-    /** @return array{request_id: string, params: array{keyword: string, device: string}} */
+    /** @return array{request_id: string, params: array{keyword: string, device: string}, speed: 'live'|'queued'|null} speed: null = not sent */
     public static function rank(Request $request): array
     {
-        $body = self::body($request, ['keyword', 'device']);
+        $body = self::body($request, ['keyword', 'device', 'speed']);
+        // An older CMS does not know the field; see SeoPro::rank().
+        $speed = array_key_exists('speed', $body) ? self::choice($body['speed'], ['live', 'queued'], 'Ölçüm hızı') : null;
 
-        return self::request($body, ['keyword' => self::keyword($body), 'device' => self::choice($body['device'] ?? null, ['desktop', 'mobile'], 'Cihaz')]);
+        return self::request($body, ['keyword' => self::keyword($body), 'device' => self::choice($body['device'] ?? null, ['desktop', 'mobile'], 'Cihaz')])
+            + ['speed' => match ($speed) {
+                null => null,
+                'queued' => 'queued',
+                default => 'live',
+            }];
     }
 
     /** @return array{request_id: string, params: array{limit: int}} */

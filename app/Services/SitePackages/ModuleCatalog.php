@@ -54,11 +54,12 @@ final class ModuleCatalog
      * Dependencies that are not in the same set: missing slug => modules that need it.
      *
      * @param  list<string>  $slugs
+     * @param  array<string, list<string>>  $limits  modules whose limits are raised => by which add-ons; useless without the module
      * @return array<string, list<string>>
      */
-    public static function missingRequirements(array $slugs): array
+    public static function missingRequirements(array $slugs, array $limits = []): array
     {
-        $missing = [];
+        $missing = array_diff_key($limits, array_flip($slugs));
         foreach ($slugs as $slug) {
             foreach (self::requires($slug) as $required) {
                 if (! in_array($required, $slugs, true)) {

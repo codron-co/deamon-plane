@@ -42,7 +42,7 @@ class ProviderAnswersTest extends SeoProTestCase
             ->assertJsonPath('features', ['local_pack', 'ai_overview'])
             ->assertJsonPath('top.0', ['position' => 1, 'domain' => 'firma.com.tr.evil.com', 'url' => 'https://firma.com.tr.evil.com/', 'title' => 'Başlık']);
         $this->assertSame([1, 2, 7, 12], array_column($answer->json('top'), 'position'));
-        $this->assertSame(['ok', 'position', 'url', 'title', 'top', 'features', 'checked_at', 'credits'], array_keys($answer->json()));
+        $this->assertSame(['ok', 'position', 'url', 'title', 'top', 'features', 'checked_at', 'credits', 'pool'], array_keys($answer->json()));
         $this->assertSame([['keyword' => '%2550 indirim c%2B%2B', 'location_code' => 2792, 'language_code' => 'tr', 'device' => 'mobile', 'os' => 'android', 'depth' => 100]], $this->sent(self::RANK)[0]);
         Http::assertSent(fn (Request $request): bool => $request->url() !== self::RANK || $request->hasHeader('Authorization', 'Basic '.base64_encode('fake-login@example.test:fake-dataforseo-secret')));
     }

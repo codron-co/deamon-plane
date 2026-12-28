@@ -10,6 +10,9 @@ class SeoProCall extends Model
 {
     public const RESERVED = 'reserved';
 
+    /** Waits in the provider's queue under `task_id`, normally until `running_until`; no PHP process is held. */
+    public const QUEUED = 'queued';
+
     public const SETTLED = 'settled';
 
     public const RELEASED = 'released';

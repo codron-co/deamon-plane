@@ -5,8 +5,9 @@ namespace App\Services\SeoPro\Providers;
 use App\Models\SeoProProvider;
 use App\Services\SeoPro\Measured;
 use App\Services\SeoPro\ProviderException;
+use App\Services\SeoPro\QueuedTask;
 
-/** DataForSEO API v3, live endpoints, one task per call. Sources: docs/modules/seo-pro.md. */
+/** DataForSEO API v3, one task per call; live, and the standard queue for ranks. Sources: docs/modules/seo-pro.md. */
 final class DataForSeo implements ProviderCheck, SearchData
 {
     private const API = 'https://api.dataforseo.com/v3/';
@@ -23,7 +24,14 @@ final class DataForSeo implements ProviderCheck, SearchData
     /** The missing pages are not charged; the rest is there. */
     private const PARTIAL = 40106;
 
+    private const TASK_CREATED = 20100;
+
+    /** "Task handed" and "task in queue". */
+    private const PENDING = [40601, 40602];
+
     private const DEPTH = 100;
+
+    private const QUEUE_TIMEOUT = 20;
 
     public function __construct(private readonly SeoProProvider $account) {}
 
@@ -67,18 +75,53 @@ final class DataForSeo implements ProviderCheck, SearchData
 
     public function rank(string $keyword, string $device, array $hosts): Measured
     {
-        $answer = $this->call('serp/google/organic/live/advanced', [
+        $answer = $this->call('serp/google/organic/live/advanced', self::rankTask($keyword, $device));
+
+        return new Measured(self::rankOf($answer['result'], $hosts), $answer['cost']);
+    }
+
+    public function queueRank(string $keyword, string $device): QueuedTask
+    {
+        // Priority 1 is the standard queue, the cheapest one.
+        $answer = $this->call('serp/google/organic/task_post', self::rankTask($keyword, $device) + ['priority' => 1], self::QUEUE_TIMEOUT, [self::TASK_CREATED]);
+        if ($answer['code'] !== self::TASK_CREATED || $answer['id'] === null) {
+            throw new ProviderException('invalid_response', $answer['cost']);
+        }
+
+        return new QueuedTask($answer['id'], $answer['cost']);
+    }
+
+    public function queuedRank(string $taskId, array $hosts): ?Measured
+    {
+        $answer = $this->call('serp/google/organic/task_get/advanced/'.rawurlencode($taskId), null, self::QUEUE_TIMEOUT, self::PENDING);
+
+        // Its `cost` repeats the price of the post; fetching is free.
+        return in_array($answer['code'], self::PENDING, true) ? null : new Measured(self::rankOf($answer['result'], $hosts), null);
+    }
+
+    /** @return array<string, mixed> the same for both speeds */
+    private static function rankTask(string $keyword, string $device): array
+    {
+        return [
             'keyword' => self::escaped($keyword),
             'location_code' => self::TURKEY,
             'language_code' => self::LANGUAGE,
             'device' => $device,
             'os' => $device === 'mobile' ? 'android' : 'windows',
             'depth' => self::DEPTH,
-        ]);
+        ];
+    }
 
+    /**
+     * @param  array<mixed>  $result
+     * @param  list<string>  $hosts
+     * @return array<string, mixed>
+     */
+    private static function rankOf(array $result, array $hosts): array
+    {
         $own = null;
         $top = [];
-        foreach (self::ranked($answer['result']['items'] ?? null, 'organic', self::DEPTH) as [$position, $item]) {
+        foreach (self::ranked($result['items'] ?? null, 'organic', self::DEPTH) as [$position, $item]) {
             $url = Clean::url($item['url'] ?? null);
             if ($url === null) {
                 continue;
@@ -93,15 +136,15 @@ final class DataForSeo implements ProviderCheck, SearchData
             }
         }
 
-        $types = is_array($answer['result']['item_types'] ?? null) ? $answer['result']['item_types'] : [];
+        $types = is_array($result['item_types'] ?? null) ? $result['item_types'] : [];
         $features = array_filter($types, static fn (mixed $type): bool => is_string($type) && $type !== 'organic' && preg_match('/\A[a-z0-9_]{1,40}\z/', $type) === 1);
 
-        return new Measured([
+        return [
             ...($own ?? ['position' => null, 'url' => null, 'title' => null]),
             'top' => $top,
             'features' => array_slice(array_values(array_unique($features)), 0, 30),
             'checked_at' => Clean::now(),
-        ], $answer['cost']);
+        ];
     }
 
     public function mapPoint(string $keyword, float $lat, float $lng, int $zoom, ?string $placeId, ?string $name): Measured
@@ -203,11 +246,12 @@ final class DataForSeo implements ProviderCheck, SearchData
 
     /**
      * @param  array<string, mixed>|null  $task  null sends a GET
-     * @return array{result: array<mixed>, cost: float|null, partial: bool}
+     * @param  list<int>  $also  codes that are fine for this address as well
+     * @return array{result: array<mixed>, cost: float|null, partial: bool, code: int, id: string|null}
      *
      * @throws ProviderException
      */
-    private function call(string $path, ?array $task, int $timeout = ProviderHttp::TIMEOUT): array
+    private function call(string $path, ?array $task, int $timeout = ProviderHttp::TIMEOUT, array $also = []): array
     {
         $answer = ProviderHttp::send(self::API.$path, [
             'Authorization' => 'Basic '.base64_encode($this->account->login.':'.$this->account->secret),
@@ -216,13 +260,28 @@ final class DataForSeo implements ProviderCheck, SearchData
         $cost = Clean::number($answer['cost'] ?? null, 1000);
         $first = Clean::rows($answer['tasks'] ?? null)[0] ?? [];
         // Errors come with HTTP 200 too, on the call or on its task.
+        $code = self::OK;
         foreach ([$answer['status_code'] ?? null, $first['status_code'] ?? null] as $code) {
+            // The answer about a waiting task may carry no task at all.
+            if (in_array($code, $also, true)) {
+                break;
+            }
             if (! in_array($code, [self::OK, self::NO_RESULTS, self::PARTIAL], true)) {
-                throw new ProviderException(self::problem($code), $cost);
+                $problem = self::problem($code);
+
+                // 4xxxx that is not about the account is about the task; 5xxxx is DataForSEO itself.
+                throw new ProviderException($problem, $cost, final: str_starts_with($problem, 'dataforseo_4'));
             }
         }
+        $id = $first['id'] ?? null;
 
-        return ['result' => Clean::rows($first['result'] ?? null)[0] ?? [], 'cost' => $cost, 'partial' => ($first['status_code'] ?? null) === self::PARTIAL];
+        return [
+            'code' => $code,
+            'id' => is_string($id) && preg_match('/\A[A-Za-z0-9-]{1,64}\z/', $id) === 1 ? $id : null,
+            'result' => Clean::rows($first['result'] ?? null)[0] ?? [],
+            'cost' => $cost,
+            'partial' => ($first['status_code'] ?? null) === self::PARTIAL,
+        ];
     }
 
     private static function problem(mixed $code): string

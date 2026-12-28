@@ -7,6 +7,8 @@ use App\Models\AuditLog;
 use App\Models\SeoProProvider;
 use App\Models\SeoProSetting;
 use App\Services\SeoPro\SeoPro;
+use App\Services\SeoPro\SeoProIncome;
+use App\Services\SitePackages\SiteAgreementManager;
 use Illuminate\Support\Facades\Http;
 
 class SeoProSettingsTest extends SeoProTestCase
@@ -76,13 +78,16 @@ class SeoProSettingsTest extends SeoProTestCase
     {
         $this->assertSame(0, SeoPro::worstMonthMicros(500));
         $this->configure(5, 1);
+        // A live rank of a CMS that sends no speed is the dearest of the general pool, $0.022.
         $this->assertSame([11_000_000, 31_000_000, 31_000_000, 0], [SeoPro::worstMonthMicros(500), SeoPro::worstMonthMicros(5000), SeoPro::worstMonthMicros(null), SeoPro::worstMonthMicros(0)]);
+        // The live pool pays for live ranks only.
+        $this->assertSame([3_300_000, 14_300_000, 31_000_000], [SeoPro::worstMonthMicros(0, 150), SeoPro::worstMonthMicros(500, 150), SeoPro::worstMonthMicros(500, null)]);
         SeoProProvider::named('openai')->update(['model' => 'chat-latest']);
         $this->assertSame(31_000_000, SeoPro::worstMonthMicros(500));
         SeoProProvider::query()->whereKeyNot('perplexity')->update(['enabled' => false]);
-        $this->assertSame(6_666_667, SeoPro::worstMonthMicros(500));
+        $this->assertSame([6_666_667, 6_666_667], [SeoPro::worstMonthMicros(500), SeoPro::worstMonthMicros(500, 150)]);
         $this->actingAs($this->user(OpsRole::Operator));
-        $this->get(route('ops.seo-pro.edit'))->assertSee(__('seo_pro.worst_package', ['credits' => '500', 'cost' => '$6,67']));
+        $this->get(route('ops.seo-pro.edit'))->assertSee(__('seo_pro.worst_package', ['credits' => '500', 'live' => '0', 'cost' => '$6,67']));
     }
 
     public function test_gemini_stays_off_until_somebody_turns_it_on(): void
@@ -105,7 +110,7 @@ class SeoProSettingsTest extends SeoProTestCase
         $this->put(route('ops.seo-pro.update'), ['daily_cap_usd' => '12.50', 'site_daily_cap_usd' => '1.50'])->assertSessionHasNoErrors();
         $this->assertSame(12_500_000, SeoProSetting::current()->capMicros());
         $this->assertSame(1_500_000, SeoProSetting::current()->siteCapMicros());
-        $this->assertEquals([['daily_cap_usd' => 5, 'site_daily_cap_usd' => 1], ['daily_cap_usd' => 12.5, 'site_daily_cap_usd' => 1.5]], [AuditLog::query()->sole()->before, AuditLog::query()->sole()->after]);
+        $this->assertEquals([['daily_cap_usd' => 5, 'site_daily_cap_usd' => 1, 'usd_try_rate' => null], ['daily_cap_usd' => 12.5, 'site_daily_cap_usd' => 1.5, 'usd_try_rate' => null]], [AuditLog::query()->sole()->before, AuditLog::query()->sole()->after]);
         $this->put(route('ops.seo-pro.update'), ['daily_cap_usd' => '0', 'site_daily_cap_usd' => '0'])->assertSessionHasNoErrors();
         $this->get(route('ops.seo-pro.edit'))->assertSee(__('seo_pro.today_hint.closed'));
     }
@@ -172,5 +177,77 @@ class SeoProSettingsTest extends SeoProTestCase
         $this->get(route('ops.seo-pro.edit'))->assertOk()->assertSee('firma')->assertSee('1 / 500')->assertSee('$0,04')->assertSee(__('seo_pro.usage.failed', ['count' => 1]));
         $site->delete();
         $this->get(route('ops.seo-pro.edit'))->assertOk()->assertSee('$0,04');
+    }
+
+    public function test_the_profit_is_the_income_less_the_cost_at_the_typed_rate(): void
+    {
+        $this->configure();
+        $site = $this->customer();
+        $this->api[self::RANK] = $this->data(cost: 0.5);
+        $this->rank($site)->assertOk();
+        $manager = app(SiteAgreementManager::class);
+        $manager->saveAddon($site, $this->addon('seo-pro-hak-500'), ['quantity' => 2], null, null);
+        $this->actingAs($this->user(OpsRole::SuperAdmin));
+        $page = fn () => $this->get(route('ops.seo-pro.edit'))->assertOk();
+        $rate = fn (mixed $value) => $this->put(route('ops.seo-pro.update'), ['daily_cap_usd' => 5, 'site_daily_cap_usd' => 1, 'usd_try_rate' => $value]);
+
+        // 1490 + 2 x 590; without a rate there is no profit.
+        $page()->assertSee('2.670,00 TRY')->assertSee('$0,50')->assertDontSee('2.649,75 TRY');
+        $rate('x')->assertSessionHasErrors('usd_try_rate');
+        $rate('0')->assertSessionHasErrors('usd_try_rate');
+        $rate('40.5')->assertSessionHasNoErrors();
+        $page()->assertSee('20,25 TRY')->assertSee('2.649,75 TRY');
+        // The caps alone leave the rate alone, blank clears it.
+        $this->put(route('ops.seo-pro.update'), ['daily_cap_usd' => 5, 'site_daily_cap_usd' => 1])->assertSessionHasNoErrors();
+        $this->assertSame(40.5, SeoProSetting::current()->usd_try_rate);
+        $rate('')->assertSessionHasNoErrors();
+        $this->assertNull(SeoProSetting::current()->usd_try_rate);
+
+        // No site ever hears of money.
+        $status = (string) $this->cms('GET', '/status', $site)->getContent();
+        foreach (['TRY', 'usd', 'dataforseo', 'income', 'profit'] as $word) {
+            $this->assertStringNotContainsStringIgnoringCase($word, $status);
+        }
+    }
+
+    public function test_the_income_knows_special_prices_discounts_and_missing_prices(): void
+    {
+        $site = $this->customer();
+        $income = fn (): ?int => SeoProIncome::monthly($site->fresh());
+        $manager = app(SiteAgreementManager::class);
+        $this->assertSame(149_000, $income());
+        $manager->saveAddon($site, $this->addon('seo-pro'), ['unit_price' => '1000.00'], null, null);
+        $this->assertSame(100_000, $income());
+        $site->agreement()->update(['discount_type' => 'percent', 'discount_value' => '10.00']);
+        $this->assertSame(90_000, $income());
+        // The packages have no price in the catalog, so a fixed discount cannot be shared out until one is agreed.
+        $site->agreement()->update(['discount_type' => 'fixed', 'discount_value' => '400.00', 'package_price' => null]);
+        $this->assertNull($income());
+        $site->agreement()->update(['package_price' => '1000.00']);
+        $this->assertSame(80_000, $income());
+
+        $site->agreement()->update(['discount_type' => 'none', 'period' => 'yearly']);
+        $this->assertSame(8_333, $income());
+        // The packs have no yearly price yet.
+        $manager->saveAddon($site, $this->addon('seo-pro-hak-500'), [], null, null);
+        $this->assertNull($income());
+
+        $free = $this->site(['slug' => 'free', 'primary_domain' => 'free.com.tr']);
+        $this->assertNull(SeoProIncome::monthly($free));
+        $this->agree($free);
+        $this->assertNull(SeoProIncome::monthly($free->fresh()));
+    }
+
+    public function test_the_page_says_when_data_for_seo_is_not_ready(): void
+    {
+        $this->actingAs($this->user(OpsRole::Operator));
+        $page = fn () => $this->get(route('ops.seo-pro.edit'))->assertOk();
+        $page()->assertSee(__('seo_pro.data_hint.missing'));
+        $this->configure();
+        $page()->assertDontSee(__('seo_pro.data_hint.missing'))->assertDontSee(__('seo_pro.data_state.no_balance'));
+        SeoProProvider::named('dataforseo')->recordError('no_balance');
+        $page()->assertSee(__('seo_pro.data_state.no_balance'));
+        SeoProProvider::named('dataforseo')->update(['enabled' => false]);
+        $page()->assertSee(__('seo_pro.data_hint.off'));
     }
 }

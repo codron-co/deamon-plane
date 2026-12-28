@@ -91,13 +91,24 @@ final class SiteEntitlements
     }
 
     /**
-     * Modules the set contains whose dependencies it does not: missing => needed by.
+     * Modules the set contains whose dependencies it does not, and modules it does not contain
+     * although an add-on raises their limits: missing => needed by.
      *
      * @return array<string, list<string>>
      */
     public function missingRequirements(): array
     {
-        return $this->allModules ? [] : ModuleCatalog::missingRequirements($this->modules);
+        if ($this->allModules) {
+            return [];
+        }
+        $limits = [];
+        foreach ($this->agreement->addons as $row) {
+            foreach (array_keys($row->addon?->moduleLimits() ?? []) as $module) {
+                $limits[$module][] = (string) $row->addon?->name;
+            }
+        }
+
+        return ModuleCatalog::missingRequirements($this->modules, $limits);
     }
 
     /**

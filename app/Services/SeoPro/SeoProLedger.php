@@ -19,6 +19,15 @@ final class SeoProLedger
     /** Longer than a call can take (nginx and PHP stop at 120 seconds); after this it has died. */
     public const RUN_SECONDS = 150;
 
+    /** A queued task that is not ready by then gives its credits back, once the provider was asked a last time. */
+    public const QUEUE_HOURS = 6;
+
+    public const GENERAL = 'general';
+
+    /** Live rank measurements only; neither pool stands in for the other. */
+    public const LIVE = 'live';
+
+    /** Answers and request ids live this long, and so does a queued task whose result cannot be fetched. */
     public const KEEP_HOURS = 24;
 
     public const KEEP_MONTHS = 13;
@@ -26,13 +35,11 @@ final class SeoProLedger
     private const ZONE = 'Europe/Istanbul';
 
     /**
-     * The answer this request id already has; null when it may run.
-     *
-     * @return array<string, mixed>|null
+     * The call this request id already has, answered or waiting in the provider's queue; null when it may run.
      *
      * @throws SeoProException
      */
-    public function known(Site $site, string $requestId, string $hash): ?array
+    public function known(Site $site, string $requestId, string $hash): ?SeoProCall
     {
         $call = $this->find($site, $requestId);
         if ($call === null) {
@@ -41,8 +48,8 @@ final class SeoProLedger
         if (! hash_equals($call->body_hash, $hash)) {
             throw SeoProException::validation('Bu istek kimliği başka bir istek için kullanıldı.');
         }
-        if ($call->state === SeoProCall::SETTLED) {
-            return $call->answer ?? [];
+        if (in_array($call->state, [SeoProCall::SETTLED, SeoProCall::QUEUED], true)) {
+            return $call;
         }
         if ($call->state === SeoProCall::RESERVED && $call->running_until?->isFuture()) {
             throw SeoProException::rateLimited('Bu ölçüm hâlâ sürüyor. Biraz sonra yeniden deneyin.', 15);
@@ -52,16 +59,14 @@ final class SeoProLedger
     }
 
     /**
-     * Takes the credits and the estimated money, or refuses. An array is the stored answer of a
-     * call that finished in the meantime.
-     *
-     * @return SeoProCall|array<string, mixed>
+     * Takes the credits and the estimated money, or refuses. A call that is not reserved is the
+     * same request, answered or queued in the meantime.
      *
      * @throws SeoProException
      */
-    public function reserve(Site $site, string $requestId, string $hash, string $kind, string $provider, int $credits, ?int $limit, int $estimateMicros): SeoProCall|array
+    public function reserve(Site $site, string $requestId, string $hash, string $kind, string $provider, int $credits, ?int $limit, int $estimateMicros, string $pool = self::GENERAL): SeoProCall
     {
-        return DB::transaction(function () use ($site, $requestId, $hash, $kind, $provider, $credits, $limit, $estimateMicros): SeoProCall|array {
+        return DB::transaction(function () use ($site, $requestId, $hash, $kind, $provider, $credits, $limit, $estimateMicros, $pool): SeoProCall {
             // First statement on purpose: MySQL takes its snapshot at the first plain read, which
             // must come after the lock.
             $settings = SeoProSetting::query()->whereKey(1)->lockForUpdate()->first() ?? throw SeoProException::notConfigured();
@@ -71,12 +76,12 @@ final class SeoProLedger
                 return $known;
             }
             // Failed, died or too old: the row stays for the books, the id is free again.
-            SeoProCall::query()->where('site_id', $site->id)->where('request_id', $requestId)->where('state', SeoProCall::RESERVED)
+            SeoProCall::query()->where('site_id', $site->id)->where('request_id', $requestId)->whereIn('state', [SeoProCall::RESERVED, SeoProCall::QUEUED])
                 ->update(['state' => SeoProCall::RELEASED, 'running_until' => null]);
             SeoProCall::query()->where('site_id', $site->id)->where('request_id', $requestId)->update(['request_id' => null, 'answer' => null]);
 
-            // A site without any credits gets nothing, the free measurements included.
-            if ($limit !== null && ($limit === 0 || ($credits > 0 && $this->used($site) + $credits > $limit))) {
+            // Without any credits in the pool there is nothing, the free measurements included.
+            if ($limit !== null && ($limit === 0 || ($credits > 0 && $this->used($site, $pool) + $credits > $limit))) {
                 throw SeoProException::creditsExhausted();
             }
             if ($estimateMicros > 0 && ($this->spentToday($site) + $estimateMicros > $settings->siteCapMicros()
@@ -94,6 +99,7 @@ final class SeoProLedger
                 'provider' => $provider,
                 'state' => SeoProCall::RESERVED,
                 'credits' => $credits,
+                'pool' => $pool,
                 'cost_micros' => $estimateMicros,
                 'month' => $now->format('Y-m'),
                 'day' => $now->format('Y-m-d'),
@@ -102,23 +108,42 @@ final class SeoProLedger
         }, 3);
     }
 
-    /** @param  array<string, mixed>  $answer */
-    public function settle(SeoProCall $call, array $answer, ?float $costUsd): void
+    /**
+     * The provider took the task: from now on the row waits, and so do its credits and its money.
+     * The proven hosts wait in the place of the answer.
+     *
+     * @param  list<string>  $hosts
+     */
+    public function queue(SeoProCall $call, QueuedTask $task, array $hosts): bool
     {
-        $this->close($call, ['state' => SeoProCall::SETTLED, 'answer' => json_encode($answer, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION)], $costUsd);
+        return SeoProCall::query()->whereKey($call->id)->where('state', SeoProCall::RESERVED)->update([
+            'state' => SeoProCall::QUEUED,
+            'task_id' => $task->id,
+            'answer' => json_encode(['hosts' => $hosts], JSON_THROW_ON_ERROR),
+            'running_until' => now()->addHours(self::QUEUE_HOURS),
+        ] + self::cost($task->costUsd)) === 1;
+    }
+
+    /**
+     * @param  array<string, mixed>  $answer
+     * @return bool false when the call was already closed
+     */
+    public function settle(SeoProCall $call, array $answer, ?float $costUsd): bool
+    {
+        return $this->close($call, ['state' => SeoProCall::SETTLED, 'answer' => json_encode($answer, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION)], $costUsd);
     }
 
     /** Gives the credits back. Money the provider took, or may have taken, stays counted. */
     public function release(SeoProCall $call, ?float $costUsd): void
     {
-        $this->close($call, ['state' => SeoProCall::RELEASED], $costUsd);
+        $this->close($call, ['state' => SeoProCall::RELEASED, 'answer' => null], $costUsd);
     }
 
-    /** Credits of this calendar month, running calls included; a call that died does not count. */
-    public function used(Site $site): int
+    /** Credits of one pool in this calendar month, running and queued calls included; one that died does not count. */
+    public function used(Site $site, string $pool = self::GENERAL): int
     {
-        return (int) SeoProCall::query()->where('site_id', $site->id)->where('month', self::now()->format('Y-m'))
-            ->where(fn ($query) => $query->where('state', SeoProCall::SETTLED)
+        return (int) SeoProCall::query()->where('site_id', $site->id)->where('month', self::now()->format('Y-m'))->where('pool', $pool)
+            ->where(fn ($query) => $query->whereIn('state', [SeoProCall::SETTLED, SeoProCall::QUEUED])
                 ->orWhere(fn ($running) => $running->where('state', SeoProCall::RESERVED)->where('running_until', '>', now())))
             ->sum('credits');
     }
@@ -138,12 +163,14 @@ final class SeoProLedger
     /**
      * Calls, credits and money per site in this month, the most expensive first.
      *
-     * @return list<array{site: Site|null, calls: int, failed: int, credits: int, cost_micros: int}>
+     * @return list<array{site: Site|null, calls: int, failed: int, credits: int, live_credits: int, cost_micros: int}>
      */
     public function month(): array
     {
         $rows = SeoProCall::query()->where('month', self::now()->format('Y-m'))
-            ->selectRaw('site_id, count(*) as calls, sum(case when state = ? then 1 else 0 end) as failed, sum(case when state = ? then credits else 0 end) as used, sum(cost_micros) as micros', [SeoProCall::RELEASED, SeoProCall::SETTLED])
+            ->selectRaw('site_id, count(*) as calls, sum(case when state = ? then 1 else 0 end) as failed, sum(case when state in (?, ?) and pool = ? then credits else 0 end) as used, sum(case when state in (?, ?) and pool = ? then credits else 0 end) as live, sum(cost_micros) as micros', [
+                SeoProCall::RELEASED, SeoProCall::SETTLED, SeoProCall::QUEUED, self::GENERAL, SeoProCall::SETTLED, SeoProCall::QUEUED, self::LIVE,
+            ])
             ->groupBy('site_id')->orderByDesc('micros')->orderByDesc('calls')->toBase()->get();
         $sites = Site::withTrashed()->with('agreement')->whereKey($rows->pluck('site_id')->all())->get()->keyBy('id');
 
@@ -152,13 +179,16 @@ final class SeoProLedger
             'calls' => (int) $row->calls,
             'failed' => (int) $row->failed,
             'credits' => (int) $row->used,
+            'live_credits' => (int) $row->live,
             'cost_micros' => (int) $row->micros,
         ])->values()->all();
     }
 
-    /** Drops stored answers after a day and the rows after 13 months. */
+    /** Gives up queued tasks and drops stored answers after a day, and the rows after 13 months. */
     public function prune(): void
     {
+        SeoProCall::query()->where('state', SeoProCall::QUEUED)->where('created_at', '<', now()->subHours(self::KEEP_HOURS))
+            ->update(['state' => SeoProCall::RELEASED, 'running_until' => null, 'answer' => null]);
         SeoProCall::query()->where('created_at', '<', now()->subHours(self::KEEP_HOURS))
             ->where(fn ($query) => $query->whereNotNull('answer')->orWhereNotNull('request_id'))
             ->update(['answer' => null, 'request_id' => null]);
@@ -176,10 +206,16 @@ final class SeoProLedger
      *
      * @param  array<string, mixed>  $values
      */
-    private function close(SeoProCall $call, array $values, ?float $costUsd): void
+    private function close(SeoProCall $call, array $values, ?float $costUsd): bool
     {
-        SeoProCall::query()->whereKey($call->id)->where('state', SeoProCall::RESERVED)->update($values + ['running_until' => null]
-            + ($costUsd === null ? [] : ['cost_micros' => max(0, (int) ceil(round($costUsd * 1_000_000, 3)))]));
+        return SeoProCall::query()->whereKey($call->id)->whereIn('state', [SeoProCall::RESERVED, SeoProCall::QUEUED])
+            ->update($values + ['running_until' => null] + self::cost($costUsd)) === 1;
+    }
+
+    /** @return array{cost_micros?: int} nothing when nobody knows, so what is booked stays */
+    private static function cost(?float $usd): array
+    {
+        return $usd === null ? [] : ['cost_micros' => max(0, (int) ceil(round($usd * 1_000_000, 3)))];
     }
 
     private static function now(): CarbonImmutable

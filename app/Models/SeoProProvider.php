@@ -88,6 +88,12 @@ class SeoProProvider extends Model
         return $this->enabled && $this->hasSecret();
     }
 
+    /** DataForSEO said so within the last hour: the sites see it as not open yet. After that it is asked again. */
+    public function isOutOfMoney(): bool
+    {
+        return $this->slug === self::DATAFORSEO && $this->last_error === 'no_balance' && $this->last_error_at?->gt(now()->subHour()) === true;
+    }
+
     public function modelName(): string
     {
         return (string) ($this->model ?: config('seo_pro.engines.'.$this->slug.'.model'));

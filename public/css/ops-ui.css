@@ -2937,7 +2937,9 @@ a.site-tag:hover {
 .seo-pro-form > * { margin: 0; min-width: 0; }
 .seo-pro-form a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 .seo-pro-caps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 16px; }
+.seo-pro-month { margin-top: 18px; }
 .seo-pro-usage { overflow-x: auto; }
+.seo-pro-usage td small { display: block; }
 .seo-pro-usage td:not(:first-child) { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .seo-pro-usage + .field-hint { margin-top: 12px; }
 .seo-pro-usage tfoot :is(th, td) { border-top: 1px solid var(--border); border-bottom: 0; color: var(--text); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
@@ -2946,7 +2948,7 @@ a.site-tag:hover {
     .seo-pro-usage :is(tbody, tfoot) tr { display: grid; gap: 4px; padding: 12px; border-bottom: 1px solid var(--border); }
     .seo-pro-usage tfoot tr { border-bottom: 0; }
     .seo-pro-usage :is(tbody, tfoot) :is(th, td) { padding: 0; border: 0; }
-    .seo-pro-usage td[data-label] { display: flex; justify-content: space-between; gap: 12px; }
+    .seo-pro-usage td[data-label] { display: flex; justify-content: space-between; gap: 12px; text-align: right; }
     .seo-pro-usage td[data-label]::before { content: attr(data-label); color: var(--text-muted); font-weight: 400; }
 }
 
