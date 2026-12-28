@@ -140,11 +140,11 @@
     margin-left: auto;
 }
 
-.ops-table.is-cards > tbody > tr > td[data-cell="field"] {
+.ops-table.is-cards > tbody > tr > td:is([data-cell="field"], [data-cell="note"], .is-wide) {
     flex-basis: 100%;
 }
 
-.ops-table.is-cards > tbody > tr > td:is([data-cell="empty"], [data-cell="repeat"]) {
+.ops-table.is-cards > tbody > tr > td:is([data-cell="empty"], [data-cell="repeat"], .is-secondary) {
     display: none;
 }
 
@@ -258,10 +258,77 @@
         min-width: 0;
     }
 
-    .branch-chip {
+    .site-hero-meta {
+        flex-wrap: wrap;
+        max-width: 100%;
+    }
+
+    :is(.branch-chip, .version-chip, .status-chip) {
         max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
+    }
+
+    /* The page title right below already names the current page. */
+    .ops-breadcrumbs > :last-child:not(a),
+    .ops-breadcrumbs > [aria-hidden]:nth-last-child(2) {
+        display: none;
+    }
+
+    /* A stacked card must not reserve its row width as height. */
+    :is(.site-next-action, .ops-next-action) > div {
+        flex: 0 0 auto;
+        max-width: 100%;
+    }
+
+    /* Site header: identity on top, copy buttons in one scrolling line. */
+    .site-hero-main {
+        align-items: flex-start;
+        width: 100%;
+    }
+
+    .site-identity-copy {
+        flex: 1 1 0;
+    }
+
+    .site-id-pills {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .site-id-pills > * {
+        flex: 0 0 auto;
+    }
+
+    .site-section-nav + .site-section,
+    .site-section-nav + * > .site-section:first-child {
+        padding-top: 0;
+    }
+
+    .plane-more,
+    .shell-header :is(.shell-sidebar-trigger, .shell-topnav__trigger, .shell-header__icon-btn, .shell-profile__trigger, .shell-search) {
+        min-width: 40px;
+        min-height: 40px;
+    }
+
+    /* Site list: three facts per line. */
+    .plane-workspace[data-sites-view] .ops-table tbody tr {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 10px 12px;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td {
+        grid-column: span 2;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td:is([data-col="repo_branch"], [data-col="theme"]) {
+        grid-column: span 3;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td[data-label]::before {
+        margin-bottom: 3px;
+        font-weight: 400;
     }
 
     /* Short facts share a line. */
@@ -299,5 +366,19 @@
 
     .ops-jobs-list {
         max-height: 50dvh;
+    }
+}
+
+/* A chip with a long value ends in an ellipsis instead of widening its card. */
+@media (max-width: 1024px) {
+    :is(.field, dd, li, summary) .status-chip {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .site-packages-name .site-name {
+        min-width: 0;
+        overflow-wrap: anywhere;
     }
 }

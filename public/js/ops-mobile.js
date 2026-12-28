@@ -37,8 +37,8 @@
     /**
      * What each cell of a row is, from plain facts about the cells.
      *
-     * @param {Array<{check: boolean, name: boolean, chipOnly: boolean, actions: boolean, empty: boolean, field: boolean, span: boolean}>} cells
-     * @returns {string[]} check | title | status | actions | field | empty | meta
+     * @param {Array<{check: boolean, name: boolean, chipOnly: boolean, chipLead: boolean, actions: boolean, empty: boolean, field: boolean, span: boolean}>} cells
+     * @returns {string[]} check | title | status | note | actions | field | empty | meta
      */
     const cellRoles = function (cells) {
         const plain = function (cell) {
@@ -46,7 +46,7 @@
         };
         let title = cells.findIndex(function (cell) { return plain(cell) && cell.name; });
         if (title === -1) {
-            title = cells.findIndex(function (cell) { return plain(cell) && !cell.chipOnly && !cell.empty && !cell.field; });
+            title = cells.findIndex(function (cell) { return plain(cell) && !cell.chipOnly && !cell.chipLead && !cell.empty && !cell.field; });
         }
         let status = -1;
         cells.forEach(function (cell, index) {
@@ -62,6 +62,8 @@
             if (index === status) { return "status"; }
             if (cell.actions) { return "actions"; }
             if (cell.field || cell.span) { return "field"; }
+            // A state with its reason under it needs the whole line.
+            if (cell.chipLead) { return "note"; }
             return cell.empty ? "empty" : "meta";
         });
     };
@@ -90,18 +92,21 @@
 
     const describe = function (cell, label, row) {
         const controls = Array.prototype.slice.call(cell.querySelectorAll(CONTROLS));
-        const text = cleanLabel(cell.textContent);
+        const seen = cell.cloneNode(true);
+        seen.querySelectorAll(".visually-hidden, .sr-only").forEach(function (node) { node.remove(); });
+        const text = cleanLabel(seen.textContent);
         const chips = cell.querySelectorAll(".status-chip");
-        const only = cell.children.length === 1 ? cell.children[0] : null;
         const check = controls.length === 1 && controls[0].type === "checkbox" && text === "";
         const wide = controls.some(function (control) {
             return control.matches("select, textarea, input:not([type=checkbox]):not([type=radio])");
         });
+        const chipOnly = chips.length === 1 && cleanLabel(chips[0].textContent) === text;
         const actions = !check && !wide && (cell.matches(".ops-row-actions, .ops-table-actions") || (label === "" && controls.length > 0));
         return {
             check: check,
             name: cell.querySelector(".site-name") !== null,
-            chipOnly: chips.length === 1 && only !== null && (only === chips[0] || cleanLabel(chips[0].textContent) === text),
+            chipOnly: chipOnly,
+            chipLead: !chipOnly && cell.firstElementChild !== null && cell.firstElementChild.matches(".status-chip"),
             actions: actions,
             empty: controls.length === 0 && isEmptyText(text) && !cell.querySelector("img, svg, progress"),
             field: wide,

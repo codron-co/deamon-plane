@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const mobile = require("../../public/js/ops-mobile.js");
 
 const cell = function (facts) {
-    return Object.assign({ check: false, name: false, chipOnly: false, actions: false, empty: false, field: false, span: false }, facts);
+    return Object.assign({ check: false, name: false, chipOnly: false, chipLead: false, actions: false, empty: false, field: false, span: false }, facts);
 };
 
 test("the named cell is the title and the last chip is the status", function () {
@@ -25,6 +25,10 @@ test("without a named cell the first plain text is the title", function () {
 
 test("a cell with its own name never doubles as the status", function () {
     assert.deepEqual(mobile.cellRoles([cell({ name: true, chipOnly: true }), cell({})]), ["title", "meta"]);
+});
+
+test("a state with a reason under it takes the whole line and is not the title", function () {
+    assert.deepEqual(mobile.cellRoles([cell({ chipLead: true }), cell({}), cell({})]), ["note", "title", "meta"]);
 });
 
 test("tables become cards on a phone, on a tablet only when they overflow", function () {

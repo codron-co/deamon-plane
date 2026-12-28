@@ -179,127 +179,135 @@
                                         @csrf
                                         <button type="submit" class="btn btn-ghost btn-sm">{{ __('sites.themes.update_latest') }}</button>
                                     </form>
-                                    <form
-                                        method="POST"
-                                        action="{{ route('ops.sites.themes.sync', [$site, $installation]) }}"
-                                        data-theme-sync="merge"
-                                        data-confirm="{{ $editSafeSync
-                                            ? __('sites.themes.sync_confirm', ['theme' => $installedTheme?->theme_id])
-                                            : __('sites.themes.sync_confirm_legacy', ['theme' => $installedTheme?->theme_id, 'version' => $editSafeVersion, 'reported' => $reportedCms]) }}"
-                                        data-confirm-title="{{ __('sites.themes.sync_title') }}"
-                                        data-confirm-label="{{ __('sites.themes.sync') }}"
-                                        data-confirm-danger="{{ $editSafeSync ? 'false' : 'true' }}"
-                                    >
-                                        @csrf
-                                        <button type="submit" class="btn btn-ghost btn-sm">{{ __('sites.themes.sync') }}</button>
-                                    </form>
-                                    @if ($editSafeSync)
-                                        <form
-                                            method="POST"
-                                            action="{{ route('ops.sites.themes.sync', [$site, $installation]) }}"
-                                            data-theme-sync="overwrite"
-                                            data-confirm="{{ __('sites.themes.sync_overwrite_confirm', ['theme' => $installedTheme?->theme_id, 'site' => $site->name]) }}"
-                                            data-confirm-title="{{ __('sites.themes.sync_overwrite_title') }}"
-                                            data-confirm-label="{{ __('sites.themes.sync_overwrite') }}"
-                                            data-confirm-danger="true"
-                                        >
-                                            @csrf
-                                            <input type="hidden" name="mode" value="overwrite">
-                                            <input type="hidden" name="confirmed" value="0">
-                                            <button type="submit" class="btn btn-ghost btn-sm">{{ __('sites.themes.sync_overwrite') }}</button>
-                                        </form>
-                                    @else
-                                        <button
-                                            type="button"
-                                            class="btn btn-ghost btn-sm"
-                                            disabled
-                                            data-theme-sync-overwrite-disabled
-                                            title="{{ __('sites.themes.sync_overwrite_needs_cms', ['version' => $editSafeVersion, 'reported' => $reportedCms]) }}"
-                                            aria-describedby="theme-overwrite-needs-cms-{{ $installation->id }}"
-                                        >{{ __('sites.themes.sync_overwrite') }}</button>
-                                        <span class="visually-hidden" id="theme-overwrite-needs-cms-{{ $installation->id }}">{{ __('sites.themes.sync_overwrite_needs_cms', ['version' => $editSafeVersion, 'reported' => $reportedCms]) }}</span>
-                                    @endif
-                                    @if ($installation->last_sync_task_id)
-                                        <form
-                                            method="POST"
-                                            action="{{ route('ops.sites.themes.sync-rollback', [$site, $installation]) }}"
-                                            data-confirm="{{ __('sites.themes.sync_rollback_confirm', ['theme' => $installedTheme?->theme_id, 'site' => $site->name]) }}"
-                                            data-confirm-title="{{ __('sites.themes.sync_rollback_title') }}"
-                                            data-confirm-label="{{ __('sites.themes.sync_rollback') }}"
-                                            data-confirm-danger="true"
-                                        >
-                                            @csrf
-                                            <input type="hidden" name="confirmed" value="0">
-                                            <button type="submit" class="btn btn-ghost btn-sm">{{ __('sites.themes.sync_rollback') }}</button>
-                                        </form>
-                                    @endif
-                                    @if ($installation->previous_pinned_sha)
-                                        <form
-                                            method="POST"
-                                            action="{{ route('ops.sites.themes.files-rollback', [$site, $installation]) }}"
-                                            data-confirm="{{ __('sites.themes.files_rollback_confirm', ['theme' => $installedTheme?->theme_id, 'sha' => substr($installation->previous_pinned_sha, 0, 7)]) }}"
-                                            data-confirm-title="{{ __('sites.themes.files_rollback_title') }}"
-                                            data-confirm-label="{{ __('sites.themes.files_rollback') }}"
-                                            data-confirm-danger="true"
-                                        >
-                                            @csrf
-                                            <input type="hidden" name="confirmed" value="0">
-                                            <button type="submit" class="btn btn-ghost btn-sm">{{ __('sites.themes.files_rollback') }}</button>
-                                        </form>
-                                    @endif
-                                    @if (! $installation->is_active)
-                                        <form
-                                            method="POST"
-                                            action="{{ route('ops.sites.themes.activate', [$site, $installation]) }}"
-                                            data-confirm="{{ __('sites.themes.activate_confirm', ['theme' => $installedTheme?->theme_id, 'site' => $site->name]) }}"
-                                            data-confirm-title="{{ __('sites.themes.activate_title') }}"
-                                            data-confirm-label="{{ __('sites.themes.activate') }}"
-                                            data-confirm-danger="false"
-                                        >
-                                            @csrf
-                                            <input type="hidden" name="confirmed" value="0">
-                                            <button type="submit" class="btn btn-ghost btn-sm">{{ __('sites.themes.activate') }}</button>
-                                        </form>
-                                    @endif
-                                    <form
-                                        method="POST"
-                                        action="{{ route('ops.sites.themes.auto-update', [$site, $installation]) }}"
-                                        data-confirm="{{ $installation->auto_update ? __('sites.themes.auto_update_off_confirm', ['theme' => $installedTheme?->theme_id]) : __('sites.themes.auto_update_confirm', ['theme' => $installedTheme?->theme_id]) }}"
-                                        data-confirm-title="{{ __('sites.themes.auto_update_title') }}"
-                                        data-confirm-label="{{ $installation->auto_update ? __('sites.themes.disable_auto') : __('sites.themes.enable_auto') }}"
-                                        data-confirm-danger="{{ $installation->auto_update ? 'false' : 'true' }}"
-                                    >
-                                        @csrf
-                                        <input type="hidden" name="auto_update" value="{{ $installation->auto_update ? 0 : 1 }}">
-                                        <button type="submit" class="btn btn-ghost btn-sm">
-                                            {{ $installation->auto_update ? __('sites.themes.disable_auto') : __('sites.themes.enable_auto') }}
-                                        </button>
-                                    </form>
-                                    <form
-                                        method="POST"
-                                        action="{{ route('ops.sites.themes.reinstall', [$site, $installation]) }}"
-                                        data-confirm="{{ __('sites.themes.reinstall_confirm', ['theme' => $installedTheme?->theme_id, 'site' => $site->name]) }}"
-                                        data-confirm-title="{{ __('sites.themes.reinstall_title') }}"
-                                        data-confirm-label="{{ __('sites.themes.reinstall') }}"
-                                        data-confirm-danger="false"
-                                    >
-                                        @csrf
-                                        <button type="submit" class="btn btn-ghost btn-sm">{{ __('sites.themes.reinstall') }}</button>
-                                    </form>
-                                    @if (! $installation->is_active)
-                                        <form
-                                            method="POST"
-                                            action="{{ route('ops.sites.themes.remove', [$site, $installation]) }}"
-                                            data-confirm="{{ __('sites.themes.remove_confirm', ['theme' => $installedTheme?->theme_id, 'site' => $site->name]) }}"
-                                            data-confirm-title="{{ __('sites.themes.remove_title') }}"
-                                            data-confirm-label="{{ __('sites.themes.remove') }}"
-                                            data-confirm-danger="true"
-                                        >
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-ghost btn-sm">{{ __('sites.themes.remove') }}</button>
-                                        </form>
-                                    @endif
+                                    <details class="ops-action-menu ops-action-menu-compact" data-ops-action-menu>
+                                        <summary class="plane-more" aria-label="{{ __('ops.actions.more_for', ['name' => $installedTheme?->displayName() ?? $installation->ref]) }}" title="{{ __('ops.actions.more') }}">
+                                            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" fill="currentColor"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="12.5" cy="8" r="1.2" fill="currentColor"/></svg>
+                                        </summary>
+                                        <div class="ops-action-popover" role="menu">
+                                            <form
+                                                method="POST"
+                                                action="{{ route('ops.sites.themes.sync', [$site, $installation]) }}"
+                                                data-theme-sync="merge"
+                                                data-confirm="{{ $editSafeSync
+                                                    ? __('sites.themes.sync_confirm', ['theme' => $installedTheme?->theme_id])
+                                                    : __('sites.themes.sync_confirm_legacy', ['theme' => $installedTheme?->theme_id, 'version' => $editSafeVersion, 'reported' => $reportedCms]) }}"
+                                                data-confirm-title="{{ __('sites.themes.sync_title') }}"
+                                                data-confirm-label="{{ __('sites.themes.sync') }}"
+                                                data-confirm-danger="{{ $editSafeSync ? 'false' : 'true' }}"
+                                            >
+                                                @csrf
+                                                <button type="submit" class="ops-menu-button" role="menuitem">{{ __('sites.themes.sync') }}</button>
+                                            </form>
+                                            @if ($editSafeSync)
+                                                <form
+                                                    method="POST"
+                                                    action="{{ route('ops.sites.themes.sync', [$site, $installation]) }}"
+                                                    data-theme-sync="overwrite"
+                                                    data-confirm="{{ __('sites.themes.sync_overwrite_confirm', ['theme' => $installedTheme?->theme_id, 'site' => $site->name]) }}"
+                                                    data-confirm-title="{{ __('sites.themes.sync_overwrite_title') }}"
+                                                    data-confirm-label="{{ __('sites.themes.sync_overwrite') }}"
+                                                    data-confirm-danger="true"
+                                                >
+                                                    @csrf
+                                                    <input type="hidden" name="mode" value="overwrite">
+                                                    <input type="hidden" name="confirmed" value="0">
+                                                    <button type="submit" class="ops-menu-button" role="menuitem">{{ __('sites.themes.sync_overwrite') }}</button>
+                                                </form>
+                                            @else
+                                                <button
+                                                    type="button"
+                                                    class="ops-menu-button" role="menuitem"
+                                                    disabled
+                                                    data-theme-sync-overwrite-disabled
+                                                    title="{{ __('sites.themes.sync_overwrite_needs_cms', ['version' => $editSafeVersion, 'reported' => $reportedCms]) }}"
+                                                    aria-describedby="theme-overwrite-needs-cms-{{ $installation->id }}"
+                                                >{{ __('sites.themes.sync_overwrite') }}</button>
+                                                <span class="visually-hidden" id="theme-overwrite-needs-cms-{{ $installation->id }}">{{ __('sites.themes.sync_overwrite_needs_cms', ['version' => $editSafeVersion, 'reported' => $reportedCms]) }}</span>
+                                            @endif
+                                            @if ($installation->last_sync_task_id)
+                                                <form
+                                                    method="POST"
+                                                    action="{{ route('ops.sites.themes.sync-rollback', [$site, $installation]) }}"
+                                                    data-confirm="{{ __('sites.themes.sync_rollback_confirm', ['theme' => $installedTheme?->theme_id, 'site' => $site->name]) }}"
+                                                    data-confirm-title="{{ __('sites.themes.sync_rollback_title') }}"
+                                                    data-confirm-label="{{ __('sites.themes.sync_rollback') }}"
+                                                    data-confirm-danger="true"
+                                                >
+                                                    @csrf
+                                                    <input type="hidden" name="confirmed" value="0">
+                                                    <button type="submit" class="ops-menu-button" role="menuitem">{{ __('sites.themes.sync_rollback') }}</button>
+                                                </form>
+                                            @endif
+                                            @if ($installation->previous_pinned_sha)
+                                                <form
+                                                    method="POST"
+                                                    action="{{ route('ops.sites.themes.files-rollback', [$site, $installation]) }}"
+                                                    data-confirm="{{ __('sites.themes.files_rollback_confirm', ['theme' => $installedTheme?->theme_id, 'sha' => substr($installation->previous_pinned_sha, 0, 7)]) }}"
+                                                    data-confirm-title="{{ __('sites.themes.files_rollback_title') }}"
+                                                    data-confirm-label="{{ __('sites.themes.files_rollback') }}"
+                                                    data-confirm-danger="true"
+                                                >
+                                                    @csrf
+                                                    <input type="hidden" name="confirmed" value="0">
+                                                    <button type="submit" class="ops-menu-button" role="menuitem">{{ __('sites.themes.files_rollback') }}</button>
+                                                </form>
+                                            @endif
+                                            @if (! $installation->is_active)
+                                                <form
+                                                    method="POST"
+                                                    action="{{ route('ops.sites.themes.activate', [$site, $installation]) }}"
+                                                    data-confirm="{{ __('sites.themes.activate_confirm', ['theme' => $installedTheme?->theme_id, 'site' => $site->name]) }}"
+                                                    data-confirm-title="{{ __('sites.themes.activate_title') }}"
+                                                    data-confirm-label="{{ __('sites.themes.activate') }}"
+                                                    data-confirm-danger="false"
+                                                >
+                                                    @csrf
+                                                    <input type="hidden" name="confirmed" value="0">
+                                                    <button type="submit" class="ops-menu-button" role="menuitem">{{ __('sites.themes.activate') }}</button>
+                                                </form>
+                                            @endif
+                                            <form
+                                                method="POST"
+                                                action="{{ route('ops.sites.themes.auto-update', [$site, $installation]) }}"
+                                                data-confirm="{{ $installation->auto_update ? __('sites.themes.auto_update_off_confirm', ['theme' => $installedTheme?->theme_id]) : __('sites.themes.auto_update_confirm', ['theme' => $installedTheme?->theme_id]) }}"
+                                                data-confirm-title="{{ __('sites.themes.auto_update_title') }}"
+                                                data-confirm-label="{{ $installation->auto_update ? __('sites.themes.disable_auto') : __('sites.themes.enable_auto') }}"
+                                                data-confirm-danger="{{ $installation->auto_update ? 'false' : 'true' }}"
+                                            >
+                                                @csrf
+                                                <input type="hidden" name="auto_update" value="{{ $installation->auto_update ? 0 : 1 }}">
+                                                <button type="submit" class="ops-menu-button" role="menuitem">
+                                                    {{ $installation->auto_update ? __('sites.themes.disable_auto') : __('sites.themes.enable_auto') }}
+                                                </button>
+                                            </form>
+                                            <form
+                                                method="POST"
+                                                action="{{ route('ops.sites.themes.reinstall', [$site, $installation]) }}"
+                                                data-confirm="{{ __('sites.themes.reinstall_confirm', ['theme' => $installedTheme?->theme_id, 'site' => $site->name]) }}"
+                                                data-confirm-title="{{ __('sites.themes.reinstall_title') }}"
+                                                data-confirm-label="{{ __('sites.themes.reinstall') }}"
+                                                data-confirm-danger="false"
+                                            >
+                                                @csrf
+                                                <button type="submit" class="ops-menu-button" role="menuitem">{{ __('sites.themes.reinstall') }}</button>
+                                            </form>
+                                            @if (! $installation->is_active)
+                                                <div class="ops-action-sep" role="separator"></div>
+                                                <form
+                                                    method="POST"
+                                                    action="{{ route('ops.sites.themes.remove', [$site, $installation]) }}"
+                                                    data-confirm="{{ __('sites.themes.remove_confirm', ['theme' => $installedTheme?->theme_id, 'site' => $site->name]) }}"
+                                                    data-confirm-title="{{ __('sites.themes.remove_title') }}"
+                                                    data-confirm-label="{{ __('sites.themes.remove') }}"
+                                                    data-confirm-danger="true"
+                                                >
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="ops-menu-button is-danger" role="menuitem">{{ __('sites.themes.remove') }}</button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    </details>
                                 @endif
                             </td>
                         </tr>
