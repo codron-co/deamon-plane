@@ -1,0 +1,303 @@
+/*
+ * Small screens, loaded last. Everything here is either inside a max-width query or
+ * scoped to .is-cards, which public/js/ops-mobile.js sets only where a table does
+ * not fit (docs/modules/ops-mobile.md).
+ */
+
+/* ------------------------------------------------------------ scrollers */
+
+/* Positioned, so visually hidden header text scrolls with the table and cannot widen the page. */
+.sites-table-wrap,
+.ops-table-wrap {
+    position: relative;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+[data-more] {
+    --fade: 28px;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent 100%);
+}
+
+[data-more~="start"] { --fade-start: var(--fade); }
+[data-more~="end"] { --fade-end: var(--fade); }
+
+/* ---------------------------------------------------------- table cards */
+
+.has-cards {
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+}
+
+.ops-table.is-cards,
+.ops-table.is-cards > tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+/* Sorting and "select all" stay reachable as a strip; plain column names move into the cards. */
+.ops-table.is-cards > thead {
+    display: block;
+}
+
+.ops-table.is-cards > thead > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    height: auto;
+}
+
+.ops-table.is-cards > thead th {
+    display: none;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.ops-table.is-cards > thead th:is(.ops-check-col, .ops-th-sortable) {
+    display: block;
+}
+
+.ops-table.is-cards > thead > tr:has(> :is(.ops-check-col, .ops-th-sortable)) {
+    min-height: 44px;
+    padding: 6px 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+.ops-table.is-cards > tbody > tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px 16px;
+    height: auto;
+    min-width: 0;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+.ops-table.is-cards > tbody > tr[hidden] {
+    display: none;
+}
+
+.ops-table.is-cards > tbody > tr:last-child {
+    border-bottom: 0;
+}
+
+.ops-table.is-cards > tbody > tr > td {
+    display: block;
+    flex: 1 1 calc(50% - 8px);
+    order: 3;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-align: left;
+    white-space: normal;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.ops-table.is-cards > tbody > tr > td:is([data-cell="title"], [data-cell="status"], [data-cell="check"], [data-cell="actions"])::before {
+    content: none;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="check"] {
+    order: 0;
+    flex: 0 0 auto;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="title"] {
+    order: 1;
+    flex: 1 1 calc(100% - 170px);
+    font-weight: 500;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="title"] .muted {
+    font-weight: 400;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="status"] {
+    order: 2;
+    flex: 0 1 auto;
+    margin-left: auto;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="field"] {
+    flex-basis: 100%;
+}
+
+.ops-table.is-cards > tbody > tr > td:is([data-cell="empty"], [data-cell="repeat"]) {
+    display: none;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="actions"] {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    order: 5;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="actions"] > :is(form, details, div) {
+    margin: 0;
+}
+
+/* ---------------------------------------------------------- phone only */
+
+@media (max-width: 767px) {
+    .ops-content {
+        padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+
+    /* Keyboard shortcuts have nothing to do on a phone. */
+    .ops-shortcuts-trigger {
+        display: none;
+    }
+
+    /* Forms never push the page wider than the screen. */
+    .ops-form,
+    .ops-form-stack,
+    .ops-form-section,
+    .site-operations-main,
+    .ops-app-health-issues {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    :is(.ops-form, .ops-form-stack, .ops-form-section, .site-operations-main, .ops-avatar-row) > * {
+        min-width: 0;
+    }
+
+    :is(input, select, textarea, .ops-select, .ops-select-trigger) {
+        max-width: 100%;
+    }
+
+    /* Fingers need 40px; dense tags inside a card keep their size but not their gap. */
+    :is(.btn, .field-input:not(textarea), .ops-select-trigger, .plane-segment-item, .ops-icon-btn) {
+        min-height: 40px;
+    }
+
+    .ops-icon-btn {
+        min-width: 40px;
+    }
+
+    .field-check,
+    .ops-content summary {
+        min-height: 40px;
+    }
+
+    .ops-hint,
+    .site-hint {
+        position: relative;
+    }
+
+    :is(.ops-hint, .site-hint)::after {
+        position: absolute;
+        inset: -11px;
+        content: "";
+    }
+
+    /* Tabs stay on one line and scroll. */
+    .site-section-nav {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .site-section-nav::-webkit-scrollbar {
+        display: none;
+    }
+
+    .site-section-nav > * {
+        flex: 0 0 auto;
+    }
+
+    .site-section-nav > a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    /* Rows of a name and buttons break into two lines instead of leaving the card. */
+    .ops-app-health-issues li,
+    .ops-copy-row,
+    [data-diagnosis-fixes],
+    .ops-ns-row,
+    .fleet-attention-head,
+    .site-domain-row {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+
+    .ops-app-health-issues li > span {
+        flex: 1 1 100%;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .site-name-row > div {
+        min-width: 0;
+    }
+
+    .branch-chip {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Short facts share a line. */
+    .site-metric-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Background tasks: a bar at the bottom until it is opened. */
+    .ops-jobs {
+        right: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        left: 12px;
+        width: auto;
+    }
+
+    .ops-jobs-header {
+        min-height: 48px;
+    }
+
+    .ops-jobs.is-collapsed .ops-jobs-filter {
+        display: none;
+    }
+
+    .ops-jobs-summary {
+        min-height: 40px;
+        overflow: hidden;
+    }
+
+    .ops-jobs-queue {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ops-jobs-list {
+        max-height: 50dvh;
+    }
+}
