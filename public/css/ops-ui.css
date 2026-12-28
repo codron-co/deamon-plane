@@ -60,7 +60,7 @@
 
 .ops-action-menu-compact .ops-action-popover {
     min-width: 12rem;
-    z-index: 30;
+    z-index: 50;
 }
 
 td.ops-row-actions .ops-action-menu {
@@ -1056,7 +1056,7 @@ html.ops-hints-ready .site-hint.is-open [role="tooltip"] {
 .sites-bulk-bar {
     position: sticky;
     bottom: 0;
-    z-index: 30;
+    z-index: 20;
     box-shadow: 0 -8px 18px -12px rgba(0, 0, 0, 0.45);
 }
 

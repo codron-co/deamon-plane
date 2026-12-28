@@ -20,6 +20,7 @@
 - [Architecture](architecture.md)
 - [Decisions (ADR)](decisions/README.md) — [ADR-12](decisions/adr-12-site-config-from-plane.md): customer site env = 6 bootstrap keys; every other setting via signed agent → site DB; security baseline in CMS code; `APP_ENV` always `production` · [ADR-10](decisions/adr-10-health-app-filter-verdict.md): `health` / `app` filters are SQL over a persisted verdict · [ADR-11](decisions/adr-11-dom-test-harness.md): skip Playwright; `node --test tests/js/*.js` covers toolbar URL, poll backoff, bulk interpolate, `isTyping` / `confirmOpen`, `pageIsHidden` / `shouldSchedulePoll`, Settings `textMatches`, list `fetch` / `replaceState` (no jsdom — duck-typed `{ hidden: true }` and `{ origin, pathname }`)
 - [Security](security.md)
+- [Panel design shared with the CMS admin](ui/deamon-admin-ui.md) — synced tokens and shell, `plane-admin.css`, icons, appearance
 - [Related infra (Mailcow vb.)](related-infra.md) — CoMail (shared mailcow) and Hostinger mail **in scope**
 - [Domain redirects (301)](modules/domain-redirects.md) — extra hosts 301 to the primary via Plane-written Traefik labels
 - [App instances](modules/app-instances.md) — own Coolify application or shared pool, the guard that keeps app-level work off an application more than one site uses, tenant record

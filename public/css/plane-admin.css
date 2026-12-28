@@ -1758,7 +1758,8 @@ fieldset {
     letter-spacing: -0.45px;
 }
 
-:is(.ops-detail-section, .ops-panel) > :is(.site-fact-list, .ops-detail-list) {
+:is(.ops-detail-section, .ops-panel) > :is(.site-fact-list, .ops-detail-list),
+.site-section-heading + .site-fact-list {
     margin-bottom: 16px;
     padding: 4px 16px;
     border-radius: var(--radius-xl);
@@ -1819,8 +1820,23 @@ fieldset {
     margin-left: 0;
 }
 
-.ops-form-stack + form {
+@media (max-width: 768px) {
+    .site-next-action > div {
+        flex: 0 1 auto;
+    }
+}
+
+.ops-form-stack + form,
+details > .field-hint + form {
     margin-top: 12px;
+}
+
+/* A form that is the whole of its section sits on a card like every other form. */
+[data-theme-git-settings] {
+    padding: 16px;
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    box-shadow: var(--ring-card);
 }
 
 .ops-dns-row,
@@ -2014,7 +2030,7 @@ html.dark .ops-content .mail-panel {
     display: none;
 }
 
-.ops-content :is(.field-hint, .page-lede, p, h2, h3, .btn, form, .site-section-heading) + :is(.sites-table-wrap, .ops-env-preview) {
+.ops-content :is(.field-hint, .page-lede, p, h2, h3, .btn, form, .site-section-heading, .env-defaults-source) + :is(.sites-table-wrap, .ops-table-wrap, .ops-env-preview) {
     margin-top: 12px;
 }
 
@@ -2090,4 +2106,94 @@ html.dark .ops-content .mail-panel {
     td[data-col="site"] {
         min-width: 0;
     }
+}
+
+/* The jobs box floats over the bottom right corner: leave room to scroll the page's last
+   buttons out from under it. */
+body:has(.ops-jobs:not([hidden]):not(.is-collapsed)) .ops-content {
+    padding-bottom: 420px;
+}
+
+body:has(.ops-jobs.is-collapsed:not([hidden])) .ops-content {
+    padding-bottom: 88px;
+}
+
+/*
+ * Small coloured text on its own tint. The CMS tones measure 2.9 to 4.4 to 1 at chip size on
+ * a light ground, so the light tones are one step darker here (at least 4.5 to 1). Dark keeps
+ * the CMS tones.
+ */
+html:not(.dark) {
+    --muted-foreground: oklch(0.54 0 0);
+    --success-text: oklch(0.49 0.114 165.612);
+    --warning-text: oklch(0.54 0.146 52);
+    --danger-text: oklch(0.52 0.218 17.585);
+}
+
+html:not(.dark) :is(.btn-danger, .btn-danger-text, .ops-menu-button.is-danger, .ops-menu-link.is-danger) {
+    color: oklch(0.51 0.208 27.325);
+}
+
+@media (max-width: 768px) {
+    .site-next-action > div:first-child {
+        align-self: stretch;
+        justify-content: flex-start;
+        text-align: left;
+    }
+}
+
+.env-defaults-source form {
+    margin-top: 8px;
+}
+
+.field > label:first-child:not(:has(> input[type="checkbox"], > input[type="radio"])) {
+    line-height: 20px;
+}
+
+/* ------------------------------------------------------------ password field */
+.field-password {
+    position: relative;
+}
+
+.field-password .field-input {
+    width: 100%;
+    padding-right: 36px;
+}
+
+.field-password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transform: translateY(-50%);
+}
+
+.field-password-toggle[hidden],
+.field-password-toggle[aria-pressed="false"] [data-password-icon-hide],
+.field-password-toggle[aria-pressed="true"] [data-password-icon-show] {
+    display: none;
+}
+
+.field-password-toggle:hover,
+.field-password-toggle:focus-visible {
+    background: var(--muted);
+    color: var(--foreground);
+}
+
+.field-password-toggle:focus-visible {
+    outline: none;
+    box-shadow: var(--ring-focus);
+}
+
+.auth-form > .ops-alert {
+    margin: 0;
 }

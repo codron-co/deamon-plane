@@ -7,7 +7,7 @@
  *   node tools/sync-deamon-ui.mjs <path-to-deamon-checkout> --check    only compare (exit 1 when they differ)
  *
  * Never edit public/css/deamon/* or public/js/deamon/* by hand: change the CMS, then run this.
- * Plane-only rules live in public/css/ops*.css. See docs/ui/deamon-admin-ui.md.
+ * Plane-only rules live in public/css/plane-admin.css (last) and ops*.css. See docs/ui/deamon-admin-ui.md.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -31,6 +31,7 @@ const js = (text) => text.replaceAll("querySelector('iconify-icon')", "querySele
 
 const files = [
     ...['tokens', 'base', 'shell', 'components', 'pages'].map((name) => [`resources/css/admin/ui/${name}.css`, `public/css/deamon/${name}.css`, css]),
+    ['resources/css/admin/ui/modules/system/auth.css', 'public/css/deamon/auth.css', css],
     ['public/js/admin/ui-shell.js', 'public/js/deamon/ui-shell.js', js],
 ];
 

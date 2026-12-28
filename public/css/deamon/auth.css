@@ -1,0 +1,428 @@
+/* Synced from codron-co/deamon resources/css/admin/ui/modules/system/auth.css @ 0726e148 by tools/sync-deamon-ui.mjs. Do not edit here. */
+/* system group: auth (admin-ui rollout). px only, tokens only.
+ * OrbynAdmin (auth) layout: src/app/(auth)/layout.tsx + login/forgot/reset/verify-otp pages.
+ * Scoped to body.auth-body (admin/auth/layout.blade.php). */
+
+.auth-body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* grid min-h-svh lg:grid-cols-2 */
+.auth-layout {
+    display: grid;
+    min-height: 100vh;
+    min-height: 100svh;
+}
+
+/* flex flex-col gap-4 p-6 md:p-10 */
+.auth-layout__main {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    padding: 24px;
+}
+
+/* Link: flex items-center gap-2 font-semibold + size-8 rounded-lg tile */
+.auth-brand {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 8px;
+    color: var(--foreground);
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.auth-brand:focus-visible {
+    outline: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--ring-focus);
+}
+
+.auth-brand__tile {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background: var(--primary);
+}
+
+.auth-brand__mark {
+    display: block;
+    width: 32px;
+    height: 32px;
+    object-fit: cover;
+}
+
+/* flex flex-1 items-center justify-center > w-full max-w-sm */
+.auth-layout__center {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: 100%;
+    max-width: 384px;
+}
+
+/* space-y-1.5 heading block */
+.auth-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.auth-title {
+    margin: 0;
+    color: var(--foreground);
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 600;
+    letter-spacing: -0.6px;
+}
+
+.auth-description {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* verify-otp: mb-3 size-11 rounded-xl border bg-card */
+.auth-icon-tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    color: var(--foreground);
+}
+
+.auth-icon-tile svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* form space-y-4, field space-y-2 */
+.auth-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin: 0;
+}
+
+.auth-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.auth-field__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.auth-label {
+    margin: 0;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 14px;
+    font-weight: 500;
+}
+
+.auth-field .input,
+.auth-field .field-password {
+    width: 100%;
+}
+
+.auth-field .field-password {
+    margin: 0;
+}
+
+/* text-xs text-muted-foreground hover:text-foreground */
+.auth-link {
+    color: var(--muted-foreground);
+    text-decoration: none;
+    transition: color var(--duration) var(--ease);
+}
+
+.auth-link--small {
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.auth-link:hover,
+.auth-link:focus-visible {
+    color: var(--foreground);
+}
+
+.auth-link:focus-visible {
+    outline: none;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--ring-focus);
+}
+
+/* flex items-center gap-2 + Label text-sm font-normal */
+.auth-check {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 8px;
+    margin: 0;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.auth-hint {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.auth-hint--center {
+    text-align: center;
+}
+
+.auth-submit {
+    width: 100%;
+}
+
+/* Turnstile widget + status line (admin.partials.turnstile). */
+.auth-fields .cf-turnstile {
+    min-height: 0;
+}
+
+.auth-fields .login-turnstile-status {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.auth-fields .login-turnstile-status.is-error {
+    color: var(--destructive);
+}
+
+/* Back link: flex items-center justify-center gap-2 text-sm text-muted-foreground */
+.auth-back {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted-foreground);
+    font: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color var(--duration) var(--ease);
+}
+
+.auth-back:hover,
+.auth-back:focus-visible {
+    color: var(--foreground);
+}
+
+.auth-back:focus-visible {
+    outline: none;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--ring-focus);
+}
+
+.auth-secondary-form {
+    display: flex;
+    justify-content: center;
+    margin: 0;
+}
+
+/* "or continue with" separator */
+.auth-separator {
+    position: relative;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    text-align: center;
+}
+
+.auth-separator::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background: var(--border);
+}
+
+.auth-separator span {
+    position: relative;
+    z-index: 1;
+    padding: 0 8px;
+    background: var(--background);
+}
+
+.auth-alt {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.auth-alt form {
+    margin: 0;
+}
+
+/* Single code field (accepts 6-digit codes and XXXXX-XXXXX recovery codes):
+   size-12 boxes of verify-otp -> one 48px field, text-lg semibold tabular. */
+.auth-field .auth-code-input {
+    height: 48px;
+    min-height: 48px;
+    /* +6px on the left offsets the trailing letter-spacing so the code sits centered. */
+    padding: 0 12px 0 18px;
+    border-radius: var(--radius-lg);
+    font-size: 18px;
+    line-height: 28px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 6px;
+    text-align: center;
+}
+
+.auth-field .auth-code-input::placeholder {
+    letter-spacing: 6px;
+}
+
+.auth-form > .alert {
+    margin: 0;
+}
+
+/* Right panel: relative hidden overflow-hidden bg-zinc-950 lg:block.
+   Always dark (both themes) like Orbyn; zinc-950 kept as a local constant. */
+.auth-aside {
+    --auth-aside-bg: #09090b;
+    position: relative;
+    display: none;
+    overflow: hidden;
+    background: var(--auth-aside-bg);
+}
+
+.auth-aside__glow {
+    position: absolute;
+    inset: 0;
+    opacity: .9;
+    background:
+        radial-gradient(120% 120% at 100% 0%, var(--chart-1) 0%, transparent 45%),
+        radial-gradient(120% 120% at 0% 100%, var(--chart-5) 0%, transparent 45%);
+}
+
+.auth-aside__grid {
+    position: absolute;
+    inset: 0;
+    opacity: .15;
+    background-image:
+        linear-gradient(to right, #fff 1px, transparent 1px),
+        linear-gradient(to bottom, #fff 1px, transparent 1px);
+    background-size: 44px 44px;
+}
+
+.auth-aside__content {
+    position: relative;
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 48px;
+}
+
+.auth-aside__logo {
+    display: block;
+    width: 233px;
+    height: auto;
+}
+
+@media (min-width: 768px) {
+    .auth-layout__main {
+        padding: 40px;
+    }
+}
+
+@media (min-width: 1024px) {
+    .auth-layout {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .auth-aside {
+        display: block;
+    }
+}
+
+/* MCP OAuth onay ekranı (admin.mcp.oauth-consent). */
+.auth-consent-list {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.auth-consent-list > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.auth-consent-list dt {
+    color: var(--muted-foreground);
+}
+
+.auth-consent-list dd {
+    margin: 0;
+    min-width: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.auth-consent-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}

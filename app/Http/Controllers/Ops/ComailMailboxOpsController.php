@@ -11,6 +11,7 @@ use App\Services\Comail\ComailMailboxActions;
 use App\Services\Comail\ComailWebmailSso;
 use App\Services\Comail\MailcowClient;
 use App\Services\Comail\MailcowException;
+use App\Support\Lists\ListFragment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -97,7 +98,7 @@ class ComailMailboxOpsController extends Controller
         $revealed = $request->session()->get(self::SESSION_PASSWORDS);
 
         // The page may carry passwords shown once.
-        return response()->view('ops.comail.mailboxes', [
+        return ListFragment::respond($request, 'ops.comail.mailboxes', 'ops.comail._mailboxes-region', [
             'query' => $query,
             'domain' => $domain,
             'scope' => $scope,

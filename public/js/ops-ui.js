@@ -18,8 +18,9 @@
         if (!control) {
             return;
         }
-        control.addEventListener("click", function (event) {
-            const item = event.target.closest("[data-ops-appearance]");
+        // The shell moves an open menu to the end of <body>, so the click is not seen on the control.
+        document.addEventListener("click", function (event) {
+            const item = event.target instanceof Element ? event.target.closest("[data-ops-appearance]") : null;
             if (!item) {
                 return;
             }
