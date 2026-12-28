@@ -18,6 +18,7 @@ return [
     'empty_value' => '(boş)',
     'not_set' => '—',
     'expected' => 'Beklenen: :value',
+    'list' => 'Anahtarlar (:count)',
     'columns' => [
         'key' => 'Anahtar',
         'status' => 'Durum',

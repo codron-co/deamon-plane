@@ -36,16 +36,16 @@
                             <a class="site-name" href="{{ route('ops.automation-market.show', $listing) }}">{{ $listing->name }}</a>
                             <span class="muted">{{ $listing->summary }}</span>
                         </td>
-                        <td class="market-publisher" data-label="{{ __('automation_market.columns.publisher') }}">
+                        <td class="market-publisher is-plain" data-label="{{ __('automation_market.columns.publisher') }}">
                             <span>{{ $listing->publisher }}</span>
                             @if ($listing->site?->name !== $listing->publisher)
                                 <span class="muted">{{ $listing->site?->name ?? __('automation_market.site_deleted') }}</span>
                             @endif
                         </td>
-                        <td data-label="{{ __('automation_market.columns.badge') }}">@include('ops.automation-market._badge', ['badge' => $listing->badge()])</td>
-                        <td data-label="{{ __('automation_market.columns.status') }}">{{ __('automation_market.statuses.'.$listing->status()) }}</td>
+                        <td class="is-plain is-end" data-label="{{ __('automation_market.columns.badge') }}">@include('ops.automation-market._badge', ['badge' => $listing->badge()])</td>
+                        <td class="is-status" data-label="{{ __('automation_market.columns.status') }}">{{ __('automation_market.statuses.'.$listing->status()) }}</td>
                         <td class="ops-num-col" data-label="{{ __('automation_market.columns.installs') }}">{{ $listing->installs }}</td>
-                        <td class="ops-num-col {{ $listing->open_reports_count > 0 ? 'market-alert' : 'muted' }}" data-label="{{ __('automation_market.columns.reports') }}">{{ $listing->open_reports_count }}</td>
+                        <td class="ops-num-col is-end {{ $listing->open_reports_count > 0 ? 'market-alert' : 'muted' }}" data-label="{{ __('automation_market.columns.reports') }}">{{ $listing->open_reports_count }}</td>
                         <td class="muted" data-label="{{ __('automation_market.columns.updated') }}">
                             <x-ops.freshness :at="$listing->version_published_at" :mark-stale="false" />
                         </td>

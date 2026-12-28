@@ -5,6 +5,8 @@
  * a phone, on a tablet only when it overflows). The column names come from the
  * header, so a view needs no extra markup. Without this script the table scrolls.
  *
+ * Menus: a popover that would open past an edge of the screen is moved back inside.
+ *
  * Scrollers: tab strips, segments and tables say which side has more to see
  * (data-more), and the active tab is brought into view.
  */
@@ -72,6 +74,13 @@
     const wantsCards = function (viewport, tableWidth, boxWidth) {
         if (viewport <= PHONE) { return true; }
         return viewport <= TABLET && tableWidth > boxWidth + 1;
+    };
+
+    /** How far a box must move to sit between the edges, `gap` px away from both. */
+    const shiftInside = function (start, end, min, max, gap) {
+        if (start < min + gap) { return min + gap - start; }
+        // Never past the start edge, also when the box is larger than the room.
+        return end > max - gap ? Math.max(min + gap - start, max - gap - end) : 0;
     };
 
     const headerLabels = function (table) {
@@ -211,6 +220,22 @@
             });
         };
 
+        document.addEventListener("toggle", function (event) {
+            const menu = event.target;
+            if (!menu.open || !menu.matches || !menu.matches("[data-ops-action-menu]")) { return; }
+            const popover = menu.querySelector(".ops-action-popover");
+            if (!popover) { return; }
+            popover.style.translate = "";
+            const box = popover.getBoundingClientRect();
+            // The page area clips its content, so next to an open sidebar its edge counts, not the screen's.
+            const area = (menu.closest(".ops-main") || document.documentElement).getBoundingClientRect();
+            const x = shiftInside(box.left, box.right, Math.max(0, area.left), Math.min(document.documentElement.clientWidth, area.right), 8);
+            const y = shiftInside(box.top, box.bottom, 0, window.innerHeight, 8);
+            if (x !== 0 || y !== 0) {
+                popover.style.translate = Math.round(x) + "px " + Math.round(y) + "px";
+            }
+        }, true);
+
         scan();
         // Lists, panels and rows arrive later (filters, lazy tabs, saved rows).
         new window.MutationObserver(function (records) {
@@ -224,5 +249,5 @@
         if (!resize) { window.addEventListener("resize", queue); }
     };
 
-    return { cellRoles: cellRoles, wantsCards: wantsCards, isEmptyText: isEmptyText, start: start };
+    return { cellRoles: cellRoles, wantsCards: wantsCards, shiftInside: shiftInside, isEmptyText: isEmptyText, start: start };
 });

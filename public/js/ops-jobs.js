@@ -59,11 +59,11 @@
     let unchangedPolls = 0;
     let lastSignature = null;
     let polling = false;
-    /* An open panel covers half a phone screen, so there it opens only on request. */
-    const onPhone = function () {
-        return window.matchMedia("(max-width: 767px)").matches;
+    /* An open panel covers half a phone or tablet screen, so there it opens only on request. */
+    const onSmallScreen = function () {
+        return window.matchMedia("(max-width: 1023px)").matches;
     };
-    let collapsed = onPhone();
+    let collapsed = onSmallScreen();
     let dismissed = false;
     let failedOnly = false;
     let messageSeq = 0;
@@ -908,7 +908,7 @@
 
     const track = function (job) {
         dismissed = false;
-        collapsed = collapsed && onPhone();
+        collapsed = collapsed && onSmallScreen();
         if (job && job.id) {
             dismissedIds.delete(job.id);
             writeDismissed();

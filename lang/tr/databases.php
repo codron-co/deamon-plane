@@ -58,6 +58,7 @@ return [
         'lock' => 'kilit :seconds sn',
         'rows_examined' => 'Taranan → dönen satır',
         'sql' => 'Sorgu',
+        'show_all' => 'Tümünü göster (:count)',
     ],
     'site' => [
         'card_title' => 'Veritabanı',

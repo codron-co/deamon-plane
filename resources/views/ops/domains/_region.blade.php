@@ -54,7 +54,7 @@
         <input type="hidden" name="filter_unbound" value="{{ $unbound ? '1' : '' }}">
     @endif
         <div class="sites-table-wrap">
-            <table class="ops-table">
+            <table class="ops-table domains-table">
                 <thead>
                     <tr>
                         @if ($canWrite ?? false)
@@ -89,7 +89,7 @@
                             @endif
                             <td>
                                 <span class="ops-host-copy">
-                                    <code>{{ $row->domain }}</code>
+                                    <code class="site-name">{{ $row->domain }}</code>
                                     <button
                                         type="button"
                                         class="ops-icon-btn ops-copy-btn" title="{{ __('domains.actions.copy') }}"
@@ -114,13 +114,13 @@
                             </td>
                             <td class="ops-row-actions">
                                 @if (($canWrite ?? false) && $row->site && filled($row->site->coolify_app_uuid))
-                                    <form method="POST" action="{{ route('ops.domains.bind', $row) }}" data-ops-pending>
+                                    <form method="POST" action="{{ route('ops.domains.bind', $row) }}" @class(['ops-card-repeat' => $bound]) data-ops-pending>
                                         @csrf
                                         <button type="submit" class="btn btn-ghost btn-sm" data-pending-label="{{ __('ops.actions.working') }}">{{ __('domains.actions.bind') }}</button>
                                     </form>
                                 @endif
                                 @if ($row->site)
-                                    <a class="btn btn-ghost btn-sm" href="{{ route('ops.sites.show', $row->site) }}">{{ __('domains.actions.open_site') }}</a>
+                                    <a class="btn btn-ghost btn-sm ops-card-repeat" href="{{ route('ops.sites.show', $row->site) }}">{{ __('domains.actions.open_site') }}</a>
                                 @endif
                             </td>
                         </tr>

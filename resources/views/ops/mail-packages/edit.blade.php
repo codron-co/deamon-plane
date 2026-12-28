@@ -27,10 +27,13 @@
     </form>
 
     @if ($canDanger && ! $package->is_default)
-        <form method="POST" action="{{ route('ops.mail-packages.destroy', $package) }}" data-confirm="{{ __('comail.packages.delete_confirm', ['name' => $package->name]) }}" data-confirm-title="{{ __('comail.packages.delete_title') }}" data-confirm-label="{{ __('ops.actions.delete') }}" data-confirm-danger="true">
-            @csrf
-            @method('DELETE')
-            <button type="submit" class="btn btn-danger">{{ __('ops.actions.delete') }}</button>
-        </form>
+        <section class="danger-zone">
+            <h2>{{ __('comail.packages.delete_heading') }}</h2>
+            <form method="POST" action="{{ route('ops.mail-packages.destroy', $package) }}" data-confirm="{{ __('comail.packages.delete_confirm', ['name' => $package->name]) }}" data-confirm-title="{{ __('comail.packages.delete_title') }}" data-confirm-label="{{ __('ops.actions.delete') }}" data-confirm-danger="true">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-danger">{{ __('ops.actions.delete') }}</button>
+            </form>
+        </section>
     @endif
 @endsection

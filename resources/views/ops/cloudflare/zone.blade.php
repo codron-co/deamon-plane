@@ -153,8 +153,8 @@
         </div>
 
         @if ($canWrite)
-            <section class="ops-panel" aria-labelledby="cf-dns-add-heading">
-                <h2 id="cf-dns-add-heading">{{ __('cloudflare.dns.add') }}</h2>
+            <details class="coolify-advanced" @if ($errors->hasAny(['type', 'name', 'content', 'ttl', 'priority'])) open @endif>
+                <summary>{{ __('cloudflare.dns.add') }}</summary>
                 <form method="POST" action="{{ route('ops.cloudflare.zones.dns.store', ['account' => $account, 'zone' => $zone['id']]) }}" class="ops-form">
                     @csrf
                     @include('ops.cloudflare._dns-fields', ['prefix' => 'zone-add', 'canWrite' => true, 'useOld' => true])
@@ -163,7 +163,7 @@
                         <button type="submit" class="btn btn-primary">{{ __('cloudflare.dns.add') }}</button>
                     </div>
                 </form>
-            </section>
+            </details>
         @endif
 
         @if ($records === [])
@@ -173,7 +173,7 @@
         @else
             <div class="sites-table-wrap">
                 <table class="ops-table">
-                    <thead>
+                    <thead @if ($canWrite) class="visually-hidden" @endif>
                         <tr>
                             <th>{{ __('cloudflare.dns.type') }}</th>
                             <th>{{ __('cloudflare.dns.name') }}</th>
@@ -188,6 +188,14 @@
                             <tr>
                                 @if ($canWrite)
                                     <td colspan="6">
+                                        {{-- On a small screen the record is one line; opening it shows the form below. --}}
+                                        <details class="ops-dns-item">
+                                            <summary>
+                                                <span class="ops-dns-type">{{ $row['type'] }}</span>
+                                                <span class="ops-dns-copy"><strong>{{ $row['name'] }}</strong><small>{{ $row['content'] }}</small></span>
+                                                <span class="site-disclosure-icon" aria-hidden="true"></span>
+                                            </summary>
+                                        </details>
                                         <div class="ops-dns-row">
                                             <form method="POST" action="{{ route('ops.cloudflare.zones.dns.update', ['account' => $account, 'zone' => $zone['id'], 'record' => $row['id']]) }}">
                                                 @csrf

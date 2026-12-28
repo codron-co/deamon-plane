@@ -36,7 +36,7 @@
     <div class="site-card-head">
         <h3 id="site-mail-heading">{{ __('sites.detail.mail') }} @include('ops.dashboard._hint', ['text' => __('mail.select_hint')])</h3>
         @if ($domains !== [])
-            <span class="status-chip">{{ implode(', ', $domains) }}</span>
+            <span class="muted site-mail-domains">{{ implode(', ', $domains) }}</span>
         @elseif ($site->mailServer)
             <span class="status-chip">{{ __('mail.sites.unmatched') }}</span>
         @endif
@@ -120,6 +120,7 @@
             </div>
         </form>
         @if ($site->mailServer)
+            <div class="site-operation-line">
             <form method="POST" action="{{ route('ops.sites.mail-order', $site) }}" data-ops-pending>
                 @csrf
                 <button type="submit" class="btn btn-ghost btn-sm" data-pending-label="{{ __('ops.actions.working') }}">{{ __('mail.boxes.refresh') }}</button>
@@ -130,6 +131,7 @@
                     <button type="submit" class="btn btn-secondary btn-sm" data-pending-label="{{ __('ops.actions.working') }}">{{ __('mail.configure_state.resend') }}</button>
                 </form>
             @endif
+            </div>
         @endif
     @else
         <p>
@@ -162,11 +164,11 @@
                     <tbody>
                         @foreach ($mailboxRequests as $mailboxRequest)
                             <tr>
-                                <td>{{ $mailboxRequest->email() }}</td>
+                                <td><span class="site-name">{{ $mailboxRequest->email() }}</span></td>
                                 <td><span class="status-chip">{{ __('mail.requests.statuses.'.$mailboxRequest->status) }}</span></td>
                                 <td>{{ $mailboxRequest->note ?: __('ops.none') }}</td>
                                 @if ($canEditMail)
-                                    <td>
+                                    <td class="ops-table-actions">
                                         @if ($mailboxRequest->isPending())
                                             <form method="POST" action="{{ route('ops.sites.mailbox-requests.fulfill', [$site, $mailboxRequest]) }}" data-ops-pending class="site-mail-request-actions">
                                                 @csrf

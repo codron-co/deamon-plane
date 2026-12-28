@@ -73,7 +73,7 @@
             @forelse ($nameservers as $index => $ns)
                 <li class="ops-ns-row">
                     <code id="site-ns-{{ $index }}">{{ $ns }}</code>
-                    <button type="button" class="btn btn-ghost btn-sm" data-copy-target="#site-ns-{{ $index }}" data-copied-label="{{ __('sites.detail.copied') }}">{{ __('sites.detail.copy_ns') }}</button>
+                    <button type="button" class="ops-icon-btn ops-copy-btn" title="{{ __('sites.detail.copy_ns') }}" aria-label="{{ __('sites.detail.copy_host', ['host' => $ns]) }}" data-copy-target="#site-ns-{{ $index }}" data-copied-label="{{ __('sites.detail.copied') }}"><x-ops.icon name="copy" size="14" /></button>
                 </li>
             @empty
                 <li class="muted" data-cloudflare-ns-empty>{{ __('ops.none') }}</li>

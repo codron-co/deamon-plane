@@ -43,13 +43,14 @@
             @endif
         </section>
     @else
+        <a class="mc-jump" href="#mc-side">{{ __('mail_customers.show.jump_side') }}</a>
         <div class="mc-grid" data-ops-list data-mail-customer-page>
             <div class="mc-main">
                 <div data-mail-customer-panel="{{ json_encode($panel, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) }}">
                     <p class="mc-text" hidden data-mail-panel-missing>{{ __('mail_customers.show.panel_missing') }}</p>
                 </div>
             </div>
-            <aside class="mc-side">
+            <aside class="mc-side" id="mc-side">
                 <section class="site-card" data-mail-invite-once hidden tabindex="-1" aria-live="polite">
                     <div class="site-card-head">
                         <h2 class="mc-title">{{ __('mail_customers.managers.once_title') }}</h2>

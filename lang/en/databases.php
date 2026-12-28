@@ -58,6 +58,7 @@ return [
         'lock' => 'lock :seconds s',
         'rows_examined' => 'Rows examined → sent',
         'sql' => 'Query',
+        'show_all' => 'Show all (:count)',
     ],
     'site' => [
         'card_title' => 'Database',

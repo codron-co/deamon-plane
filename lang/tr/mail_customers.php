@@ -86,6 +86,7 @@ return [
 
     'show' => [
         'view_portal' => 'Müşteri ekranını gör',
+        'jump_side' => 'Durum, paket ve alan adları',
         'panel_missing' => 'Posta yönetimi yüklenemedi. Sayfayı yenileyin.',
         'archived' => 'Bu müşteri arşivde. Alan adları posta sunucusunda kapalı duruyor; kutular ve e-postalar yerinde. Geri alınca kapalı olarak listeye döner.',
         'restore' => 'Arşivden çıkar',

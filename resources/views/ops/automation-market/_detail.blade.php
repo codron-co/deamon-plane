@@ -138,8 +138,9 @@
         </article>
 
         <article class="site-card" aria-labelledby="market-texts">
-            <div class="site-card-head"><h3 id="market-texts">{{ __('automation_market.sections.texts') }}</h3></div>
-            <dl class="site-fact-list">
+            <details class="settings-fold">
+            <summary><h3 id="market-texts">{{ __('automation_market.sections.texts') }}</h3><span class="site-disclosure-icon" aria-hidden="true"></span></summary>
+            <dl class="site-fact-list market-texts">
                 <div><dt>{{ __('automation_market.fields.name') }}</dt><dd class="market-text">{{ $shown->name }}</dd></div>
                 <div><dt>{{ __('automation_market.fields.publisher') }}</dt><dd class="market-text">{{ $shown->publisher }}</dd></div>
                 <div><dt>{{ __('automation_market.fields.summary') }}</dt><dd class="market-text">{{ $shown->summary }}</dd></div>
@@ -148,10 +149,34 @@
                     <div><dt>{{ __('automation_market.step', ['number' => $text['number']]) }}<br><code>{{ $text['field'] }}</code></dt><dd class="market-text">{{ $text['value'] }}</dd></div>
                 @endforeach
             </dl>
+            </details>
         </article>
     </div>
 
     <div class="market-side">
+        <article class="site-card" aria-labelledby="market-reports">
+            <div class="site-card-head"><h3 id="market-reports">{{ __('automation_market.sections.reports') }} @if ($openReports->isNotEmpty())<span class="market-alert">{{ $openReports->count() }}</span>@endif</h3></div>
+            @forelse ($listing->reports as $report)
+                <div class="market-report {{ $report->isOpen() ? '' : 'is-closed' }}">
+                    <div>
+                        <p><strong>{{ __('automation_market.reasons.'.$report->reason) }}</strong></p>
+                        @if (filled($report->note))
+                            <p class="market-text">{{ $report->note }}</p>
+                        @endif
+                        <p class="muted">{{ $report->site?->name ?? __('automation_market.site_deleted') }}, v{{ $report->version }}, {{ $report->created_at?->format('d.m.Y H:i') }}@unless ($report->isOpen()), {{ __('automation_market.report_closed_by', ['name' => $report->closer?->name ?? __('ops.none')]) }}@endunless</p>
+                    </div>
+                    @if ($report->isOpen() && $canReview)
+                        <form method="POST" action="{{ route('ops.automation-market.reports.close', [$listing, $report->id]) }}" data-ops-pending data-ops-list-refresh>
+                            @csrf
+                            <button type="submit" class="btn btn-ghost btn-sm" data-pending-label="{{ __('ops.actions.working') }}">{{ __('automation_market.actions.close_report') }}</button>
+                        </form>
+                    @endif
+                </div>
+            @empty
+                <p class="muted">{{ __('automation_market.sections.no_reports') }}</p>
+            @endforelse
+        </article>
+
         <article class="site-card" aria-labelledby="market-facts">
             <div class="site-card-head"><h3 id="market-facts">{{ __('automation_market.sections.facts') }}</h3></div>
             <dl class="site-fact-list">
@@ -179,29 +204,6 @@
                     <div><dt>{{ __('automation_market.fields.verified') }}</dt><dd>{{ __('automation_market.verified_by', ['version' => $listing->verified_version, 'name' => $listing->verifier?->name ?? __('ops.none'), 'at' => $listing->verified_at?->format('d.m.Y H:i')]) }}</dd></div>
                 @endif
             </dl>
-        </article>
-
-        <article class="site-card" aria-labelledby="market-reports">
-            <div class="site-card-head"><h3 id="market-reports">{{ __('automation_market.sections.reports') }} @if ($openReports->isNotEmpty())<span class="market-alert">{{ $openReports->count() }}</span>@endif</h3></div>
-            @forelse ($listing->reports as $report)
-                <div class="market-report {{ $report->isOpen() ? '' : 'is-closed' }}">
-                    <div>
-                        <p><strong>{{ __('automation_market.reasons.'.$report->reason) }}</strong></p>
-                        @if (filled($report->note))
-                            <p class="market-text">{{ $report->note }}</p>
-                        @endif
-                        <p class="muted">{{ $report->site?->name ?? __('automation_market.site_deleted') }}, v{{ $report->version }}, {{ $report->created_at?->format('d.m.Y H:i') }}@unless ($report->isOpen()), {{ __('automation_market.report_closed_by', ['name' => $report->closer?->name ?? __('ops.none')]) }}@endunless</p>
-                    </div>
-                    @if ($report->isOpen() && $canReview)
-                        <form method="POST" action="{{ route('ops.automation-market.reports.close', [$listing, $report->id]) }}" data-ops-pending data-ops-list-refresh>
-                            @csrf
-                            <button type="submit" class="btn btn-ghost btn-sm" data-pending-label="{{ __('ops.actions.working') }}">{{ __('automation_market.actions.close_report') }}</button>
-                        </form>
-                    @endif
-                </div>
-            @empty
-                <p class="muted">{{ __('automation_market.sections.no_reports') }}</p>
-            @endforelse
         </article>
 
         <article class="site-card" aria-labelledby="market-versions">

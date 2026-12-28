@@ -34,6 +34,76 @@ return [
             'options' => 'Options',
         ],
     ],
+    'types' => [
+        'password_reset' => [
+            'label' => 'Admin password reset',
+            'description' => 'CMS admin “forgot password” link.',
+        ],
+        'admin_welcome' => [
+            'label' => 'New admin account',
+            'description' => 'Welcome mail when a panel admin is created.',
+        ],
+        'weekly_visitor_report' => [
+            'label' => 'Weekly visitor report',
+            'description' => 'Monday 08:00 Europe/Istanbul by default; overridable per site.',
+        ],
+        'member_new' => [
+            'label' => 'New member',
+            'description' => 'Storefront customer registration, sent to the site admin.',
+        ],
+        'order_new' => [
+            'label' => 'New order',
+            'description' => 'New order, sent to the site admin (customer order mail stays on the site mail module).',
+        ],
+        'site_published' => [
+            'label' => 'Site published',
+            'description' => 'The CMS publish switch was turned on.',
+        ],
+        'site_unpublished' => [
+            'label' => 'Site unpublished',
+            'description' => 'The CMS publish switch was set to draft.',
+        ],
+        'site_down' => [
+            'label' => 'Site down / unhealthy',
+            'description' => 'Agent health failed.',
+        ],
+        'site_up' => [
+            'label' => 'Site recovered',
+            'description' => 'Agent health recovered after a failure.',
+        ],
+        'site_version_update' => [
+            'label' => 'Deamon version updated',
+            'description' => 'The version in the health answer changed (major / minor / patch threshold).',
+        ],
+        'deploy_failed' => [
+            'label' => 'Deploy failed',
+            'description' => 'Coolify deployment failed.',
+        ],
+        'package_request_new' => [
+            'label' => 'New package request',
+            'description' => 'A site asked for a package or add-on.',
+        ],
+        'package_request_receipt' => [
+            'label' => 'Package receipt received',
+            'description' => 'A site sent the bank receipt of its package request.',
+        ],
+        'comail_welcome' => [
+            'label' => 'CoMail welcome mail',
+            'description' => 'Setup guide (webmail, iPhone, Android, Outlook) to every new CoMail mailbox. Not sent for H-Posta migrations.',
+        ],
+        'site_order_attention' => [
+            'label' => 'Site order needs attention',
+            'description' => 'A self-service order stopped at a step, could not be suspended or reopened, or its data waits for deletion. Operators only.',
+        ],
+        'site_assistant_attention' => [
+            'label' => 'Site assistant stopped',
+            'description' => 'The monthly spend limit is reached (once a month) or the model account refuses calls (once a day). Operators only.',
+        ],
+        'comail_rate_limited' => [
+            'label' => 'CoMail send limit reached',
+            'description' => 'A mail domain ran into its hourly send limit; at most one mail a day per domain, to the operators only.',
+        ],
+    ],
     'fields' => [
         'enabled' => 'Enable software mail',
         'host' => 'SMTP host',

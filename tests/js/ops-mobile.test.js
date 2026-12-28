@@ -42,3 +42,10 @@ test("dashes count as an empty cell", function () {
     assert.equal(mobile.isEmptyText(" — "), true);
     assert.equal(mobile.isEmptyText("0"), false);
 });
+
+test("a menu moves back inside the screen and never past its start", function () {
+    assert.equal(mobile.shiftInside(-82, 98, 0, 390, 8), 90);
+    assert.equal(mobile.shiftInside(300, 420, 0, 390, 8), -38);
+    assert.equal(mobile.shiftInside(40, 200, 0, 390, 8), 0);
+    assert.equal(mobile.shiftInside(100, 600, 0, 390, 8), -92);
+});

@@ -45,10 +45,9 @@
         </section>
 
         <section class="site-card">
-            <div class="field">
-                <label class="field-label" for="so-webhook-url">{{ __('site_orders.settings.webhook_url') }}</label>
-                <input id="so-webhook-url" class="field-input" type="text" value="{{ route('webhooks.site-orders') }}" readonly>
-            </div>
+            <dl class="form-card-copy">
+                <x-ops.copy-id :label="__('site_orders.settings.webhook_url')" :value="route('webhooks.site-orders')" />
+            </dl>
             <div class="field">
                 <label class="field-label" for="so-secret">{{ __('site_orders.settings.fields.webhook_secret') }}</label>
                 <input id="so-secret" class="field-input" type="password" name="webhook_secret" value="" minlength="32" maxlength="255" autocomplete="new-password" aria-describedby="so-secret-hint">

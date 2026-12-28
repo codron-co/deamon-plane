@@ -202,8 +202,8 @@
         </div>
 
         @if ($canWrite && $account->hasCredentials())
-            <section class="ops-panel" aria-labelledby="cf-zone-add-heading">
-                <h2 id="cf-zone-add-heading">{{ __('cloudflare.zones.add') }}</h2>
+            <details class="coolify-advanced" @if ($errors->has('name')) open @endif>
+                <summary>{{ __('cloudflare.zones.add') }}</summary>
                 <form method="POST" action="{{ route('ops.cloudflare.zones.store', $account) }}" class="ops-form ops-dns-add-domain" data-ops-pending>
                     @csrf
                     <div class="field">
@@ -222,7 +222,7 @@
                         <button type="submit" class="btn btn-primary" data-pending-label="{{ __('ops.actions.working') }}">{{ __('cloudflare.zones.add') }}</button>
                     </div>
                 </form>
-            </section>
+            </details>
         @endif
 
         @if ($zones === [])
@@ -275,8 +275,8 @@
                                             <span class="site-name">{{ $zoneName }}</span>
                                         @endif
                                     </td>
-                                    <td class="muted">{{ $status !== '' ? $status : __('ops.unknown') }}</td>
-                                    <td class="muted">{{ $ns !== '' ? $ns : __('ops.none') }}</td>
+                                    <td><span class="status-chip status-{{ $status === 'active' ? 'active' : 'pending' }}">{{ $status !== '' ? $status : __('ops.unknown') }}</span></td>
+                                    <td class="muted is-secondary">{{ $ns !== '' ? $ns : __('ops.none') }}</td>
                                     <td class="ops-row-actions">
                                         @if ($href)
                                             <a class="btn btn-ghost btn-sm" href="{{ $href }}">{{ __('ops.actions.open') }}</a>
@@ -299,7 +299,7 @@
         </div>
 
         <div class="site-operations-grid">
-            <div class="site-operations-main">
+            <div class="site-operations-main is-padded">
                 <section class="ops-panel" aria-labelledby="cf-permissions-heading">
                     <h2 id="cf-permissions-heading">{{ __('cloudflare.permissions') }}</h2>
                     <ol class="ops-checklist">

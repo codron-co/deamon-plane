@@ -61,7 +61,7 @@
                                         <span class="muted">{{ __('databases.server.unassigned') }}</span>
                                     @endif
                                 </td>
-                                <td class="muted">{{ $database['tables'] }}</td>
+                                <td class="muted is-secondary">{{ $database['tables'] }}</td>
                                 <td class="muted">{{ number_format($database['size_mb'], 1) }} MB</td>
                             </tr>
                         @endforeach
@@ -119,7 +119,7 @@
                                     @php($querySite = $bySchema->get($query['database']))
                                     <tr>
                                         <td class="muted">{{ \Illuminate\Support\Carbon::parse($query['at'], 'UTC')->timezone(config('app.timezone'))->format('d.m.Y H:i:s') }}</td>
-                                        <td>
+                                        <td class="is-wide">
                                             @if ($querySite)
                                                 <a href="{{ route('ops.sites.database', $querySite) }}">{{ $querySite->name }}</a>
                                             @else
@@ -128,7 +128,7 @@
                                         </td>
                                         <td>{{ __('databases.slow.duration', ['seconds' => number_format($query['seconds'], 2)]) }} @if ($query['lock_seconds'] >= 0.01)<span class="muted">({{ __('databases.slow.lock', ['seconds' => number_format($query['lock_seconds'], 2)]) }})</span>@endif</td>
                                         <td class="muted">{{ number_format($query['rows_examined']) }} → {{ number_format($query['rows_sent']) }}</td>
-                                        <td>
+                                        <td class="is-wide db-slow-sql">
                                             @if (mb_strlen($query['sql']) > 120)
                                                 <details><summary><code>{{ mb_substr($query['sql'], 0, 120) }}…</code></summary><pre><code>{{ $query['sql'] }}</code></pre></details>
                                             @else
@@ -140,6 +140,12 @@
                             </tbody>
                         </table>
                     </div>
+                    @if (count($slow['rows']) > 10)
+                        {{-- Small screens list the newest ten until this is opened (ops-mobile-b.css). --}}
+                        <details class="db-slow-rest">
+                            <summary>{{ __('databases.slow.show_all', ['count' => count($slow['rows'])]) }}</summary>
+                        </details>
+                    @endif
                 @endif
             @endif
         </section>
@@ -159,11 +165,14 @@
         </details>
 
         @if ($sites->isEmpty())
-            <form method="POST" action="{{ route('ops.databases.destroy', $server) }}" data-confirm="{{ __('databases.danger.confirm', ['name' => $server->name]) }}" data-confirm-title="{{ __('databases.danger.confirm_title') }}" data-confirm-label="{{ __('databases.danger.label') }}" data-confirm-danger="true">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="btn btn-danger">{{ __('ops.actions.delete') }}</button>
-            </form>
+            <section class="danger-zone">
+                <h2>{{ __('databases.danger.confirm_title') }}</h2>
+                <form method="POST" action="{{ route('ops.databases.destroy', $server) }}" data-confirm="{{ __('databases.danger.confirm', ['name' => $server->name]) }}" data-confirm-title="{{ __('databases.danger.confirm_title') }}" data-confirm-label="{{ __('databases.danger.label') }}" data-confirm-danger="true">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger">{{ __('ops.actions.delete') }}</button>
+                </form>
+            </section>
         @endif
     @endif
 @endsection

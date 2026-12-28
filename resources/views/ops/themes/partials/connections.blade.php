@@ -49,8 +49,8 @@
                                 <a class="site-name" href="{{ route('ops.themes.git.show', $connection) }}">{{ $connection->displayName() }}</a>
                                 <div class="field-hint">{{ $connection->account_type?->label() }} · {{ $connection->account_login }}</div>
                             </td>
-                            <td>{{ $connection->kind?->label() }}</td>
-                            <td>{{ $connection->selection_mode?->label() }}</td>
+                            <td class="is-secondary">{{ $connection->kind?->label() }}</td>
+                            <td class="is-secondary">{{ $connection->selection_mode?->label() }}</td>
                             <td>
                                 @if ($connection->usesSelectedRepos())
                                     {{ __('themes.git.repo_selected_count', ['included' => $connection->included_repos_count, 'total' => $connection->repos_count]) }}
@@ -72,7 +72,7 @@
     @endif
 
     @if ($canWriteGit)
-        <details class="coolify-advanced theme-git-pat" @if (! $appUrlIsPublic || $errors->has('account_login') || $errors->has('token')) open @endif>
+        <details class="coolify-advanced theme-git-pat" @if ($errors->hasAny(['account_login', 'account_type', 'token', 'name', 'repo_name_prefix', 'selection_mode'])) open @endif>
             <summary>{{ __('themes.git.pat.summary') }}</summary>
             <p class="field-hint">{{ __('themes.git.pat.hint') }}</p>
             <form method="POST" action="{{ route('ops.themes.git.pat') }}" class="ops-form">

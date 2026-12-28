@@ -34,6 +34,76 @@ return [
             'options' => 'Seçenekler',
         ],
     ],
+    'types' => [
+        'password_reset' => [
+            'label' => 'Yönetici şifre sıfırlama',
+            'description' => 'CMS yöneticisinin “şifremi unuttum” bağlantısı.',
+        ],
+        'admin_welcome' => [
+            'label' => 'Yeni yönetici hesabı',
+            'description' => 'Panel yöneticisi açılınca giden karşılama e-postası.',
+        ],
+        'weekly_visitor_report' => [
+            'label' => 'Haftalık ziyaretçi raporu',
+            'description' => 'Varsayılan gün pazartesi 08:00 (Europe/Istanbul); site başına değiştirilebilir.',
+        ],
+        'member_new' => [
+            'label' => 'Yeni üye',
+            'description' => 'Mağazadan üye olununca site yöneticisine gider.',
+        ],
+        'order_new' => [
+            'label' => 'Yeni sipariş',
+            'description' => 'Yeni sipariş site yöneticisine gider; müşterinin sipariş e-postası site mail modülünde kalır.',
+        ],
+        'site_published' => [
+            'label' => 'Site yayına alındı',
+            'description' => 'CMS’te yayın durumu Yayında yapılınca.',
+        ],
+        'site_unpublished' => [
+            'label' => 'Site yayından kaldırıldı',
+            'description' => 'CMS’te yayın durumu Taslak yapılınca.',
+        ],
+        'site_down' => [
+            'label' => 'Site kapalı ya da sağlıksız',
+            'description' => 'Agent sağlık kontrolü başarısız oldu.',
+        ],
+        'site_up' => [
+            'label' => 'Site düzeldi',
+            'description' => 'Başarısız kontrolden sonra sağlık yeniden geçti.',
+        ],
+        'site_version_update' => [
+            'label' => 'Deamon sürümü değişti',
+            'description' => 'Sağlık yanıtındaki sürüm, seçilen eşikte değişince.',
+        ],
+        'deploy_failed' => [
+            'label' => 'Deploy başarısız',
+            'description' => 'Coolify deploy’u hata verdi.',
+        ],
+        'package_request_new' => [
+            'label' => 'Yeni paket talebi',
+            'description' => 'Bir site paket ya da ek paket istedi.',
+        ],
+        'package_request_receipt' => [
+            'label' => 'Paket dekontu geldi',
+            'description' => 'Bir site paket talebinin banka dekontunu gönderdi.',
+        ],
+        'comail_welcome' => [
+            'label' => 'CoMail karşılama e-postası',
+            'description' => 'Her yeni CoMail kutusuna kurulum rehberi (webmail, iPhone, Android, Outlook). H-Posta taşımalarında gitmez.',
+        ],
+        'site_order_attention' => [
+            'label' => 'Site siparişi ilgi bekliyor',
+            'description' => 'Sipariş bir adımda durdu, askıya alınamadı ya da yeniden açılamadı ya da verisi silinmeyi bekliyor. Yalnız operatörlere gider.',
+        ],
+        'site_assistant_attention' => [
+            'label' => 'Site asistanı durdu',
+            'description' => 'Aylık harcama sınırına ulaşıldı (ayda bir) ya da model hesabı çağrıları reddediyor (günde bir). Yalnız operatörlere gider.',
+        ],
+        'comail_rate_limited' => [
+            'label' => 'CoMail gönderim sınırına ulaşıldı',
+            'description' => 'Bir alan adı saatlik gönderim sınırına takıldı; alan adı başına günde en çok bir e-posta, yalnız operatörlere.',
+        ],
+    ],
     'fields' => [
         'enabled' => 'Yazılım e-postasını etkinleştir',
         'host' => 'SMTP host',

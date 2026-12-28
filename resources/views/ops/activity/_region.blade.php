@@ -17,7 +17,7 @@
     </div>
 @else
     <div class="sites-table-wrap">
-        <table class="ops-table">
+        <table class="ops-table activity-table">
             <thead>
                 <tr>
                     <th scope="col">{{ __('ops.activity.columns.kind') }}</th>
@@ -57,7 +57,7 @@
                             <span class="status-chip status-{{ $row->outcomeTone() }}">{{ $row->outcomeLabel() }}</span>
                         </td>
                         <td class="muted">{{ $row->actorName() }}</td>
-                        <td>
+                        <td @class(['is-secondary' => $row->site === null || str_ends_with($row->title, $row->site->name)])>
                             @if ($row->site)
                                 @if ($siteUrl = $row->site->opsUrl())<a href="{{ $siteUrl }}">{{ $row->site->name }}</a>@else{{ $row->site->name }}@endif
                             @else

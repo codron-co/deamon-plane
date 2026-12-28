@@ -38,8 +38,8 @@
                     <span class="status-chip status-{{ $statusValue }}">{{ $deployment->status ? __('ops.deploy_status.'.$statusValue) : __('ops.unknown') }}</span>
                 </div>
                 <div class="site-domain-row">
-                    <a href="{{ route('ops.sites.show', $site) }}">{{ $site->name }}</a>
-                    <span aria-hidden="true">·</span>
+                    <a class="deployment-site-name" href="{{ route('ops.sites.show', $site) }}">{{ $site->name }}</a>
+                    <span class="deployment-site-name" aria-hidden="true">·</span>
                     <span>{{ $site->primary_domain }}</span>
                 </div>
             </div>
@@ -55,7 +55,7 @@
         </div>
     </div>
 
-    <div class="site-metric-grid">
+    <div class="site-metric-grid" data-deployment-facts>
         <article class="site-metric">
             <div class="site-metric-icon {{ $statusIcon }}" aria-hidden="true"><span></span></div>
             <div>
@@ -69,7 +69,7 @@
             <div>
                 <span>{{ __('sites.deployments.branch') }}</span>
                 <strong>{{ $deployment->channel?->value ?? __('ops.none') }}</strong>
-                <small>{{ $deployment->commit_sha ? $deployment->commit_sha : __('ops.none') }}</small>
+                <small @if ($deployment->commit_sha) title="{{ $deployment->commit_sha }}" @endif><code>{{ $commit }}</code></small>
             </div>
         </article>
         <article class="site-metric">
@@ -126,7 +126,7 @@
             </p>
             @if (($canFix ?? false) && $offeredFixes !== [])
                 <div class="ops-copy-row" data-diagnosis-fixes>
-                    <span class="muted">{{ __('deploy_diagnosis.fix_buttons') }}:</span>
+                    <span class="muted ops-copy-row-label">{{ __('deploy_diagnosis.fix_buttons') }}:</span>
                     @foreach ($offeredFixes as $fix)
                         <form
                             method="POST"
@@ -155,7 +155,7 @@
             @if ($diagCommands !== [])
                 <div class="ops-copy-row">
                     <h4 id="deployment-commands-heading">{{ __('deploy_diagnosis.commands') }}</h4>
-                    <button type="button" class="btn btn-ghost btn-sm" data-copy-target="#deployment-commands" data-copied-label="{{ __('sites.deployments.copied') }}">{{ __('sites.deployments.copy_error') }}</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-copy-target="#deployment-commands" data-copied-label="{{ __('sites.deployments.copied') }}">{{ __('ops.actions.copy') }}</button>
                 </div>
                 <pre id="deployment-commands" class="ops-pre">{{ implode("\n", $diagCommands) }}</pre>
             @endif
@@ -187,9 +187,15 @@
             </div>
             <div class="ops-copy-row">
                 <h4 id="deployment-error-heading">{{ __('sites.deployments.coolify_error') }}</h4>
-                <button type="button" class="btn btn-ghost btn-sm" data-copy-target="#deployment-error" data-copied-label="{{ __('sites.deployments.copied') }}">{{ __('sites.deployments.copy_error') }}</button>
+                @if (filled($deployment->error_message))
+                    <button type="button" class="btn btn-ghost btn-sm" data-copy-target="#deployment-error" data-copied-label="{{ __('sites.deployments.copied') }}">{{ __('sites.deployments.copy_error') }}</button>
+                @endif
             </div>
-            <pre id="deployment-error" class="ops-pre">{{ $errorText }}</pre>
+            @if (filled($deployment->error_message))
+                <pre id="deployment-error" class="ops-pre">{{ $errorText }}</pre>
+            @else
+                <p id="deployment-error" class="muted">{{ $errorText }}</p>
+            @endif
             <div class="ops-detail-section">
                 <div class="ops-copy-row">
                     <h4 id="deployment-log-heading">{{ __('sites.deployments.logs') }}</h4>
@@ -214,10 +220,10 @@
     </div>
 
     <section class="ops-detail-section" aria-labelledby="deployment-paste-heading">
-        <div class="ops-copy-row">
-            <h2 id="deployment-paste-heading">{{ __('sites.deployments.pasteable') }}</h2>
-            <button type="button" class="btn btn-ghost btn-sm" data-copy-target="#deployment-paste" data-copied-label="{{ __('sites.deployments.copied') }}">{{ __('sites.deployments.copy_report') }}</button>
-        </div>
-        <pre id="deployment-paste" class="ops-pre">{{ $pasteable }}</pre>
+        {{-- The report repeats the error and the log above: closed until asked for, the copy button above works either way. --}}
+        <details class="site-technical-card site-disclosure">
+            <summary><span><strong id="deployment-paste-heading">{{ __('sites.deployments.pasteable') }}</strong></span><span class="site-disclosure-icon" aria-hidden="true"></span></summary>
+            <pre id="deployment-paste" class="ops-pre">{{ $pasteable }}</pre>
+        </details>
     </section>
 @endsection

@@ -21,18 +21,18 @@
     @endif
 
     @if ($canEditTwoFactor)
-        <form method="POST" action="{{ route('ops.sites.two-factor.update', $site) }}" class="form-stack" data-ops-pending>
+        <form method="POST" action="{{ route('ops.sites.two-factor.update', $site) }}" class="ops-form" data-ops-pending>
             @csrf
-            <label class="form-field">
-                <span>{{ __('two_factor.fields.required') }}</span>
-                <select name="required">
+            <label class="field">
+                <span class="field-label">{{ __('two_factor.fields.required') }}</span>
+                <select class="field-input" name="required">
                     <option value="0">{{ __('two_factor.states.optional') }}</option>
                     <option value="1">{{ __('two_factor.states.required') }}</option>
                 </select>
             </label>
-            <label class="form-field">
-                <span>{{ __('two_factor.fields.grace_days') }}</span>
-                <input type="number" name="grace_days" min="0" max="60" value="7" inputmode="numeric">
+            <label class="field">
+                <span class="field-label">{{ __('two_factor.fields.grace_days') }}</span>
+                <input class="field-input" type="number" name="grace_days" min="0" max="60" value="7" inputmode="numeric">
             </label>
             <div class="form-actions">
                 <button type="submit" class="btn btn-primary btn-sm" data-pending-label="{{ __('ops.actions.working') }}">{{ __('two_factor.actions.save') }}</button>

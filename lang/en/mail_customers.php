@@ -86,6 +86,7 @@ return [
 
     'show' => [
         'view_portal' => 'See the customer screen',
+        'jump_side' => 'Status, package and domains',
         'panel_missing' => 'The mail panel did not load. Refresh the page.',
         'archived' => 'This customer is archived. Its domains are off on the mail server; mailboxes and mail are still there. Restored, it returns to the list closed.',
         'restore' => 'Restore',

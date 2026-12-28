@@ -48,7 +48,7 @@
                                 {{ $server->is_enabled ? __('ops.enabled') : __('ops.disabled') }}
                             </span>
                         </td>
-                        <td class="muted">
+                        <td class="muted mail-server-tested">
                             @if ($server->last_probe_at)
                                 <time datetime="{{ $server->last_probe_at->toIso8601String() }}">{{ $server->last_probe_at->toDateTimeString() }}</time>
                             @else

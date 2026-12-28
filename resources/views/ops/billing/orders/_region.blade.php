@@ -19,9 +19,9 @@
                 @foreach ($orders as $order)
                     <tr data-href="{{ route('ops.billing.orders.show', $order) }}" tabindex="0" data-billing-order="{{ $order->reference }}">
                         <td><a class="site-name" href="{{ route('ops.billing.orders.show', $order) }}"><code>{{ $order->reference }}</code></a></td>
-                        <td>{{ $order->site?->name ?? __('ops.none') }}</td>
+                        <td class="is-wide">{{ $order->site?->name ?? __('ops.none') }}</td>
                         <td>{{ $order->mailPackage?->name }}</td>
-                        <td>{{ __('billing.periods.'.$order->period) }}</td>
+                        <td class="is-secondary">{{ __('billing.periods.'.$order->period) }}</td>
                         <td>{{ \App\Services\Billing\MailBilling::money($order->amount, $order->currency) }}</td>
                         <td>{{ __('billing.methods.'.$order->method) }}</td>
                         <td><span class="status-chip {{ $order->isPaid() ? 'status-active' : '' }}" data-billing-status="{{ $order->status }}">{{ __('billing.statuses.'.$order->status) }}</span></td>
