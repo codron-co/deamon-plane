@@ -70,6 +70,30 @@
     border-bottom: 1px solid var(--border);
 }
 
+/* In the strip the "select all" box stands alone, so its name is shown. */
+.ops-table.is-cards > thead .ops-check-col label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+}
+
+.ops-table.is-cards > thead .ops-check-col input {
+    order: -1;
+}
+
+.ops-table.is-cards > thead .ops-check-col .visually-hidden {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip: auto;
+    clip-path: none;
+    font-size: 14px;
+    font-weight: 400;
+    white-space: normal;
+}
+
 .ops-table.is-cards > tbody > tr {
     position: relative;
     display: flex;

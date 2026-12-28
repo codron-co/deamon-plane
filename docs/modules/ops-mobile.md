@@ -25,4 +25,8 @@ On a `td`: `is-secondary` leaves a cell out of the card, `is-wide` gives it a fu
 - Background tasks start folded below 1024px and give way to the bulk bar and to open menus.
 - Buttons, fields and tabs are at least 40px high on a phone.
 
+- `public/js/ops-folds.js` runs the settings sections (a link, the search box or the address hash opens one), the module groups of the package forms and the file pickers.
+
+The cards of `.site-packages-table` and `.market-table` are laid out in CSS alone; there `is-blank`, `is-status`, `is-plain`, `is-end` and `is-wide` on a `td` place a cell.
+
 Rules for one page go in the same stylesheet, inside a max-width query.

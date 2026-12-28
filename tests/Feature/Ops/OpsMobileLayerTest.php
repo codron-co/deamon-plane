@@ -23,6 +23,14 @@ class OpsMobileLayerTest extends TestCase
         $this->assertStringContainsString('js/ops-mobile.js', $html);
     }
 
+    public function test_an_unknown_address_shows_the_plain_not_found_page_to_a_guest(): void
+    {
+        $this->get('/no-such-page')
+            ->assertNotFound()
+            ->assertSee(__('errors.not_found.title'))
+            ->assertSee(__('errors.not_found.home'));
+    }
+
     private function operator(): User
     {
         $user = User::factory()->create();
