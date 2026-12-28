@@ -92,12 +92,11 @@
 
         <article class="site-card ig-live-card">
             <h2>{{ __('instagram_live.meta.title') }}</h2>
-            @foreach ($addresses as $name => $address)
-                <div class="field">
-                    <label class="field-label" for="instagram-live-{{ $name }}">{{ __('instagram_live.meta.'.$name) }}</label>
-                    <input id="instagram-live-{{ $name }}" class="field-input" type="text" value="{{ $address }}" readonly>
-                </div>
-            @endforeach
+            <dl class="form-card-copy">
+                @foreach ($addresses as $name => $address)
+                    <x-ops.copy-id :label="__('instagram_live.meta.'.$name)" :value="$address" />
+                @endforeach
+            </dl>
             <p class="site-note">{{ __('instagram_live.meta.scopes', ['scopes' => implode(', ', \App\Services\InstagramLive\FacebookGraph::SCOPES)]) }}</p>
         </article>
     </div>

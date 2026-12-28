@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'settings' => 'Ayarlar',
     'title' => 'Form koruması',
     'lede' => 'Cloudflare Turnstile ile sitenin formlarını ve girişlerini bot ve spam gönderimlerine karşı korur. Ücretsizdir. Plane widget\'ları Cloudflare hesabında açar ve anahtarları siteye gönderir; site admini görünümü Ayarlar → Form Koruması\'ndan da değiştirebilir.',
     'fields' => [

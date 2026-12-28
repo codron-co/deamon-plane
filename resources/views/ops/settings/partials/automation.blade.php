@@ -5,7 +5,9 @@
     data-settings-section
     data-settings-haystack="{{ \App\Support\Ops\SettingsJump::haystackFor('automation') }}"
 >
-    <h2 id="automation-heading">{{ __('settings.automation.title') }}</h2>
+    <details class="settings-fold" data-settings-fold="automation-heading" @if ($errors->any()) open @endif>
+    <summary><h2 id="automation-heading">{{ __('settings.automation.title') }}</h2><span class="site-disclosure-icon" aria-hidden="true"></span></summary>
+    <div class="settings-fold-body">
     <p class="field-hint">{{ __('settings.automation.lede') }}</p>
 
     <div class="ops-table-wrap">
@@ -69,4 +71,6 @@
     @unless ($canEditAutomation)
         <p class="field-hint">{{ __('ops.super_admin_only') }}</p>
     @endunless
+    </div>
+    </details>
 </section>

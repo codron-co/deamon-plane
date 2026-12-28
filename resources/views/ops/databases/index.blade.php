@@ -43,7 +43,7 @@
                                     <span class="status-chip">{{ __('databases.default_badge') }}</span>
                                 @endif
                             </td>
-                            <td><code>{{ $server->host }}:{{ $server->port }}</code></td>
+                            <td class="is-wide"><code>{{ $server->host }}:{{ $server->port }}</code></td>
                             <td class="muted">{{ $server->sites_count }}</td>
                             <td class="muted">{{ $server->last_probe_at ? number_format($size, 1).' MB' : __('ops.none') }}</td>
                             <td class="muted">
@@ -91,12 +91,12 @@
                             @php($evicted = (int) ($probe['evicted_keys'] ?? 0))
                             <tr>
                                 <td>
-                                    {{ $redis->name }}
+                                    <span class="site-name">{{ $redis->name }}</span>
                                     @if ($redis->is_default)
                                         <span class="status-chip">{{ __('databases.default_badge') }}</span>
                                     @endif
                                 </td>
-                                <td><code>{{ $redis->host }}:{{ $redis->port }}</code></td>
+                                <td class="is-wide"><code>{{ $redis->host }}:{{ $redis->port }}</code></td>
                                 <td class="muted">
                                     @if ($redis->last_probe_at)
                                         {{ number_format($usedMb, 1) }} / {{ $maxMb > 0 ? number_format($maxMb, 0).' MB' : __('databases.redis.no_limit') }}

@@ -245,7 +245,7 @@
         </div>
 
         <div class="site-operations-grid">
-            <div class="site-operations-main">
+            <div class="site-operations-main is-padded">
                 <section class="settings-panel" aria-labelledby="coolify-creds-heading">
                     <h2 id="coolify-creds-heading">{{ __('coolify.show.connection') }}</h2>
                     <form method="POST" action="{{ route('ops.coolify.update', $connection) }}" class="ops-form settings-form">

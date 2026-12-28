@@ -57,7 +57,9 @@
         data-settings-section
         data-settings-haystack="{{ \App\Support\Ops\SettingsJump::haystackFor('defaults') }}"
     >
-        <h2 id="customer-defaults-heading">{{ __('settings.defaults') }}</h2>
+        <details class="settings-fold" data-settings-fold="customer-defaults-heading">
+        <summary><h2 id="customer-defaults-heading">{{ __('settings.defaults') }}</h2><span class="site-disclosure-icon" aria-hidden="true"></span></summary>
+        <div class="settings-fold-body">
         <p class="field-hint">{{ __('settings.defaults_hint') }}</p>
 
         <div class="ops-form settings-form">
@@ -70,6 +72,8 @@
                 <input class="field-input" type="text" value="{{ $composeFile }}" readonly>
             </div>
         </div>
+        </div>
+        </details>
     </section>
 
     <section
@@ -78,10 +82,18 @@
         data-settings-section
         data-settings-haystack="{{ \App\Support\Ops\SettingsJump::haystackFor('coolify') }}"
     >
-        <h2 id="system-coolify-heading">{{ __('settings.coolify.title') }}</h2>
+        <details class="settings-fold" data-settings-fold="system-coolify-heading">
+        <summary><h2 id="system-coolify-heading">{{ __('settings.coolify.title') }}</h2><span class="site-disclosure-icon" aria-hidden="true"></span></summary>
+        <div class="settings-fold-body">
         <p class="field-hint">{{ __('settings.coolify.lede') }}</p>
         <div class="form-actions">
             <a class="btn btn-secondary" href="{{ route('ops.coolify.index') }}">{{ __('settings.coolify.open') }}</a>
         </div>
+        </div>
+        </details>
     </section>
+@endsection
+
+@section('scripts')
+    <script src="{{ asset('js/ops-folds.js') }}?v={{ filemtime(public_path('js/ops-folds.js')) }}" defer></script>
 @endsection

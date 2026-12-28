@@ -109,7 +109,7 @@
                             @php($summary = $row->dnsSummary())
                             <tr data-comail-domain="{{ $row->domain }}">
                                 <td>
-                                    {{ $row->domain }}
+                                    <span class="site-name">{{ $row->domain }}</span>
                                     @if ($row->is_primary)
                                         <span class="status-chip">{{ __('comail.site.primary') }}</span>
                                     @endif
@@ -147,7 +147,7 @@
                                     @endif
                                 </td>
                                 @if ($canEditComail)
-                                    <td class="site-mail-request-actions">
+                                    <td class="ops-table-actions">
                                         <form method="POST" action="{{ route('ops.sites.comail.dns.check', [$site, $row]) }}" data-ops-pending>
                                             @csrf
                                             <button type="submit" class="btn btn-ghost btn-sm" data-pending-label="{{ __('ops.actions.working') }}">{{ __('comail.site.check_dns') }}</button>

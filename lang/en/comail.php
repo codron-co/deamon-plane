@@ -16,6 +16,7 @@ return [
         'default_badge' => 'Default',
         'inactive_badge' => 'Not for sale',
         'domain_any' => 'Site domains',
+        'delete_heading' => 'Delete package',
         'delete_title' => 'Delete package?',
         'delete_confirm' => 'Delete the :name package?',
         'columns' => [

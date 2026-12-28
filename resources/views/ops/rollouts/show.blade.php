@@ -46,7 +46,7 @@
             <div>
                 <dt>{{ __('rollouts.columns.sha') }}</dt>
                 <dd>
-                    <code>{{ $rollout->sha }}</code>
+                    <code class="rollout-sha" title="{{ $rollout->sha }}">{{ $rollout->sha }}</code>
                     <button type="button" class="ops-icon-btn ops-copy-btn" title="{{ __('ops.actions.copy') }}" aria-label="{{ __('ops.actions.copy') }}" data-copied-label="{{ __('ops.actions.copied') }}" data-copy-value="{{ $rollout->sha }}"><x-ops.icon name="copy" size="14" /></button>
                 </dd>
             </div>
@@ -116,10 +116,10 @@
                                         {{ $siteId }}
                                     @endif
                                 </td>
-                                <td>
+                                <td class="rollout-state">
                                     <span class="status-chip {{ $state === 'healthy' ? 'status-active' : ($state === 'failed' ? 'status-error' : 'status-deploying') }}">{{ __('rollouts.state.'.$state) }}</span>
                                     @if ($deploymentId && $sites->has($siteId))
-                                        <a class="muted" href="{{ route('ops.sites.deployments.show', [$siteId, $deploymentId]) }}">{{ __('rollouts.show.deployment') }}</a>
+                                        <a class="muted rollout-deployment-link" href="{{ route('ops.sites.deployments.show', [$siteId, $deploymentId]) }}">{{ __('rollouts.show.deployment') }}</a>
                                     @endif
                                 </td>
                             </tr>

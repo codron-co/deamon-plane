@@ -16,7 +16,7 @@
         <p class="muted">{{ __('coolify.allowlist.empty') }}</p>
     @else
         <div class="sites-table-wrap">
-            <table class="ops-table">
+            <table class="ops-table coolify-allowlist">
                 <thead>
                     <tr>
                         <th>{{ __('coolify.allowlist.name') }}</th>

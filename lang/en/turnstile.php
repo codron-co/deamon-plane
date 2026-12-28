@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'settings' => 'Settings',
     'title' => 'Form protection',
     'lede' => 'Protects the site\'s forms and logins against bot and spam submissions with Cloudflare Turnstile. Free. Plane creates the widgets on the Cloudflare account and sends the keys to the site; the site admin can also change the appearance under Settings → Form Protection.',
     'fields' => [

@@ -112,26 +112,33 @@
                             @php($row = $notifications[$key] ?? ['enabled' => false])
                             <tr>
                                 <td>
-                                    <strong>{{ $definition['label'] }}</strong>
-                                    <div class="muted">{{ $definition['description'] }}</div>
+                                    <strong>{{ __('platform_mail.types.'.$key.'.label') }}</strong>
+                                    <div class="muted">{{ __('platform_mail.types.'.$key.'.description') }}</div>
                                     <input type="hidden" name="notifications[{{ $key }}][enabled]" value="0">
                                 </td>
-                                <td class="muted">{{ $definition['scope'] }}</td>
+                                <td class="muted is-secondary">{{ $definition['scope'] }}</td>
                                 <td>
-                                    <input type="checkbox" name="notifications[{{ $key }}][enabled]" value="1" @checked(old('notifications.'.$key.'.enabled', $row['enabled'] ?? false)) @disabled(! $canWrite)>
+                                    <input type="checkbox" name="notifications[{{ $key }}][enabled]" value="1" aria-label="{{ __('platform_mail.types.'.$key.'.label') }}" @checked(old('notifications.'.$key.'.enabled', $row['enabled'] ?? false)) @disabled(! $canWrite)>
                                 </td>
                                 <td>
                                     @if ($key === 'weekly_visitor_report')
-                                        <label class="muted">{{ __('platform_mail.fields.day') }}
-                                            <input class="field-input" type="number" min="0" max="6" name="notifications[{{ $key }}][day]" value="{{ old('notifications.'.$key.'.day', $row['day'] ?? 1) }}" @disabled(! $canWrite)>
-                                        </label>
-                                        <label class="muted">{{ __('platform_mail.fields.hour') }}
-                                            <input class="field-input" type="number" min="0" max="23" name="notifications[{{ $key }}][hour]" value="{{ old('notifications.'.$key.'.hour', $row['hour'] ?? 8) }}" @disabled(! $canWrite)>
-                                        </label>
+                                        {{-- Values stay 0=Sunday … 6=Saturday and 0–23, as on the site page. --}}
+                                        <div class="platform-mail-options">
+                                            <select class="field-input" name="notifications[{{ $key }}][day]" aria-label="{{ __('platform_mail.fields.weekday') }}" @disabled(! $canWrite)>
+                                                @foreach ([1, 2, 3, 4, 5, 6, 0] as $day)
+                                                    <option value="{{ $day }}" @selected((int) old('notifications.'.$key.'.day', $row['day'] ?? 1) === $day)>{{ __('platform_mail.weekdays.'.$day) }}</option>
+                                                @endforeach
+                                            </select>
+                                            <select class="field-input" name="notifications[{{ $key }}][hour]" aria-label="{{ __('platform_mail.fields.send_hour') }}" @disabled(! $canWrite)>
+                                                @foreach (range(0, 23) as $hour)
+                                                    <option value="{{ $hour }}" @selected((int) old('notifications.'.$key.'.hour', $row['hour'] ?? 8) === $hour)>{{ sprintf('%02d:00', $hour) }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
                                     @elseif ($key === 'site_version_update')
-                                        <select name="notifications[{{ $key }}][on]" @disabled(! $canWrite)>
-                                            @foreach (['patch' => 'patch (x.y.Z)', 'minor' => 'minor (x.Y.z)', 'major' => 'major (X.y.z)'] as $value => $label)
-                                                <option value="{{ $value }}" @selected(old('notifications.'.$key.'.on', $row['on'] ?? 'patch') === $value)>{{ $label }}</option>
+                                        <select class="field-input" name="notifications[{{ $key }}][on]" aria-label="{{ __('platform_mail.fields.version_threshold') }}" @disabled(! $canWrite)>
+                                            @foreach (['patch', 'minor', 'major'] as $value)
+                                                <option value="{{ $value }}" @selected(old('notifications.'.$key.'.on', $row['on'] ?? 'patch') === $value)>{{ __('platform_mail.version_thresholds.'.$value) }}</option>
                                             @endforeach
                                         </select>
                                     @else
@@ -151,7 +158,7 @@
     </form>
 
     @if ($canWrite)
-        <form method="POST" action="{{ route('ops.platform-mail.test') }}" class="ops-form ops-form-stack" data-ops-pending style="margin-top: 1.5rem;">
+        <form method="POST" action="{{ route('ops.platform-mail.test') }}" class="ops-form ops-form-stack" data-ops-pending>
             @csrf
             <article class="site-card">
                 <h2>{{ __('platform_mail.test.button') }}</h2>

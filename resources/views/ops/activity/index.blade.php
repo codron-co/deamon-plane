@@ -8,7 +8,7 @@
     <p class="page-lede">{{ __('ops.activity.lede') }}</p>
 
     <div data-ops-list>
-        <form method="GET" action="{{ route('ops.activity') }}" class="ops-list-toolbar" data-ops-list-toolbar>
+        <form method="GET" action="{{ route('ops.activity') }}" class="ops-list-toolbar activity-filters" data-ops-list-toolbar>
             <label class="ops-search">
                 <span class="visually-hidden">{{ __('ops.activity.search') }}</span>
                 <input type="search" name="q" value="{{ $search }}" placeholder="{{ __('ops.activity.search_placeholder') }}" autocomplete="off">
@@ -41,7 +41,7 @@
                 <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
                 {{ __('ops.actions.clear_filters') }}
             </a>
-            <a class="btn btn-ghost btn-sm" href="{{ route('ops.activity.export', $filters->query()) }}">{{ __('ops.activity.export_csv') }}</a>
+            <a class="btn btn-ghost btn-sm activity-export" href="{{ route('ops.activity.export', $filters->query()) }}" title="{{ __('ops.activity.export_csv') }}">{{ __('ops.activity.export_csv') }}</a>
         </form>
 
         <div class="ops-list-region" data-ops-list-region>

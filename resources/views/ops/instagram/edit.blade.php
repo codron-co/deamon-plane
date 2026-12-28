@@ -23,10 +23,7 @@
         <span class="ops-mail-state-hint">{{ $settings->isReady() ? __('instagram.state_hint.ready') : __('instagram.state_hint.missing') }}</span>
     </div>
 
-    <form method="POST" action="{{ route('ops.instagram.update') }}" class="ops-form ops-form-stack">
-        @csrf
-        @method('PUT')
-
+    <div class="ops-form ops-form-stack">
         @if ($errors->any())
             <p class="ops-alert" role="alert">{{ __('instagram.form_errors') }}</p>
             <ul class="ops-alert-list">
@@ -36,7 +33,9 @@
             </ul>
         @endif
 
-        <article class="site-card">
+        <form method="POST" action="{{ route('ops.instagram.update') }}" class="site-card ig-live-card">
+            @csrf
+            @method('PUT')
             <h2>{{ __('instagram.app.title') }}</h2>
             <p class="field-hint">{{ __('instagram.app.hint') }}</p>
 
@@ -51,35 +50,25 @@
                 <p class="field-hint">{{ $settings->exists && $settings->hasAppSecret() ? __('instagram.fields.secret_saved') : __('instagram.fields.app_secret_hint') }}</p>
                 <input id="instagram-app-secret" class="field-input" type="password" name="app_secret" value="" autocomplete="new-password" @disabled(! ($canEdit ?? false))>
             </div>
-        </article>
+
+            @if ($canEdit ?? false)
+                <div class="form-actions"><button type="submit" class="btn btn-primary">{{ __('instagram.save') }}</button></div>
+            @elseif ($canWrite)
+                <p class="field-hint">{{ __('ops.super_admin_only') }}</p>
+            @endif
+        </form>
 
         <article class="site-card">
             <h2>{{ __('instagram.meta.title') }}</h2>
             <p class="field-hint">{{ __('instagram.meta.hint') }}</p>
-            <div class="field">
-                <label class="field-label" for="instagram-redirect-uri">{{ __('instagram.meta.redirect_uri') }}</label>
-                <input id="instagram-redirect-uri" class="field-input" type="text" value="{{ $redirectUri }}" readonly>
-            </div>
-            <div class="field">
-                <label class="field-label" for="instagram-data-deletion">{{ __('instagram.meta.data_deletion') }}</label>
-                <input id="instagram-data-deletion" class="field-input" type="text" value="{{ $dataDeletionUrl }}" readonly>
-            </div>
-            <div class="field">
-                <label class="field-label" for="instagram-privacy">{{ __('instagram.meta.privacy') }}</label>
-                <input id="instagram-privacy" class="field-input" type="text" value="{{ $privacyUrl }}" readonly>
-            </div>
-            <div class="field">
-                <label class="field-label" for="instagram-terms">{{ __('instagram.meta.terms') }}</label>
-                <input id="instagram-terms" class="field-input" type="text" value="{{ $termsUrl }}" readonly>
-            </div>
-            <div class="field">
-                <label class="field-label" for="instagram-deauthorize">{{ __('instagram.meta.deauthorize') }}</label>
-                <input id="instagram-deauthorize" class="field-input" type="text" value="{{ $deauthorizeUrl }}" readonly>
-            </div>
-            <div class="field">
-                <label class="field-label" for="instagram-deletion-request">{{ __('instagram.meta.deletion_request') }}</label>
-                <input id="instagram-deletion-request" class="field-input" type="text" value="{{ $deletionRequestUrl }}" readonly>
-            </div>
+            <dl class="form-card-copy">
+                <x-ops.copy-id :label="__('instagram.meta.redirect_uri')" :value="$redirectUri" />
+                <x-ops.copy-id :label="__('instagram.meta.data_deletion')" :value="$dataDeletionUrl" />
+                <x-ops.copy-id :label="__('instagram.meta.privacy')" :value="$privacyUrl" />
+                <x-ops.copy-id :label="__('instagram.meta.terms')" :value="$termsUrl" />
+                <x-ops.copy-id :label="__('instagram.meta.deauthorize')" :value="$deauthorizeUrl" />
+                <x-ops.copy-id :label="__('instagram.meta.deletion_request')" :value="$deletionRequestUrl" />
+            </dl>
             <p class="site-note">{{ __('instagram.meta.scope') }}</p>
         </article>
 
@@ -120,11 +109,5 @@
                 </ul>
             @endif
         </article>
-
-        @if ($canEdit ?? false)
-            <button type="submit" class="btn btn-primary">{{ __('instagram.save') }}</button>
-        @elseif ($canWrite)
-            <p class="field-hint">{{ __('ops.super_admin_only') }}</p>
-        @endif
-    </form>
+    </div>
 @endsection

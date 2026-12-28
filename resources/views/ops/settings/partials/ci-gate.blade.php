@@ -5,7 +5,9 @@
     data-settings-section
     data-settings-haystack="{{ \App\Support\Ops\SettingsJump::haystackFor('ci_gate') }}"
 >
-    <h2 id="ci-gate-heading">{{ __('settings.ci_gate.title') }}</h2>
+    <details class="settings-fold" data-settings-fold="ci-gate-heading" @if ($errors->any()) open @endif>
+    <summary><h2 id="ci-gate-heading">{{ __('settings.ci_gate.title') }}</h2><span class="site-disclosure-icon" aria-hidden="true"></span></summary>
+    <div class="settings-fold-body">
     <p class="field-hint">{{ __('settings.ci_gate.lede') }}</p>
 
     <p>
@@ -40,4 +42,6 @@
         <p class="field-hint">{{ __('settings.ci_gate.modes.'.$ciGateMode->value.'.hint') }}</p>
         <p class="field-hint">{{ __('ops.super_admin_only') }}</p>
     @endif
+    </div>
+    </details>
 </section>

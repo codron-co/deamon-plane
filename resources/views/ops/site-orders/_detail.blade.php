@@ -85,7 +85,7 @@
                     <li data-site-order-step="{{ $name }}" data-state="{{ $state }}">
                         <span class="market-step-number" aria-hidden="true">{{ $index + 1 }}</span>
                         <div>
-                            <p class="market-step-title">{{ __('site_orders.steps.'.$name) }} <span class="muted">{{ __('site_orders.step_states.'.$state) }}@if ($state === 'done' && $finished !== null) · {{ $finished->timezone(config('app.timezone'))->format('d.m.Y H:i') }}@endif</span></p>
+                            <p class="market-step-title">{{ __('site_orders.steps.'.$name) }} <span class="muted">{{ __('site_orders.step_states.'.$state) }}@if ($state === 'done' && $finished !== null) · <span class="site-order-time">{{ $finished->timezone(config('app.timezone'))->format('d.m.Y H:i') }}</span>@endif</span></p>
                             @if ($state === 'failed' && ! empty($step['error']))
                                 <p class="market-alert">{{ $step['error'] }}</p>
                             @elseif ($state === 'running')

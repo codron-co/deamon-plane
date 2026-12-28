@@ -63,6 +63,14 @@
                             <tr>
                                 @if ($canWrite)
                                     <td colspan="6">
+                                        {{-- On a small screen the record is one line; opening it shows the form below. --}}
+                                        <details class="ops-dns-item">
+                                            <summary>
+                                                <span class="ops-dns-type">{{ $record->type }}</span>
+                                                <span class="ops-dns-copy"><strong>{{ $record->name }}</strong><small>{{ $record->content }}</small></span>
+                                                <span class="site-disclosure-icon" aria-hidden="true"></span>
+                                            </summary>
+                                        </details>
                                         <div class="ops-dns-row">
                                             <form method="POST" action="{{ route('ops.cloudflare.defaults.update', $record) }}">
                                                 @csrf

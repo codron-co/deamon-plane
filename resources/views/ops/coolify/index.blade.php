@@ -41,7 +41,7 @@
                                     <span class="ops-chip">{{ __('ops.default') }}</span>
                                 @endif
                             </td>
-                            <td class="muted">{{ $connection->base_url ?: __('ops.none') }}</td>
+                            <td class="muted is-wide">{{ $connection->base_url ?: __('ops.none') }}</td>
                             <td>
                                 <span class="status-chip status-{{ $connection->is_enabled ? 'active' : 'error' }}">
                                     {{ $connection->is_enabled ? __('coolify.enabled') : __('coolify.disabled') }}

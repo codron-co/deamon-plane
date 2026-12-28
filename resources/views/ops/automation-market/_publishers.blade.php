@@ -31,14 +31,14 @@
                             <a class="site-name" href="{{ route('ops.sites.show', $site) }}">{{ $site->name }}</a>
                             <span class="muted">{{ $site->primary_domain ?? $site->slug }}</span>
                         </td>
-                        <td class="ops-num-col" data-label="{{ __('automation_market.publishers.listings') }}">
+                        <td @class(['ops-num-col', 'is-blank' => (int) $site->market_listings_all === 0]) data-label="{{ __('automation_market.publishers.listings') }}">
                             @if ((int) $site->market_listings_all > 0)
                                 <a href="{{ route('ops.automation-market.index', ['q' => $site->name]) }}">{{ $site->market_listings }}</a>
                             @else
                                 <span class="muted">0</span>
                             @endif
                         </td>
-                        <td data-label="{{ __('automation_market.columns.status') }}">
+                        <td @class(['is-plain', 'is-blank' => ! $official && ! $blocked]) data-label="{{ __('automation_market.columns.status') }}">
                             @if ($official)
                                 <span class="status-chip status-active">{{ __('automation_market.publishers.official') }}</span>
                             @endif
@@ -49,7 +49,7 @@
                                 <span class="muted">{{ __('automation_market.publishers.ordinary') }}</span>
                             @endif
                         </td>
-                        <td class="muted" data-label="{{ __('automation_market.publishers.address') }}">
+                        <td @class(['muted', 'is-blank' => $state?->configure_error === null && $state?->configured_at !== null]) data-label="{{ __('automation_market.publishers.address') }}">
                             @if ($state?->configure_error === 'unsupported')
                                 {{ __('automation_market.publishers.unsupported') }}
                             @elseif ($state?->configure_error !== null)

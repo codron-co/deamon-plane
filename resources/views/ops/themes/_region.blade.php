@@ -62,11 +62,11 @@
                         <td>
                             <a class="site-name" href="{{ route('ops.themes.show', $theme) }}">{{ $theme->displayName() }}</a>
                         </td>
-                        <td><code>{{ $theme->theme_id }}</code></td>
-                        <td><code>{{ $theme->repo_full_name }}</code></td>
+                        <td class="is-secondary"><code>{{ $theme->theme_id }}</code></td>
+                        <td class="is-wide"><code>{{ $theme->repo_full_name }}</code></td>
                         <td>
                             <span class="plane-ref @if ($latestLabel === null) is-unknown @endif">
-                                <span class="branch-chip plane-ref-branch"><x-ops.git-icon />{{ $theme->default_ref ?: __('ops.none') }}</span>
+                                <span class="branch-chip plane-ref-branch"><x-ops.git-icon /><span>{{ $theme->default_ref ?: __('ops.none') }}</span></span>
                                 <span
                                     class="version-chip plane-ref-version"
                                     @if (filled($theme->latest_sha)) title="{{ $theme->latest_sha }}" @endif

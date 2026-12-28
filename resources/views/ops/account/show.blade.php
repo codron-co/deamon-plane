@@ -50,13 +50,16 @@
                     <form method="POST" action="{{ route('ops.account.avatar') }}" enctype="multipart/form-data" class="ops-form">
                         @csrf
                         <div class="field">
-                            <label class="field-label" for="account_avatar">{{ __('account.upload_photo') }}</label>
-                            <p class="field-hint">{{ __('account.photo_hint') }}</p>
-                            <input id="account_avatar" class="field-input" type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required>
+                            <div class="ops-file-pick">
+                                <input id="account_avatar" class="visually-hidden" type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required aria-describedby="account_avatar_hint" data-file-pick>
+                                <label class="btn btn-secondary" for="account_avatar">{{ __('account.choose_photo') }}</label>
+                                <span class="field-hint" data-file-name data-empty="{{ __('account.no_photo_chosen') }}" aria-live="polite">{{ __('account.no_photo_chosen') }}</span>
+                            </div>
+                            <p class="field-hint" id="account_avatar_hint">{{ __('account.photo_hint') }}</p>
                             @error('avatar') <p class="field-error">{{ $message }}</p> @enderror
                         </div>
                         <div class="form-actions">
-                            <button type="submit" class="btn btn-secondary">{{ __('account.upload_photo') }}</button>
+                            <button type="submit" class="btn btn-primary">{{ __('account.upload_photo') }}</button>
                         </div>
                     </form>
                     @if ($user->avatar_path)
@@ -97,4 +100,8 @@
             </form>
         </section>
     </div>
+@endsection
+
+@section('scripts')
+    <script src="{{ asset('js/ops-folds.js') }}?v={{ filemtime(public_path('js/ops-folds.js')) }}" defer></script>
 @endsection

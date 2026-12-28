@@ -50,7 +50,7 @@
         </div>
     @else
         <div class="sites-table-wrap">
-            <table class="ops-table">
+            <table class="ops-table rollouts-table">
                 <thead>
                     <tr>
                         <th>{{ __('rollouts.columns.channel') }}</th>
@@ -67,10 +67,11 @@
                 <tbody>
                     @foreach ($rollouts as $rollout)
                         <tr data-href="{{ route('ops.rollouts.show', $rollout) }}" tabindex="0">
-                            <td><span class="branch-chip">{{ $rollout->channel->value }}</span></td>
-                            <td><a class="site-name" href="{{ route('ops.rollouts.show', $rollout) }}"><code>{{ $rollout->shortSha() }}</code></a></td>
+                            <td class="is-secondary"><span class="branch-chip">{{ $rollout->channel->value }}</span></td>
+                            <td><a class="site-name" href="{{ route('ops.rollouts.show', $rollout) }}"><span class="rollout-card-branch">{{ $rollout->channel->value }}</span> <code>{{ $rollout->shortSha() }}</code></a></td>
                             <td><span class="status-chip {{ $rollout->status->chipClass() }}">{{ $rollout->status->label() }}</span></td>
-                            <td>@include('ops.rollouts._stage-counts', ['stage' => 'canary'])</td>
+                            {{-- Once a rollout is over the canary step says nothing new; a card leaves it out. --}}
+                            <td @class(['is-secondary' => ! $rollout->isOpen() && $rollout->status !== \App\Enums\FleetRolloutStatus::Halted])>@include('ops.rollouts._stage-counts', ['stage' => 'canary'])</td>
                             <td>@include('ops.rollouts._stage-counts', ['stage' => 'fanout'])</td>
                             <td class="muted">
                                 @if ($rollout->started_at)
@@ -79,19 +80,19 @@
                                     {{ __('ops.none') }}
                                 @endif
                             </td>
-                            <td class="muted">
+                            <td class="muted is-secondary">
                                 @if ($rollout->finished_at)
                                     <time datetime="{{ $rollout->finished_at->toIso8601String() }}" title="{{ $rollout->finished_at->toDateTimeString() }}">{{ $rollout->finished_at->diffForHumans() }}</time>
                                 @else
                                     {{ __('ops.none') }}
                                 @endif
                             </td>
-                            <td>{{ $rollout->halted_reason ?: __('ops.none') }}</td>
+                            <td class="is-wide">{{ $rollout->halted_reason ?: __('ops.none') }}</td>
                             <td class="ops-row-actions">
                                 @if ($canWrite && $rollout->isOpen())
                                     @include('ops.rollouts._halt', ['rollout' => $rollout])
                                 @endif
-                                <a class="btn btn-ghost btn-sm" href="{{ route('ops.rollouts.show', $rollout) }}">{{ __('ops.actions.open') }}</a>
+                                <a class="btn btn-ghost btn-sm ops-card-repeat" href="{{ route('ops.rollouts.show', $rollout) }}">{{ __('ops.actions.open') }}</a>
                             </td>
                         </tr>
                     @endforeach

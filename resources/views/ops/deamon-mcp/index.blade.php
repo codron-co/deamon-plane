@@ -45,7 +45,7 @@
                                     @endif
                                 </td>
                                 <td>{{ $connection->client?->name }} <span class="muted">{{ $redirectHost }}</span></td>
-                                <td title="{{ $connection->created_at?->format('Y-m-d H:i') }}">{{ $connection->created_at?->diffForHumans() }}</td>
+                                <td class="is-secondary" title="{{ $connection->created_at?->format('Y-m-d H:i') }}">{{ $connection->created_at?->diffForHumans() }}</td>
                                 <td title="{{ $connection->last_used_at?->format('Y-m-d H:i') }}">{{ $connection->last_used_at?->diffForHumans() ?? __('deamon_mcp.connections.never') }}</td>
                                 <td>
                                     <span class="status-chip {{ $tone }}">{{ __('deamon_mcp.connections.states.'.$connection->status) }}</span>

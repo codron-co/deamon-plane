@@ -141,7 +141,7 @@
                                             <td>
                                                 <code>{{ $repo->repo_full_name }}</code>
                                             </td>
-                                            <td><span class="branch-chip">{{ $repo->default_branch ?: __('ops.none') }}</span></td>
+                                            <td class="is-secondary"><span class="branch-chip">{{ $repo->default_branch ?: __('ops.none') }}</span></td>
                                             <td>
                                                 <span class="status-chip">{{ $repo->is_private ? __('themes.git.repos.private') : __('themes.git.repos.public') }}</span>
                                             </td>

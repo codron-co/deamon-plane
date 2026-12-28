@@ -101,7 +101,7 @@
                                 @endif
                             </td>
                             <td class="deployments-col-branch"><span class="branch-chip">{{ $deployment->channel->value }}</span></td>
-                            <td class="deployments-col-trigger">{{ $deployment->trigger->label() }}</td>
+                            <td class="deployments-col-trigger"><span class="site-name">{{ $deployment->trigger->label() }}</span></td>
                             <td class="deployments-col-commit">
                                 @if ($deployment->shortSha() !== '')
                                     <code>{{ $deployment->shortSha() }}</code>

@@ -43,7 +43,7 @@
                                     <span class="ops-chip">{{ __('ops.default') }}</span>
                                 @endif
                             </td>
-                            <td class="muted">
+                            <td class="muted is-wide">
                                 @if (filled($account->account_id))
                                     <code>{{ $account->account_id }}</code>
                                     <button

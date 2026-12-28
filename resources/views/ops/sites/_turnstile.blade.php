@@ -80,45 +80,48 @@
     @endif
 
     @if ($canEditTurnstile && $turnstile !== null)
-        <form method="POST" action="{{ route('ops.sites.turnstile.update', $site) }}" class="ops-form" data-ops-pending data-turnstile-form>
-            @csrf
+        <details class="site-technical-card site-disclosure" @if ($turnstileErrors->any()) open @endif>
+            <summary><span><strong>{{ __('turnstile.settings') }}</strong></span><span class="site-disclosure-icon" aria-hidden="true"></span></summary>
+            <form method="POST" action="{{ route('ops.sites.turnstile.update', $site) }}" class="ops-form" data-ops-pending data-turnstile-form>
+                @csrf
 
-            @if ($turnstileErrors->any())
-                <p class="ops-alert" role="alert">{{ $turnstileErrors->first() }}</p>
-            @endif
+                @if ($turnstileErrors->any())
+                    <p class="ops-alert" role="alert">{{ $turnstileErrors->first() }}</p>
+                @endif
 
-            <div class="field">
-                <input type="hidden" name="enabled" value="0">
-                <label class="field-check">
-                    <input type="checkbox" name="enabled" value="1" @checked($enabled)>
-                    <span>{{ __('turnstile.fields.enabled') }}</span>
-                </label>
-            </div>
-
-            <div class="field">
-                <label class="field-label" for="turnstile_mode">{{ __('turnstile.fields.mode') }}</label>
-                <select id="turnstile_mode" class="field-input" name="mode">
-                    @foreach (\App\Models\SiteTurnstile::MODES as $modeOption)
-                        <option value="{{ $modeOption }}" @selected($mode === $modeOption)>{{ __('turnstile.modes.'.$modeOption) }}</option>
-                    @endforeach
-                </select>
-                <p class="field-hint">{{ __('turnstile.mode_hints.'.(in_array($mode, \App\Models\SiteTurnstile::MODES, true) ? $mode : 'interaction-only')) }}</p>
-            </div>
-
-            <fieldset class="field">
-                <legend class="field-label">{{ __('turnstile.fields.forms') }}</legend>
-                @foreach (\App\Models\SiteTurnstile::FORMS as $group)
+                <div class="field">
+                    <input type="hidden" name="enabled" value="0">
                     <label class="field-check">
-                        <input type="checkbox" name="forms[]" value="{{ $group }}" @checked(in_array($group, (array) $forms, true))>
-                        <span>{{ __('turnstile.forms_labels.'.$group) }}</span>
+                        <input type="checkbox" name="enabled" value="1" @checked($enabled)>
+                        <span>{{ __('turnstile.fields.enabled') }}</span>
                     </label>
-                @endforeach
-            </fieldset>
+                </div>
 
-            <div class="form-actions">
-                <button type="submit" class="btn btn-primary btn-sm" data-pending-label="{{ __('ops.actions.working') }}">{{ __('turnstile.actions.save') }}</button>
-            </div>
-        </form>
+                <div class="field">
+                    <label class="field-label" for="turnstile_mode">{{ __('turnstile.fields.mode') }}</label>
+                    <select id="turnstile_mode" class="field-input" name="mode">
+                        @foreach (\App\Models\SiteTurnstile::MODES as $modeOption)
+                            <option value="{{ $modeOption }}" @selected($mode === $modeOption)>{{ __('turnstile.modes.'.$modeOption) }}</option>
+                        @endforeach
+                    </select>
+                    <p class="field-hint">{{ __('turnstile.mode_hints.'.(in_array($mode, \App\Models\SiteTurnstile::MODES, true) ? $mode : 'interaction-only')) }}</p>
+                </div>
+
+                <fieldset class="field">
+                    <legend class="field-label">{{ __('turnstile.fields.forms') }}</legend>
+                    @foreach (\App\Models\SiteTurnstile::FORMS as $group)
+                        <label class="field-check">
+                            <input type="checkbox" name="forms[]" value="{{ $group }}" @checked(in_array($group, (array) $forms, true))>
+                            <span>{{ __('turnstile.forms_labels.'.$group) }}</span>
+                        </label>
+                    @endforeach
+                </fieldset>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary btn-sm" data-pending-label="{{ __('ops.actions.working') }}">{{ __('turnstile.actions.save') }}</button>
+                </div>
+            </form>
+        </details>
     @elseif ($turnstile !== null)
         <dl class="site-technical-list">
             <div><dt>{{ __('turnstile.fields.mode') }}</dt><dd>{{ __('turnstile.modes.'.$turnstile->mode) }}</dd></div>

@@ -38,9 +38,9 @@
         <dl class="pay-group" data-pay-bank>
             <div class="pay-row"><dt>{{ __('billing.pay.bank_name') }}</dt><dd>{{ $bank['bank_name'] }}</dd></div>
             <div class="pay-row"><dt>{{ __('billing.pay.account_holder') }}</dt><dd>{{ $bank['account_holder'] }}</dd></div>
-            <div class="pay-row">
+            <div class="pay-row is-stacked">
                 <dt>{{ __('billing.pay.iban') }}</dt>
-                <dd><span class="pay-mono">{{ $bank['iban'] }}</span><button type="button" class="pay-copy" data-copy="{{ str_replace(' ', '', $bank['iban']) }}" data-copied-label="{{ __('billing.pay.copied') }}">{{ __('billing.pay.copy') }}</button></dd>
+                <dd><span class="pay-mono pay-iban">{{ $bank['iban'] }}</span><button type="button" class="pay-copy" data-copy="{{ str_replace(' ', '', $bank['iban']) }}" data-copied-label="{{ __('billing.pay.copied') }}">{{ __('billing.pay.copy') }}</button></dd>
             </div>
             <div class="pay-row">
                 <dt>{{ __('billing.pay.description') }}</dt>

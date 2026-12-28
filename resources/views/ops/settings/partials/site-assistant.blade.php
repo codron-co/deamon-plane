@@ -9,7 +9,9 @@
     data-settings-section
     data-settings-haystack="{{ \App\Support\Ops\SettingsJump::haystackFor('site_assistant') }}"
 >
-    <h2 id="site-assistant-heading">{{ __('site_assistant.title') }}</h2>
+    <details class="settings-fold" data-settings-fold="site-assistant-heading" @if ($errors->any()) open @endif>
+    <summary><h2 id="site-assistant-heading">{{ __('site_assistant.title') }}</h2><span class="site-disclosure-icon" aria-hidden="true"></span></summary>
+    <div class="settings-fold-body">
     <p class="field-hint">{{ __('site_assistant.lede') }}</p>
 
     <div class="site-assistant-fleet">
@@ -33,4 +35,6 @@
     </div>
 
     @include('ops.settings.partials.site-assistant-worker')
+    </div>
+    </details>
 </section>

@@ -20,6 +20,8 @@ return [
     'save_profile' => 'Profili kaydet',
     'change_password' => 'Parolayı değiştir',
     'upload_photo' => 'Fotoğraf yükle',
+    'choose_photo' => 'Fotoğraf seç',
+    'no_photo_chosen' => 'Fotoğraf seçilmedi',
     'remove_photo' => 'Fotoğrafı kaldır',
     'photo_hint' => 'JPG, PNG veya WebP. En fazla 2 MB.',
     'language' => 'Dil',

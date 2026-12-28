@@ -69,7 +69,7 @@
                             @foreach ($comailDomains as $row)
                                 <tr>
                                     <td>@if ($siteUrl = $row->site?->opsUrl('#site-comail'))<a href="{{ $siteUrl }}">{{ $row->site->name }}</a>@else{{ $row->site?->name }}@endif</td>
-                                    <td>{{ $row->domain }}</td>
+                                    <td class="is-wide">{{ $row->domain }}</td>
                                     <td><span class="status-chip">{{ __('mail.comail.statuses.'.$row->status) }}</span></td>
                                     <td><span class="status-chip">{{ $row->mxActive() ? __('mail.comail.mx_active') : __('mail.comail.mx_waiting') }}</span></td>
                                 </tr>
@@ -100,7 +100,7 @@
                         @foreach ($orders as $order)
                             <tr>
                                 <td><code>{{ $order['id'] }}</code></td>
-                                <td>{{ $order['domain'] ?: __('ops.none') }}</td>
+                                <td class="is-wide">{{ $order['domain'] ?: __('ops.none') }}</td>
                                 <td>{{ $order['status'] ?: __('ops.none') }}</td>
                             </tr>
                         @endforeach
@@ -128,8 +128,8 @@
                         @foreach ($sites as $site)
                             <tr>
                                 <td><a href="{{ route('ops.sites.show', $site) }}">{{ $site->name }}</a></td>
-                                <td>{{ $site->primary_domain }}</td>
-                                <td>
+                                <td class="is-wide">{{ $site->primary_domain }}</td>
+                                <td class="is-wide">
                                     @if ($site->mailDomains() !== [])
                                         <span>{{ implode(', ', $site->mailDomains()) }}</span>
                                     @else
@@ -147,10 +147,13 @@
     @endif
 
     @if ($canDanger ?? false)
-        <form method="POST" action="{{ route('ops.mail-servers.destroy', $server) }}" data-confirm="{{ __('mail.danger.confirm', ['name' => $server->name]) }}" data-confirm-title="{{ __('mail.danger.confirm_title') }}" data-confirm-label="{{ __('mail.danger.label') }}" data-confirm-danger="true">
-            @csrf
-            @method('DELETE')
-            <button type="submit" class="btn btn-danger">{{ __('ops.actions.delete') }}</button>
-        </form>
+        <section class="danger-zone">
+            <h2>{{ __('mail.danger.confirm_title') }}</h2>
+            <form method="POST" action="{{ route('ops.mail-servers.destroy', $server) }}" data-confirm="{{ __('mail.danger.confirm', ['name' => $server->name]) }}" data-confirm-title="{{ __('mail.danger.confirm_title') }}" data-confirm-label="{{ __('mail.danger.label') }}" data-confirm-danger="true">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-danger">{{ __('ops.actions.delete') }}</button>
+            </form>
+        </section>
     @endif
 @endsection

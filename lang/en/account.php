@@ -20,6 +20,8 @@ return [
     'save_profile' => 'Save profile',
     'change_password' => 'Change password',
     'upload_photo' => 'Upload photo',
+    'choose_photo' => 'Choose photo',
+    'no_photo_chosen' => 'No photo chosen',
     'remove_photo' => 'Remove photo',
     'photo_hint' => 'JPG, PNG or WebP. Max 2 MB.',
     'language' => 'Language',

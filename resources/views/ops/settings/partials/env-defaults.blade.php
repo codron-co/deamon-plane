@@ -4,7 +4,9 @@
     data-settings-section
     data-settings-haystack="{{ \App\Support\Ops\SettingsJump::haystackFor('env', $envKeyHaystack ?? '') }}"
 >
-    <h2 id="env-defaults-heading">{{ __('settings.env.title') }}</h2>
+    <details class="settings-fold" data-settings-fold="env-defaults-heading" @if ($errors->any()) open @endif>
+    <summary><h2 id="env-defaults-heading">{{ __('settings.env.title') }}</h2><span class="site-disclosure-icon" aria-hidden="true"></span></summary>
+    <div class="settings-fold-body">
     <p class="field-hint">{{ __('settings.env.lede') }}</p>
     <p class="field-hint">{{ __('settings.env.search_hint') }}</p>
 
@@ -110,11 +112,13 @@
             </div>
             <p class="field-hint env-defaults-search-empty" data-env-search-empty hidden>{{ __('settings.env.search_empty') }}</p>
 
-            <div class="env-defaults-developer">
-                <h3>{{ __('settings.env.developer') }}</h3>
+            <details class="env-defaults-developer">
+                <summary>{{ __('settings.env.developer') }}</summary>
                 <p class="field-hint">{{ __('settings.env.developer_hint') }}</p>
                 <pre class="env-defaults-dump" tabindex="0">{{ $dump }}</pre>
-            </div>
+            </details>
         </section>
     @endforeach
+    </div>
+    </details>
 </section>

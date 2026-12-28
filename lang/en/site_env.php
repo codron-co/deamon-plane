@@ -18,6 +18,7 @@ return [
     'empty_value' => '(empty)',
     'not_set' => '—',
     'expected' => 'Expected: :value',
+    'list' => 'Keys (:count)',
     'columns' => [
         'key' => 'Key',
         'status' => 'Status',

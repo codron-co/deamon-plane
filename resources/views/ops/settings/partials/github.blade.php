@@ -9,7 +9,9 @@
     data-settings-section
     data-settings-haystack="{{ \App\Support\Ops\SettingsJump::haystackFor('deamon_git') }}"
 >
-    <h2 id="deamon-git-heading">{{ __('settings.deamon_git.title') }}</h2>
+    <details class="settings-fold" data-settings-fold="deamon-git-heading" @if ($errors->any()) open @endif>
+    <summary><h2 id="deamon-git-heading">{{ __('settings.deamon_git.title') }}</h2><span class="site-disclosure-icon" aria-hidden="true"></span></summary>
+    <div class="settings-fold-body">
     <p class="field-hint">{{ __('settings.deamon_git.lede') }}</p>
 
     <div class="ops-form settings-form">
@@ -90,6 +92,8 @@
             </details>
         @endif
     </div>
+    </div>
+    </details>
 </section>
 
 <section
@@ -98,7 +102,9 @@
     data-settings-section
     data-settings-haystack="{{ \App\Support\Ops\SettingsJump::haystackFor('github') }}"
 >
-    <h2 id="github-connection-heading">{{ __('settings.github.title') }}</h2>
+    <details class="settings-fold" data-settings-fold="github-connection-heading" @if ($errors->any()) open @endif>
+    <summary><h2 id="github-connection-heading">{{ __('settings.github.title') }}</h2><span class="site-disclosure-icon" aria-hidden="true"></span></summary>
+    <div class="settings-fold-body">
     <p class="field-hint">{{ __('settings.github.pointer') }}</p>
 
     <div class="ops-form settings-form">
@@ -111,4 +117,6 @@
             <a class="btn btn-secondary" href="{{ route('ops.themes') }}">{{ __('settings.github.open_themes') }}</a>
         </div>
     </div>
+    </div>
+    </details>
 </section>

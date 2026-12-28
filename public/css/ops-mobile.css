@@ -1,0 +1,1806 @@
+/*
+ * Small screens, loaded last. Everything here is either inside a max-width query or
+ * scoped to .is-cards, which public/js/ops-mobile.js sets only where a table does
+ * not fit (docs/modules/ops-mobile.md).
+ */
+
+/* ------------------------------------------------------------ scrollers */
+
+/* Positioned, so visually hidden header text scrolls with the table and cannot widen the page. */
+.sites-table-wrap,
+.ops-table-wrap {
+    position: relative;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+[data-more] {
+    --fade: 28px;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent 100%);
+}
+
+[data-more~="start"] { --fade-start: var(--fade); }
+[data-more~="end"] { --fade-end: var(--fade); }
+
+/* ---------------------------------------------------------- table cards */
+
+.has-cards {
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+}
+
+.ops-table.is-cards,
+.ops-table.is-cards > tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+/* Sorting and "select all" stay reachable as a strip; plain column names move into the cards. */
+.ops-table.is-cards > thead {
+    display: block;
+}
+
+.ops-table.is-cards > thead > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    height: auto;
+}
+
+.ops-table.is-cards > thead th {
+    display: none;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.ops-table.is-cards > thead th:is(.ops-check-col, .ops-th-sortable) {
+    display: block;
+}
+
+.ops-table.is-cards > thead > tr:has(> :is(.ops-check-col, .ops-th-sortable)) {
+    min-height: 44px;
+    padding: 6px 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+/* In the strip the "select all" box stands alone, so its name is shown. */
+.ops-table.is-cards > thead .ops-check-col label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+}
+
+.ops-table.is-cards > thead .ops-check-col input {
+    order: -1;
+}
+
+.ops-table.is-cards > thead .ops-check-col .visually-hidden {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip: auto;
+    clip-path: none;
+    font-size: 14px;
+    font-weight: 400;
+    white-space: normal;
+}
+
+.ops-table.is-cards > tbody > tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px 16px;
+    height: auto;
+    min-width: 0;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+.ops-table.is-cards > tbody > tr[hidden] {
+    display: none;
+}
+
+.ops-table.is-cards > tbody > tr:last-child {
+    border-bottom: 0;
+}
+
+.ops-table.is-cards > tbody > tr > td {
+    display: block;
+    flex: 1 1 calc(50% - 8px);
+    order: 3;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-align: left;
+    white-space: normal;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.ops-table.is-cards > tbody > tr > td:is([data-cell="title"], [data-cell="status"], [data-cell="check"], [data-cell="actions"])::before {
+    content: none;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="check"] {
+    order: 0;
+    flex: 0 0 auto;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="title"] {
+    order: 1;
+    flex: 1 1 calc(100% - 170px);
+    font-weight: 500;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="title"] .muted {
+    font-weight: 400;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="status"] {
+    order: 2;
+    flex: 0 1 auto;
+    margin-left: auto;
+}
+
+.ops-table.is-cards > tbody > tr > td:is([data-cell="field"], [data-cell="note"], .is-wide) {
+    flex-basis: 100%;
+}
+
+.ops-table.is-cards > tbody > tr > td:is([data-cell="empty"], [data-cell="repeat"], .is-secondary) {
+    display: none;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="actions"] {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    order: 5;
+}
+
+.ops-table.is-cards > tbody > tr > td[data-cell="actions"] > :is(form, details, div) {
+    margin: 0;
+}
+
+/* ---------------------------------------------------------- phone only */
+
+@media (max-width: 767px) {
+    .ops-content {
+        padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+
+    /* Keyboard shortcuts have nothing to do on a phone. */
+    .ops-shortcuts-trigger {
+        display: none;
+    }
+
+    /* Forms never push the page wider than the screen. */
+    .ops-form,
+    .ops-form-stack,
+    .ops-form-section,
+    .site-operations-main,
+    .ops-app-health-issues {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    :is(.ops-form, .ops-form-stack, .ops-form-section, .site-operations-main, .ops-avatar-row) > * {
+        min-width: 0;
+    }
+
+    :is(input, select, textarea, .ops-select, .ops-select-trigger) {
+        max-width: 100%;
+    }
+
+    /* Fingers need 40px; dense tags inside a card keep their size but not their gap. */
+    :is(.btn, .field-input:not(textarea), .ops-select-trigger, .plane-segment-item, .ops-icon-btn) {
+        min-height: 40px;
+    }
+
+    .ops-icon-btn {
+        min-width: 40px;
+    }
+
+    /* !important: the shared layer sets the height through a long :not() chain. */
+    :is(input:not([type="checkbox"], [type="radio"]), select):is(.field-input, .ops-search input) {
+        height: auto !important;
+        min-height: 40px !important;
+    }
+
+    .field-check,
+    .ops-content summary {
+        min-height: 40px;
+    }
+
+    .ops-hint,
+    .site-hint {
+        position: relative;
+    }
+
+    :is(.ops-hint, .site-hint)::after {
+        position: absolute;
+        inset: -11px;
+        content: "";
+    }
+
+    /* Tabs stay on one line and scroll. */
+    .site-section-nav {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .site-section-nav::-webkit-scrollbar {
+        display: none;
+    }
+
+    .site-section-nav > * {
+        flex: 0 0 auto;
+    }
+
+    .site-section-nav > a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    /* Rows of a name and buttons break into two lines instead of leaving the card. */
+    .ops-app-health-issues li,
+    .ops-copy-row,
+    [data-diagnosis-fixes],
+    .ops-ns-row,
+    .fleet-attention-head,
+    .site-domain-row {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+
+    .ops-app-health-issues li > span {
+        flex: 1 1 100%;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .site-name-row > div {
+        min-width: 0;
+    }
+
+    .site-hero-meta {
+        flex-wrap: wrap;
+        max-width: 100%;
+    }
+
+    :is(.branch-chip, .version-chip, .status-chip) {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* The page title right below already names the current page. */
+    .ops-breadcrumbs > :last-child:not(a),
+    .ops-breadcrumbs > [aria-hidden]:nth-last-child(2) {
+        display: none;
+    }
+
+    /* A stacked card must not reserve its row width as height. */
+    :is(.site-next-action, .ops-next-action) > div {
+        flex: 0 0 auto;
+        max-width: 100%;
+    }
+
+    /* Site header: identity on top, copy buttons in one scrolling line. */
+    .site-hero-main {
+        align-items: flex-start;
+        width: 100%;
+    }
+
+    .site-identity-copy {
+        flex: 1 1 0;
+    }
+
+    .site-id-pills {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .site-id-pills > * {
+        flex: 0 0 auto;
+    }
+
+    .site-section-nav + .site-section,
+    .site-section-nav + * > .site-section:first-child {
+        padding-top: 0;
+    }
+
+    .plane-more,
+    .shell-header :is(.shell-sidebar-trigger, .shell-topnav__trigger, .shell-header__icon-btn, .shell-profile__trigger, .shell-search) {
+        min-width: 40px;
+        min-height: 40px;
+    }
+
+    .shell-header .shell-sidebar-trigger {
+        transform: none;
+    }
+
+    .shell-header .shell-profile__trigger {
+        align-items: center;
+        justify-content: center;
+    }
+
+    .ops-action-popover {
+        max-width: calc(100vw - 16px);
+        max-height: calc(100dvh - 24px);
+        overflow-y: auto;
+        overflow-wrap: anywhere;
+    }
+
+    .ops-menu-button {
+        min-height: 40px;
+    }
+
+    /* Search results: the match on its own line, where it belongs under it. */
+    .ops-palette-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+    }
+
+    .ops-palette-item > span {
+        max-width: 100%;
+        margin-left: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .ops-palette-foot {
+        display: none;
+    }
+
+    /* Sort chips stay on one line. */
+    .plane-workspace[data-sites-view] .ops-table thead tr {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table thead th {
+        flex: 0 0 auto;
+    }
+
+    /* Site list: three facts per line. */
+    .plane-workspace[data-sites-view] .ops-table tbody tr {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 10px 12px;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td {
+        grid-column: span 2;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td:is([data-col="repo_branch"], [data-col="theme"]) {
+        grid-column: span 3;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td[data-label]::before {
+        margin-bottom: 3px;
+        font-weight: 400;
+    }
+
+    /* Short facts share a line. */
+    .site-metric-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Background tasks: a bar at the bottom until it is opened. */
+    .ops-jobs {
+        right: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        left: 12px;
+        width: auto;
+    }
+
+    .ops-jobs-header {
+        min-height: 48px;
+    }
+
+    .ops-jobs.is-collapsed .ops-jobs-filter {
+        display: none;
+    }
+
+    .ops-jobs-summary {
+        min-height: 40px;
+        overflow: hidden;
+    }
+
+    .ops-jobs-queue {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ops-jobs-list {
+        max-height: 50dvh;
+    }
+}
+
+/* A chip with a long value ends in an ellipsis instead of widening its card. */
+@media (max-width: 1024px) {
+    :is(.field, dd, li, summary) .status-chip {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .site-packages-name .site-name {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 1023px) {
+    /* One bar at the bottom at a time: the selection comes first. */
+    body:has(:is([data-ops-bulk-actions]:not([hidden]), .ops-content [data-ops-action-menu][open])) .ops-jobs {
+        display: none;
+    }
+
+    /* A long title keeps its width; the actions go under it. */
+    .ops-page-header {
+        flex-wrap: wrap;
+    }
+
+    .ops-action-popover.ops-columns-popover {
+        min-width: 17rem;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+    .ops-page-header > .ui-page-header-copy {
+        flex: 1 1 320px;
+        max-width: 100%;
+    }
+
+    .ops-jobs {
+        right: 16px;
+        left: auto;
+        width: 360px;
+    }
+}
+
+/* ========== Sites, deployments, rollouts, domains, activity ========== */
+
+/* Sites, deployments, rollouts, domains, activity and fleet on small screens. Loads last. */
+
+/* ------------------------------------------------- closed parts of a card */
+.site-disclosure {
+    margin-top: 14px;
+}
+
+.site-disclosure > :not(summary) {
+    margin: 0 16px 16px;
+}
+
+.site-disclosure[open]:has(> :is(form, pre):last-child) {
+    padding-bottom: 16px;
+}
+
+.site-disclosure[open] > :is(form, pre):last-child {
+    margin-bottom: 0;
+}
+
+.site-disclosure > :is(.sites-table-wrap, .ops-table-wrap) {
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.site-technical-card summary > span:first-child:has(> .site-hint) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ops-form > .site-disclosure {
+    margin-block: 14px;
+}
+
+.site-mail-domains {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.deployments-col-trigger .site-name {
+    font-weight: inherit;
+}
+
+/* The branch has its own column; only a card shows it in the title. */
+.ops-table:not(.is-cards) .rollout-card-branch,
+.ops-table.is-cards .ops-card-repeat {
+    display: none;
+}
+
+/* A long address wraps instead of pushing the actions out of the card. */
+#admins .ops-table:not(.is-cards) td.is-wide {
+    overflow-wrap: anywhere;
+}
+
+/* A set filter: name, value and its remove button on one line. */
+.ops-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    max-width: 100%;
+    padding: 2px 4px 2px 10px;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    font-size: 12px;
+}
+
+.ops-filter-chip-value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------- site form */
+.site-form-tags .site-form-tag {
+    flex: 0 0 auto;
+}
+
+/* --------------------------------------------------- tablet and phone */
+@media (max-width: 1024px) {
+    .ops-form-stack .site-form-tags {
+        flex-flow: row wrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 4px 16px;
+    }
+
+    /* A closed part is one line, not a card with an empty half. */
+    .ops-form-stack > details.coolify-advanced.ops-form-section:not([open]) {
+        display: block;
+        margin: 0;
+        padding-block: 4px;
+    }
+
+    [data-site-panel] .ops-form > .field-check + .field-check {
+        margin-top: -12px;
+    }
+
+    [data-site-form] .field > .status-chip {
+        align-self: flex-start;
+        justify-self: start;
+        width: fit-content;
+        margin: 0;
+    }
+
+    /* The same identifiers are under Infrastructure > Technical identifiers. */
+    .site-id-pills {
+        display: none;
+    }
+
+    [data-site-panel].site-section + .site-section {
+        padding-top: 0;
+    }
+
+    .site-theme-section > .sites-table-wrap,
+    :is([data-site-panel], .ops-content:has([data-deployment-facts])) .site-metric-grid + .site-card,
+    [data-site-panel] > .site-card + .site-card,
+    [data-site-panel] div:not([class]) > .site-operation + .site-operation {
+        margin-top: 16px;
+    }
+
+    /* The last of an odd number of facts takes the free half. */
+    :is([data-site-panel], .ops-content:has([data-deployment-facts])) .site-metric-grid > .site-metric:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    :is([data-site-panel], .ops-content:has([data-deployment-facts])) .site-next-action > div {
+        flex: 0 1 auto;
+        max-width: 100%;
+    }
+
+    :is([data-site-panel], .ops-content:has([data-deployment-facts])) .site-card.site-next-action:has(> div:first-child) {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    :is([data-site-panel], .ops-content:has([data-deployment-facts])) .site-next-action > .ops-copy-row {
+        justify-content: flex-start;
+    }
+
+    :is([data-site-panel], .ops-content:has([data-deployment-facts])) .ops-copy-row,
+    .site-domain-row,
+    [data-diagnosis-fixes] {
+        flex-wrap: wrap;
+    }
+
+    [data-diagnosis-fixes] {
+        justify-content: flex-start;
+        gap: 8px;
+    }
+
+    [data-diagnosis-fixes] > .ops-copy-row-label {
+        flex: 1 0 100%;
+    }
+
+    /* Plain facts of a site: short ones share a line. */
+    [data-site-panel] .site-operation > .site-technical-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 12px 0 0;
+    }
+
+    [data-site-panel] .site-operation > .site-technical-list > :last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    /* A deployment keeps its words whole: the table grows, and turns into cards when it must. */
+    .deployments-table {
+        table-layout: auto;
+    }
+
+    .deployments-table.is-cards .deployments-error-clip {
+        white-space: normal;
+    }
+
+    .rollout-deployment-link {
+        white-space: nowrap;
+    }
+
+    .platform-mail-toggle input {
+        display: block;
+    }
+
+    /* Title, chips and buttons of a card share the line while they fit. */
+    :is([data-site-panel], .ops-content:has([data-deployment-facts])) .site-card .site-card-head {
+        flex-flow: row wrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 8px;
+    }
+
+    :is([data-site-panel], .ops-content:has([data-deployment-facts])) .site-card .site-card-head > :is(form, .form-actions, .btn, .ops-icon-btn):last-child {
+        margin-left: auto;
+    }
+
+    [data-site-panel] .site-fact-list.is-compact > div {
+        grid-template-columns: minmax(110px, .45fr) minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    /* One host: address, role, redirect, buttons, each on its line. */
+    [data-domain-list] .ops-ns-row {
+        padding: 8px 12px;
+    }
+
+    [data-domain-list] .ops-ns-row > .ops-host-copy,
+    [data-domain-list] .ops-ns-row > .site-domain-redirect {
+        flex: 1 1 100%;
+        justify-content: space-between;
+    }
+
+    [data-domain-list] .site-domain-redirect-text {
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    [data-cloudflare-ns-list] .ops-ns-row {
+        justify-content: space-between;
+    }
+
+    .ops-table[data-comail-domains].is-cards > tbody > tr > td[data-cell="note"] {
+        flex-basis: calc(50% - 8px);
+    }
+
+    /* Domains: host on its line, then site, role and state without labels. */
+    .ops-table.domains-table.is-cards > tbody > tr {
+        gap: 6px 10px;
+        align-items: center;
+    }
+
+    .ops-table.domains-table.is-cards > tbody > tr > td[data-cell="title"] {
+        flex-basis: calc(100% - 40px);
+    }
+
+    .domains-table.is-cards .ops-host-copy {
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .ops-table.domains-table.is-cards > tbody > tr > td[data-cell="meta"] {
+        order: 2;
+        flex: 0 0 auto;
+    }
+
+    .ops-table.domains-table.is-cards > tbody > tr > td[data-cell="title"] + td[data-cell="meta"] {
+        flex: 1 1 130px;
+    }
+
+    .ops-table.domains-table.is-cards > tbody > tr > td[data-cell="status"] {
+        flex: 0 0 auto;
+        margin-left: 0;
+    }
+
+    .ops-table.domains-table.is-cards > tbody > tr > td[data-cell="actions"]:not(:has(> form:not(.ops-card-repeat))),
+    .ops-table:is(.domains-table, .activity-table).is-cards > tbody > tr > td[data-label]::before {
+        display: none;
+    }
+
+    /* A deployment is a title and one line of facts. */
+    .ops-table.deployments-table.is-cards > tbody > tr > td:not([data-cell="title"], [data-cell="status"], [data-cell="note"]) {
+        flex: 0 0 auto;
+    }
+
+    .ops-table.deployments-table.is-cards > tbody > tr {
+        gap: 8px 12px;
+    }
+
+    .ops-table.deployments-table.is-cards > tbody > tr > td[data-cell="title"] {
+        flex-basis: calc(100% - 106px);
+        max-width: calc(100% - 106px);
+    }
+
+    .ops-table.rollouts-table.is-cards > tbody > tr > td[data-cell="meta"]:not(.is-wide) {
+        flex: 0 1 auto;
+    }
+
+    .ops-table.rollouts-table.is-cards > tbody > tr {
+        gap: 8px 12px;
+    }
+
+    /* Rows inside a card already have its padding. */
+    [data-site-panel] :is(.site-card, .site-mail-requests) > .sites-table-wrap > .ops-table.is-cards > tbody > tr {
+        padding-inline: 0;
+    }
+
+    /* Activity: what happened, then who and when on one line. */
+    .ops-table.activity-table.is-cards > tbody > tr {
+        gap: 8px 12px;
+    }
+
+    .ops-table.activity-table.is-cards > tbody > tr > td[data-cell="meta"] {
+        flex: 0 1 auto;
+    }
+
+    .activity-table.is-cards > thead .ops-sort-link {
+        padding-left: 0;
+    }
+
+    /* The state and its link sit where every other card has its state. */
+    .ops-table.is-cards > tbody > tr > td.rollout-state {
+        order: 2;
+        flex: 0 1 auto;
+        margin-left: auto;
+    }
+
+    .ops-table.is-cards > tbody > tr > td.rollout-state::before {
+        content: none;
+    }
+
+    .deployment-site-name {
+        display: none;
+    }
+
+    [data-diagnosis-fixes] + h4 {
+        margin-top: 20px;
+    }
+
+    #site-env .site-operation-line > .ops-inline-form {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 8px;
+    }
+
+    /* Edit and delete of one key side by side; the open form gets the line. */
+    .ops-table[data-env-table].is-cards > tbody > tr > td.ops-table-actions {
+        display: flex;
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .ops-table[data-env-table].is-cards > tbody > tr > td.ops-table-actions::before {
+        content: none;
+    }
+
+    [data-env-table].is-cards .site-env-edit[open] {
+        flex: 1 1 100%;
+    }
+
+    [data-domain-list] .ops-ns-row > .site-domain-redirect {
+        margin-left: 0;
+    }
+}
+
+/* The header is a column here: a row width must not become its height. */
+@media (max-width: 639px) {
+    .ops-page-header > .ui-page-header-copy {
+        flex: 0 1 auto;
+    }
+}
+
+/* Sites as a table on a tablet: the name stays in view while the rest scrolls. */
+@media (min-width: 761px) and (max-width: 1024px) {
+    .plane-workspace[data-sites-view]:not([data-sites-view="cards"]) .ops-table :is(td[data-col="select"], th.ops-check-col) {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        background: var(--card);
+    }
+
+    .plane-workspace[data-sites-view]:not([data-sites-view="cards"]) .ops-table :is(td[data-col="site"], th.ops-check-col + th) {
+        position: sticky;
+        left: 40px;
+        z-index: 2;
+        min-width: 210px;
+        max-width: 230px;
+        background: var(--card);
+        box-shadow: inset -1px 0 var(--border);
+    }
+}
+
+/* ------------------------------------------------------------- phone */
+@media (max-width: 760px) {
+    :is([data-site-panel], .ops-content:has([data-deployment-facts])) .site-next-action h3 {
+        margin-top: 0;
+    }
+
+    /* A dot next to words that already say the state only takes their room. */
+    :is([data-site-panel], .ops-content:has([data-deployment-facts])) .site-metric > .site-metric-icon {
+        display: none;
+    }
+
+    [data-deployment-facts] :is(strong, small) {
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .fleet-attention-list li > .status-chip {
+        flex: 0 0 auto;
+        overflow: visible;
+    }
+
+    /* Sites: name and menu, the four states, then one line per fact. */
+    .plane-workspace[data-sites-view] .ops-table tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td {
+        flex: 0 0 auto;
+        max-width: 100%;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td[data-col="site"] {
+        flex: 1 1 100%;
+        padding-right: 68px;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td:is([data-col="repo_branch"], [data-col="theme"], [data-col="last_deploy"]) {
+        display: flex;
+        flex: 1 1 100%;
+        align-items: baseline;
+        gap: 10px;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td:is([data-col="repo_branch"], [data-col="theme"], [data-col="last_deploy"])[data-label]::before {
+        flex: 0 0 70px;
+        margin: 0;
+    }
+
+    /* An old check says "old"; its age is on the site page. */
+    .plane-workspace[data-sites-view] td:is([data-col="publish"], [data-col="live"]) .ops-freshness.is-stale .ops-freshness-age {
+        display: none;
+    }
+
+    .plane-workspace[data-sites-view] td[data-col="theme"] .plane-theme {
+        position: relative;
+        display: block;
+        min-width: 0;
+        max-width: 100%;
+        padding-right: 14px;
+        line-height: 22px;
+        white-space: normal;
+    }
+
+    .plane-workspace[data-sites-view] td[data-col="theme"] .plane-theme > svg {
+        display: inline-block;
+        vertical-align: middle;
+    }
+
+    .plane-workspace[data-sites-view] td[data-col="theme"] .plane-theme-update {
+        position: absolute;
+        top: 8px;
+        right: 3px;
+    }
+
+    .plane-workspace[data-sites-view] td[data-col="theme"] .plane-theme-version {
+        margin: 0;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+    .plane-workspace[data-sites-view] .plane-ref-version {
+        max-width: none;
+        overflow: visible;
+    }
+
+    .plane-workspace[data-sites-view] .plane-deploy-cell {
+        display: flex;
+        flex-flow: row wrap;
+        align-items: center;
+        gap: 4px 8px;
+        min-width: 0;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td[data-col="select"] {
+        top: 18px;
+    }
+
+    /* The menu belongs to the name; only a repair button keeps a line of its own. */
+    .plane-workspace[data-sites-view] .ops-table tbody td[data-col="actions"] {
+        flex: 1 1 100%;
+        justify-content: flex-start;
+        padding: 0;
+        border: 0;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td[data-col="actions"]:not(:has([data-row-fix-menu])) {
+        position: absolute;
+        height: 0;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td[data-col="actions"] > .plane-row-menu {
+        position: absolute;
+        top: 6px;
+        right: 38px;
+    }
+
+    .plane-workspace[data-sites-view] .ops-table tbody td[data-col="actions"]:not(:has([data-row-fix-menu])) {
+        top: 0;
+        right: 0;
+    }
+
+    #admins .ops-table.is-cards td.is-wide::before {
+        content: none;
+    }
+
+    .ops-host-copy {
+        max-width: 100%;
+    }
+
+    .ops-host-copy code {
+        overflow-wrap: anywhere;
+    }
+
+    /* The whole hash is one tap away on the copy button. */
+    .rollout-sha {
+        display: inline-block;
+        max-width: calc(100% - 48px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+    .activity-filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .activity-filters > .ops-search {
+        grid-column: 1 / -1;
+        max-width: none;
+    }
+
+    .activity-filters > :is(select, .ops-select, .ops-filter) {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .activity-filters > .btn {
+        justify-self: start;
+    }
+}
+
+/* ========== Themes, infrastructure, mail, billing ========== */
+
+/*
+ * Themes, Coolify, Cloudflare, databases, mail and billing pages.
+ * Rules outside a media query fix a defect that every width shares.
+ */
+
+/* ----------------------------------------------------------- any width */
+
+/* The branch gives way before the version does. */
+.themes-table .plane-ref-branch {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.themes-table .plane-ref-branch > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.themes-table .plane-ref-branch > svg,
+.themes-table .plane-ref-version {
+    flex: 0 0 auto;
+}
+
+.themes-table .plane-ref {
+    max-width: 260px;
+}
+
+.theme-git-pat > .field-hint {
+    margin: 0 0 16px;
+}
+
+.site-operations-main.is-padded > .ops-panel {
+    padding: 16px;
+}
+
+.site-next-action:not(:has(> div:first-child)) > :is(.btn, form) {
+    margin-top: 12px;
+}
+
+.site-overview-grid + .site-technical-card {
+    margin-top: 16px;
+}
+
+.danger-zone > h2 + form {
+    margin-top: 12px;
+}
+
+.billing-order-notes {
+    margin: 24px 0 8px;
+}
+
+/* Only CoMail has these fields; one with an error stays in sight. */
+form:has(#mail-provider option[value="hostinger"]:checked) [data-mail-provider-fields="mailcow"]:not(:has(.field-error)) {
+    display: none;
+}
+
+.ops-dns-item,
+.db-slow-rest,
+.mc-jump {
+    display: none;
+}
+
+/* ------------------------------------------------------ tablet, phone */
+
+@media (max-width: 1100px) {
+    .mc-jump {
+        display: inline-block;
+        margin-bottom: 12px;
+        color: var(--muted-foreground);
+        font-size: 14px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .mc-side {
+        scroll-margin-top: 84px;
+    }
+}
+
+@media (max-width: 1024px) {
+    .mail-server-tested {
+        white-space: nowrap;
+    }
+
+    /* A long branch name ends in an ellipsis instead of widening the page. */
+    .site-card-head > div,
+    .site-hero-meta,
+    .site-card-head .branch-version {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .site-card-head .branch-version {
+        flex: 0 1 auto;
+        margin-left: 0;
+    }
+
+    :is(.site-hero-meta, .branch-version) > .branch-chip {
+        display: block;
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* Slow queries: the newest ten, the rest on request. */
+    .db-slow-rest:not([open]) {
+        display: block;
+        margin-top: 8px;
+    }
+
+    .db-slow-rest > summary {
+        padding: 10px 0;
+        color: var(--muted-foreground);
+        font-size: 14px;
+        cursor: pointer;
+    }
+
+    .sites-table-wrap:has(+ .db-slow-rest:not([open])) tbody tr:nth-child(n + 11) {
+        display: none;
+    }
+
+    .is-cards .db-slow-sql details:not([open]) > summary > code {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    .is-cards .db-slow-sql summary {
+        list-style: none;
+        cursor: pointer;
+    }
+
+    .is-cards .db-slow-sql summary::-webkit-details-marker {
+        display: none;
+    }
+
+    /* Inventory rows: the switch shares the line with the row's one fact. */
+    .coolify-allowlist.is-cards > tbody > tr > td[data-cell="actions"] {
+        flex: 0 0 auto;
+        margin-left: auto;
+    }
+
+    .coolify-allowlist.is-cards > tbody > tr > td[data-cell="meta"] {
+        flex: 1 1 calc(100% - 120px);
+    }
+
+    .themes-table.is-cards .plane-ref {
+        max-width: 100%;
+    }
+
+    .is-cards > tbody > tr > td:is([data-hits-day], [data-hits-week]) {
+        order: 2;
+    }
+}
+
+@media (max-width: 900px) {
+    /* A DNS record is one line until it is opened. */
+    .ops-dns-item {
+        display: block;
+    }
+
+    .ops-dns-item > summary {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        cursor: pointer;
+        list-style: none;
+    }
+
+    .ops-dns-item > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .ops-dns-type {
+        flex: 0 0 52px;
+        color: var(--muted-foreground);
+        font-size: 12px;
+    }
+
+    .ops-dns-copy {
+        display: grid;
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .ops-dns-copy > * {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .ops-dns-copy strong {
+        font-weight: 500;
+    }
+
+    .ops-dns-copy small {
+        color: var(--muted-foreground);
+        font-size: 12px;
+    }
+
+    .ops-dns-item:not([open]) + .ops-dns-row {
+        display: none;
+    }
+
+    .ops-dns-item + .ops-dns-row {
+        position: relative;
+        margin-top: 12px;
+    }
+
+    .ops-dns-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ops-dns-fields > .field:nth-child(3) {
+        grid-column: 1 / -1;
+    }
+
+    /* Save on the left, delete at the far end of the same line. */
+    .ops-dns-row > form:last-child:not(:first-child) {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+    }
+}
+
+@media (max-width: 767px) {
+    /* The icon buttons of a side card stay at the right end. */
+    .ops-content .mc-side .site-card .site-card-head {
+        justify-content: space-between;
+    }
+
+    /* The whole closed line is the target, without a gap under it. */
+    .coolify-advanced {
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+
+    .coolify-advanced > summary {
+        padding: 12px 0;
+    }
+
+    .coolify-advanced[open] {
+        padding-bottom: 12px;
+    }
+
+    .coolify-advanced[open] > summary {
+        margin-bottom: 0;
+    }
+
+    /* The tabs right above already part the panels. */
+    .site-section + .site-section[data-site-panel] {
+        padding-top: 0;
+    }
+
+    .ops-content .ops-list-toolbar .ops-search {
+        max-width: none;
+    }
+
+    /* Two tiles per line leave ~90px for the value: wrap it, do not cut it. */
+    .site-metric :is(strong, small) {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    [data-billing-provider] > .site-card-head {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .billing-order-line > form:has(.btn-danger) {
+        margin-left: auto;
+    }
+
+    .mc-line .mc-domain,
+    .mc-line > :first-child {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .mc-line .status-chip {
+        flex: none;
+    }
+
+    /* The mailbox address is the point of the row; its domain must be readable. */
+    .ops-content .mail-panel .mp-box .mp-box-address {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .mc-box-row {
+        grid-template-columns: minmax(0, 1fr) 40px;
+    }
+
+    .mc-box-row > .mc-box-domain {
+        grid-row: 2;
+        grid-column: 1 / -1;
+        max-width: none;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .mc-box-row > .mc-box-remove {
+        grid-row: 1;
+        grid-column: 2;
+    }
+
+    .mc-box-row > :is(.ops-select, .mc-box-quota) {
+        grid-row: 3;
+        grid-column: 1;
+    }
+}
+
+/* Tablet with the sidebar open: the customer table has no room for columns, so it
+   keeps the list layout it already has on a phone. */
+@media (min-width: 761px) and (max-width: 900px) {
+    .mc-table thead {
+        display: none;
+    }
+
+    .mc-table,
+    .mc-table tbody {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .mc-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 10px 12px;
+        align-items: center;
+        height: auto;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .mc-table tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .mc-table tbody td {
+        display: block;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        white-space: normal;
+    }
+
+    .mc-table .mc-cell-domain,
+    .mc-table .mc-cell-package,
+    .mc-table .mc-cell-boxes.is-unmeasured {
+        display: none;
+    }
+
+    .mc-table .mc-cell-name {
+        order: 1;
+    }
+
+    .mc-table .mc-cell-dns {
+        order: 2;
+        justify-self: end;
+    }
+
+    .mc-table .mc-cell-storage {
+        order: 3;
+    }
+
+    .mc-table .mc-cell-boxes {
+        order: 4;
+        justify-self: end;
+        color: var(--muted-foreground);
+        font-size: 12px;
+    }
+
+    .mc-table .mc-only-small {
+        display: inline;
+    }
+
+    .mc-table .mc-not-small {
+        display: none;
+    }
+}
+
+/* ========== Settings, packages, orders, integrations, account ========== */
+
+/* Settings, account, packages, orders, market, platform mail and SEO on small screens. Loads last. */
+
+/* ---------------------------------------------------- sections that open */
+.settings-fold > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.settings-fold > summary::-webkit-details-marker {
+    display: none;
+}
+
+.settings-fold > summary > :is(h2, h3) {
+    margin: 0;
+}
+
+.settings-fold[open] > summary > .site-disclosure-icon {
+    transform: rotate(225deg);
+}
+
+.settings-panel:has(> .settings-fold) {
+    margin-bottom: 12px;
+    padding: 0;
+}
+
+.settings-panel > .settings-fold > summary {
+    padding: 16px;
+}
+
+.settings-fold-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 0 16px 16px;
+}
+
+.settings-fold-body > * {
+    margin: 0;
+}
+
+.settings-fold-body > .field-hint:first-child {
+    margin-top: -8px;
+}
+
+.settings-fold-body .env-defaults-table-wrap {
+    margin-top: 16px;
+}
+
+.settings-fold > .market-texts {
+    margin-top: 14px;
+}
+
+.env-defaults-developer > summary {
+    width: fit-content;
+    color: var(--foreground);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.site-package-group {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+}
+
+.site-package-group > summary {
+    margin-bottom: 8px;
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.site-package-group > summary > .muted {
+    margin-left: 4px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.site-package-group > .field-check + .field-check {
+    margin-top: 8px;
+}
+
+/* ---------------------------------------------------------- small parts */
+.ops-file-pick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    position: relative;
+}
+
+.ops-file-pick > .field-hint {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.ops-file-pick > input:focus-visible + .btn {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+.site-order-time {
+    white-space: nowrap;
+}
+
+.form-card-copy {
+    display: grid;
+    gap: 14px;
+}
+
+.platform-mail-options {
+    display: flex;
+    gap: 8px;
+}
+
+.ops-form + .field-hint,
+.env-defaults-source > .form-actions,
+.site-card > h2 + .ops-table-wrap {
+    margin-top: 12px;
+}
+
+.site-card > legend.field-label,
+.site-card fieldset > legend.field-label {
+    margin-bottom: 8px;
+}
+
+.ops-form-stack + .ops-form-stack,
+.site-note + .ops-alert {
+    margin-top: 16px;
+}
+
+a.market-fact-link,
+.market-note a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* --------------------------------------------------- tablet and phone */
+@media (max-width: 1024px) {
+    /* A long address keeps its copy button beside it. */
+    .form-card-copy dd {
+        flex-wrap: nowrap;
+        justify-content: space-between;
+    }
+
+    .form-card-copy dd > code {
+        min-width: 0;
+    }
+
+    .form-card-copy dd > .ops-copy-btn {
+        flex: none;
+    }
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+    /* The text and the choices need the width more than the scope. */
+    .ops-table:has(.platform-mail-options) .is-secondary,
+    .ops-table:has(.platform-mail-options) th:nth-child(2) {
+        display: none;
+    }
+
+    .platform-mail-options {
+        flex-direction: column;
+        min-width: 150px;
+    }
+
+    /* Eight columns of figures: name on top, figures under it. */
+    .seo-pro-usage > .ops-table,
+    .seo-pro-usage > .ops-table > :is(tbody, tfoot) {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .seo-pro-usage > .ops-table > thead {
+        display: none;
+    }
+
+    .seo-pro-usage > .ops-table > :is(tbody, tfoot) > tr {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px 16px;
+        height: auto;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .seo-pro-usage > .ops-table > tfoot > tr {
+        border-bottom: 0;
+    }
+
+    .seo-pro-usage > .ops-table > :is(tbody, tfoot) > tr > :is(th, td) {
+        height: auto;
+        padding: 0;
+        border: 0;
+        white-space: normal;
+        text-align: left;
+    }
+
+    .seo-pro-usage > .ops-table > :is(tbody, tfoot) > tr > :first-child {
+        grid-column: 1 / -1;
+        font-weight: 500;
+    }
+
+    .seo-pro-usage > .ops-table td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 2px;
+        color: var(--muted-foreground);
+        font-size: 12px;
+        font-weight: 400;
+    }
+}
+
+@media (max-width: 768px) {
+    .ops-table:is(.site-packages-table, .market-table) > tbody > tr {
+        padding: 14px 16px;
+    }
+
+    .ops-table:is(.site-packages-table, .market-table) > tbody > tr > td {
+        height: auto;
+        padding: 0;
+    }
+
+    .ops-table:is(.site-packages-table, .market-table) > tbody > tr > td.is-blank {
+        display: none;
+    }
+
+    .site-packages-table > tbody > tr > td.site-packages-name {
+        flex-wrap: wrap;
+        gap: 4px 8px;
+        text-align: left;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .site-packages-table > tbody > tr > td.site-packages-name > .site-name {
+        min-width: 0;
+        white-space: normal;
+    }
+
+    .site-packages-table .site-packages-name .status-chip {
+        margin-left: 0;
+    }
+
+    .site-packages-table > tbody > tr > td.is-wide {
+        grid-column: 1 / -1;
+    }
+
+    /* Name and state on the first line, then short facts without a label column. */
+    .ops-table.market-table > tbody > tr {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 16px;
+    }
+
+    .ops-table.market-table > tbody > tr > td {
+        justify-content: flex-start;
+        gap: 2px 6px;
+        text-align: left;
+    }
+
+    .ops-table.market-table > tbody > tr > td.market-name {
+        grid-row: 1;
+        grid-column: 1;
+    }
+
+    .ops-table.market-table > tbody > tr > td.is-status {
+        grid-row: 1;
+        grid-column: 2;
+        align-self: start;
+        justify-self: end;
+    }
+
+    .ops-table.market-table > tbody > tr > td.is-end {
+        align-self: start;
+        justify-self: end;
+    }
+
+    .ops-table.market-table > tbody > tr > td:is(.is-status, .is-plain)::before {
+        content: none;
+    }
+
+    .ops-table.market-table > tbody > tr > td.is-wide {
+        grid-column: 1 / -1;
+    }
+
+    .package-request-table td.package-request-wanted > span {
+        justify-items: start;
+    }
+
+    .market-table > tbody > tr > td.market-publisher {
+        display: block;
+        grid-column: auto;
+    }
+
+    .market-table td.market-name > .muted {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 1;
+        line-clamp: 1;
+    }
+
+    .market-publishers .market-table > tbody > tr > td.ops-row-actions {
+        right: 0;
+    }
+}
+
+@media (max-width: 640px) {
+    .seo-pro-usage > .ops-table > :is(tbody, tfoot) > tr > :is(th, td) {
+        height: auto;
+        padding: 0;
+    }
+
+    .seo-pro-usage > .ops-table > :is(tbody, tfoot) > tr > :first-child {
+        margin-bottom: 4px;
+        font-weight: 500;
+    }
+}
+
+@media (max-width: 767px) {
+    .settings-jump-search {
+        flex-basis: 100%;
+        max-width: none;
+    }
+
+    /* The closed section titles right below say the same. */
+    .settings-jump:has(~ .settings-panel > .settings-fold) > .settings-jump-links {
+        display: none;
+    }
+
+    .settings-panel > .settings-fold > summary {
+        min-height: 52px;
+    }
+
+    .site-assistant-fleet form {
+        margin-left: 0;
+    }
+
+    .site-package-modules {
+        gap: 0;
+    }
+
+    .site-package-group {
+        border-top: 1px solid var(--border);
+    }
+
+    .site-package-group > summary {
+        margin: 0;
+        padding: 12px 0;
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    .site-package-group[open] {
+        padding-bottom: 12px;
+    }
+
+    .platform-mail-options {
+        flex-wrap: wrap;
+    }
+
+    .market-main .site-fact-list > div {
+        display: block;
+    }
+
+    .market-main .site-fact-list dd {
+        margin-top: 2px;
+        text-align: left;
+    }
+}

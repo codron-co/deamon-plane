@@ -404,10 +404,13 @@
         const caption = (text) => h('h3', { class: 'mp-caption' }, text);
         const group = (...rows) => h('div', { class: 'mp-group' }, rows);
 
+        /** A long value (an address, a record) goes under its title on a phone. */
+        const longRow = (value) => (typeof value === 'string' && value.length > 20 ? ' mp-row--long' : '');
+
         /** Row that opens something. */
         function navRow(label, onclick, extra) {
             const o = extra || {};
-            return h('button', { type: 'button', class: 'mp-row' + (o.tone ? ' mp-row--' + o.tone : ''), onclick, 'data-key': o.key, 'aria-haspopup': 'dialog' },
+            return h('button', { type: 'button', class: 'mp-row' + longRow(o.value) + (o.tone ? ' mp-row--' + o.tone : ''), onclick, 'data-key': o.key, 'aria-haspopup': 'dialog' },
                 h('span', { class: 'mp-row-main' }, h('span', { class: 'mp-row-title' }, label), o.hint ? h('span', { class: 'mp-row-hint' }, o.hint) : null),
                 o.value ? h('span', { class: 'mp-row-value' }, o.value) : null,
                 icon(o.icon || 'chevron', 14));
@@ -416,7 +419,7 @@
         /** Row that only tells. */
         function factRow(label, value, extra) {
             const o = extra || {};
-            return h('div', { class: 'mp-row mp-row--fact' },
+            return h('div', { class: 'mp-row mp-row--fact' + longRow(value) },
                 h('span', { class: 'mp-row-main' }, h('span', { class: 'mp-row-title' }, label), o.hint ? h('span', { class: 'mp-row-hint' }, o.hint) : null),
                 h('span', { class: 'mp-row-value' + (o.tone ? ' is-' + o.tone : '') }, value), o.after || null);
         }

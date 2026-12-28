@@ -52,27 +52,12 @@
         </dl>
     </section>
 
-    <section class="ops-panel" aria-labelledby="billing-order-billing">
-        <h2 id="billing-order-billing">{{ __('billing.order.billing_title') }}</h2>
-        <dl class="site-fact-list">
-            @foreach (['name', 'company', 'tckn_or_vkn', 'tax_office', 'address', 'district', 'city', 'phone', 'email'] as $field)
-                @if (filled($billing[$field] ?? null))
-                    <div><dt>{{ __('billing.order.billing_fields.'.$field) }}</dt><dd>{{ $billing[$field] }}</dd></div>
-                @endif
-            @endforeach
-        </dl>
-        @if (filled($order->notes))
-            <h3>{{ __('billing.order.notes') }}</h3>
-            <p class="site-note" style="white-space: pre-line">{{ $order->notes }}</p>
-        @endif
-    </section>
-
     <section class="ops-panel" aria-labelledby="billing-order-actions">
         <h2 id="billing-order-actions">{{ __('billing.order.actions.title') }}</h2>
         @if (! $canConfirm && ! $canClose)
             <p class="muted">{{ $order->isOpen() ? __('ops.super_admin_only') : __('billing.order.actions.none') }}</p>
         @else
-            <div class="site-operation-line">
+            <div class="site-operation-line billing-order-line">
                 @if ($canConfirm)
                     <form method="POST" action="{{ route('ops.billing.orders.confirm', $order) }}" data-ops-pending data-confirm="{{ __('billing.order.actions.confirm_body', ['reference' => $order->reference, 'amount' => $money]) }}" data-confirm-title="{{ __('billing.order.actions.confirm_title') }}" data-confirm-label="{{ __('billing.order.actions.confirm') }}">
                         @csrf
@@ -90,6 +75,21 @@
                     </form>
                 @endif
             </div>
+        @endif
+    </section>
+
+    <section class="ops-panel" aria-labelledby="billing-order-billing">
+        <h2 id="billing-order-billing">{{ __('billing.order.billing_title') }}</h2>
+        <dl class="site-fact-list">
+            @foreach (['name', 'company', 'tckn_or_vkn', 'tax_office', 'address', 'district', 'city', 'phone', 'email'] as $field)
+                @if (filled($billing[$field] ?? null))
+                    <div><dt>{{ __('billing.order.billing_fields.'.$field) }}</dt><dd>{{ $billing[$field] }}</dd></div>
+                @endif
+            @endforeach
+        </dl>
+        @if (filled($order->notes))
+            <h3 class="billing-order-notes">{{ __('billing.order.notes') }}</h3>
+            <p class="site-note" style="white-space: pre-line">{{ $order->notes }}</p>
         @endif
     </section>
 

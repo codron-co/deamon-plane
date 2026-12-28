@@ -63,6 +63,7 @@
     <script src="{{ asset('js/ops-app-health.js') }}?v={{ filemtime(public_path('js/ops-app-health.js')) }}" defer></script>
     <script src="{{ asset('js/ops-shortcuts.js') }}?v={{ filemtime(public_path('js/ops-shortcuts.js')) }}" defer></script>
     <script src="{{ asset('js/ops-palette.js') }}?v={{ filemtime(public_path('js/ops-palette.js')) }}" defer></script>
+    <script src="{{ asset('js/ops-mobile.js') }}?v={{ filemtime(public_path('js/ops-mobile.js')) }}" defer></script>
     @yield('scripts')
 </body>
 </html>

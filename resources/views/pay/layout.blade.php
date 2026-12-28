@@ -48,15 +48,20 @@
         .pay-group { background: var(--pay-surface); border-radius: var(--pay-radius); overflow: hidden; }
         .pay-row { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--pay-line); }
         .pay-row:first-child { border-top: 0; }
-        .pay-row dt { color: var(--pay-muted); margin: 0; }
+        .pay-row dt { flex: none; max-width: 50%; color: var(--pay-muted); margin: 0; }
+        .pay-row dd { min-width: 0; }
         .pay-row dd { margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere; }
         .pay-row.is-total dd { font-size: 18px; font-weight: 700; }
         .pay-row small { display: block; font-weight: 400; color: var(--pay-muted); font-size: 13px; }
         .pay-frame { background: var(--pay-surface); border-radius: var(--pay-radius); padding: 8px; }
         .pay-frame iframe { display: block; width: 100%; min-height: 640px; border: 0; }
         .pay-note { font-size: 13px; color: var(--pay-muted); margin: 10px 4px 0; }
-        .pay-copy { appearance: none; border: 0; background: none; color: var(--pay-accent); font: inherit; font-size: 14px; padding: 0 0 0 8px; cursor: pointer; }
+        .pay-copy { flex: none; white-space: nowrap; appearance: none; border: 0; background: none; color: var(--pay-accent); font: inherit; font-size: 14px; padding: 0 0 0 8px; cursor: pointer; }
         .pay-mono { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+        .pay-iban { white-space: nowrap; }
+        .pay-wait { display: block; width: 28px; height: 28px; margin: 24px 0 0; border: 3px solid var(--pay-line); border-top-color: var(--pay-accent); border-radius: 50%; animation: pay-turn 0.9s linear infinite; }
+        @keyframes pay-turn { to { transform: rotate(1turn); } }
+        @media (prefers-reduced-motion: reduce) { .pay-wait { animation-duration: 4s; } }
         .pay-actions { margin-top: 28px; display: flex; gap: 12px; flex-wrap: wrap; }
         .pay-button { display: inline-block; padding: 11px 20px; border-radius: 980px; background: var(--pay-accent); color: #fff; text-decoration: none; font-weight: 600; font-size: 15px; }
         .pay-link { color: var(--pay-accent); text-decoration: none; font-size: 15px; padding: 11px 0; }
@@ -68,6 +73,12 @@
             .pay-shell { padding-top: 20px; }
             h1 { font-size: 24px; }
             .pay-frame { padding: 0; }
+            /* The account number is read and copied as one line. */
+            .pay-row.is-stacked { display: block; }
+            .pay-row.is-stacked dd { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 2px; text-align: left; }
+            .pay-row.is-stacked .pay-mono { font-size: 14.5px; letter-spacing: 0; }
+            .pay-row.is-stacked .pay-copy { padding-left: 0; }
+            .pay-copy { padding-block: 6px; margin-block: -6px; }
         }
     </style>
 </head>

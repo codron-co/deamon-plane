@@ -16,6 +16,7 @@ return [
         'default_badge' => 'Varsayılan',
         'inactive_badge' => 'Satışta değil',
         'domain_any' => 'Sitenin alan adları',
+        'delete_heading' => 'Paketi sil',
         'delete_title' => 'Paket silinsin mi?',
         'delete_confirm' => ':name paketi silinsin mi?',
         'columns' => [
