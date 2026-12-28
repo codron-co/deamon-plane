@@ -88,7 +88,7 @@
                 </p>
 
                 @if ($databases !== [])
-                    <form method="GET" action="{{ route('ops.databases.show', $server) }}#slow" class="ops-form">
+                    <form method="GET" action="{{ route('ops.databases.show', $server) }}#slow" class="ops-inline-filter">
                         <label for="slow_db">{{ __('databases.columns.database') }}</label>
                         <select id="slow_db" name="slow_db">
                             <option value="">{{ __('databases.slow.all') }}</option>

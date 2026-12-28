@@ -39,7 +39,6 @@
             <div class="site-identity-mark" aria-hidden="true">{{ \App\Support\IdentityMark::letter($theme->displayName()) }}</div>
             <div class="site-identity-copy">
                 <div class="site-title-row">
-                    <h2>{{ $theme->displayName() }}</h2>
                     <span class="status-chip">{{ $theme->visibility?->label() }}</span>
                 </div>
                 <div class="site-domain-row">
@@ -78,7 +77,6 @@
     <section id="overview" class="site-section" role="tabpanel" data-ops-panel aria-labelledby="theme-overview-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('themes.show.overview_kicker') }}</span>
                 <h2 id="theme-overview-heading">{{ __('themes.tabs.overview') }} <button class="site-hint" type="button" aria-label="{{ __('themes.show.overview_hint') }}"><span aria-hidden="true">i</span><span role="tooltip">{{ __('themes.show.overview_hint') }}</span></button></h2>
             </div>
         </div>
@@ -122,7 +120,6 @@
             <article class="site-card">
                 <div class="site-card-head">
                     <div>
-                        <span class="site-section-kicker">{{ __('themes.show.current') }}</span>
                         <h3>{{ __('themes.show.manifest') }}</h3>
                     </div>
                     <div class="branch-version">
@@ -169,14 +166,12 @@
             <aside class="site-card site-next-action">
                 @if ($failedInstallations->isNotEmpty())
                     <div>
-                        <span class="site-section-kicker">{{ __('themes.show.next_action') }}</span>
                         <h3>{{ __('themes.show.next_failures') }}</h3>
                         <p>{{ __('themes.show.next_failures_hint') }}</p>
                     </div>
                     <a class="btn btn-secondary btn-sm" href="#sync">{{ __('themes.show.next_review_sync') }}</a>
                 @elseif ($theme->last_synced_at === null && $canWrite)
                     <div>
-                        <span class="site-section-kicker">{{ __('themes.show.next_action') }}</span>
                         <h3>{{ __('themes.show.next_never') }}</h3>
                         <p>{{ __('themes.show.next_never_hint') }}</p>
                     </div>
@@ -186,14 +181,12 @@
                     </form>
                 @elseif ($needsAllowlist && $canWrite)
                     <div>
-                        <span class="site-section-kicker">{{ __('themes.show.next_action') }}</span>
                         <h3>{{ __('themes.show.next_allowlist') }}</h3>
                         <p>{{ __('themes.show.next_allowlist_hint') }}</p>
                     </div>
                     <a class="btn btn-secondary btn-sm" href="#sites">{{ __('themes.show.next_grant') }}</a>
                 @else
                     <div>
-                        <span class="site-section-kicker">{{ __('themes.show.next_action') }}</span>
                         <h3>{{ __('themes.show.next_none') }}</h3>
                         <p>{{ __('themes.show.next_none_hint') }}</p>
                     </div>
@@ -206,7 +199,6 @@
     <section id="sites" class="site-section" role="tabpanel" data-ops-panel aria-labelledby="theme-sites-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('themes.show.sites_kicker') }}</span>
                 <h2 id="theme-sites-heading">{{ __('themes.show.sites_heading') }} <button class="site-hint" type="button" aria-label="{{ __('themes.show.sites_hint') }}"><span aria-hidden="true">i</span><span role="tooltip">{{ __('themes.show.sites_hint') }}</span></button></h2>
             </div>
         </div>
@@ -216,7 +208,6 @@
                 <article class="site-card">
                     <div class="site-card-head">
                         <div>
-                            <span class="site-section-kicker">{{ __('themes.show.install_count') }}</span>
                             <h3>{{ __('themes.show.installs') }}</h3>
                         </div>
                     </div>
@@ -277,7 +268,6 @@
                 <article class="site-card">
                     <div class="site-card-head">
                         <div>
-                            <span class="site-section-kicker">{{ __('themes.show.allowlist_count') }}</span>
                             <h3>{{ __('themes.show.allowlist') }}</h3>
                         </div>
                     </div>
@@ -344,7 +334,6 @@
     <section id="version" class="site-section" role="tabpanel" data-ops-panel aria-labelledby="theme-version-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('themes.show.version_kicker') }}</span>
                 <h2 id="theme-version-heading">{{ __('themes.show.version_heading') }} <button class="site-hint" type="button" aria-label="{{ __('themes.show.version_hint') }}"><span aria-hidden="true">i</span><span role="tooltip">{{ __('themes.show.version_hint') }}</span></button></h2>
             </div>
         </div>
@@ -353,7 +342,6 @@
             <article class="site-card">
                 <div class="site-card-head">
                     <div>
-                        <span class="site-section-kicker">{{ __('themes.show.current') }}</span>
                         <h3>{{ __('themes.show.default_ref') }}</h3>
                     </div>
                     <div class="branch-version">
@@ -386,7 +374,6 @@
 
             @if ($canWrite)
                 <article class="site-card">
-                    <span class="site-section-kicker">{{ __('themes.show.version_kicker') }}</span>
                     <h3>{{ __('themes.show.save_ref') }}</h3>
                     <form method="POST" action="{{ route('ops.themes.update', $theme) }}" class="ops-form settings-form">
                         @csrf
@@ -408,7 +395,6 @@
     <section id="sync" class="site-section" role="tabpanel" data-ops-panel aria-labelledby="theme-sync-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('themes.show.sync_kicker') }}</span>
                 <h2 id="theme-sync-heading">{{ __('themes.show.sync_heading') }} <button class="site-hint" type="button" aria-label="{{ __('themes.show.sync_hint') }}"><span aria-hidden="true">i</span><span role="tooltip">{{ __('themes.show.sync_hint') }}</span></button></h2>
             </div>
         </div>
@@ -417,7 +403,6 @@
             <article class="site-card">
                 <div class="site-card-head">
                     <div>
-                        <span class="site-section-kicker">{{ __('themes.show.catalog_sync') }}</span>
                         <h3>{{ __('themes.show.synced') }}</h3>
                     </div>
                     <span class="status-chip {{ $theme->last_synced_at ? 'status-active' : '' }}">{{ $theme->last_synced_at?->diffForHumans() ?? __('themes.sync_state.never') }}</span>
@@ -448,7 +433,6 @@
             </article>
 
             <article class="site-card" aria-labelledby="theme-ci-gate-heading">
-                <span class="site-section-kicker">{{ __('rollouts.theme.kicker') }}</span>
                 <h3 id="theme-ci-gate-heading">{{ __('rollouts.theme.title') }} @include('ops.dashboard._hint', ['text' => __('rollouts.theme.hint')])</h3>
                 @if ($canWrite)
                     <form method="POST" action="{{ route('ops.themes.update', $theme) }}" class="ops-form settings-form" data-ops-pending>
@@ -479,7 +463,6 @@
             </article>
 
             <article class="site-card">
-                <span class="site-section-kicker">{{ __('themes.show.failure_banner') }}</span>
                 <h3>{{ __('themes.show.installs') }}</h3>
                 @if ($failedInstallations->isEmpty())
                     <p>{{ __('themes.show.failures_empty') }}</p>
@@ -506,7 +489,6 @@
     <section id="operations" class="site-section" role="tabpanel" data-ops-panel aria-labelledby="theme-operations-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('themes.show.operations_kicker') }}</span>
                 <h2 id="theme-operations-heading">{{ __('themes.show.operations_heading') }} <button class="site-hint" type="button" aria-label="{{ __('themes.show.operations_hint') }}"><span aria-hidden="true">i</span><span role="tooltip">{{ __('themes.show.operations_hint') }}</span></button></h2>
             </div>
         </div>
@@ -514,7 +496,6 @@
         <div class="site-operations-grid">
             <div class="site-operations-main">
                 <article class="site-card">
-                    <span class="site-section-kicker">{{ __('themes.show.visibility') }}</span>
                     <h3>{{ __('themes.show.catalog_visibility') }} <button class="site-hint" type="button" aria-label="{{ __('themes.show.visibility_hint') }}"><span aria-hidden="true">i</span><span role="tooltip">{{ __('themes.show.visibility_hint') }}</span></button></h3>
                     @if ($canWrite)
                         <form method="POST" action="{{ route('ops.themes.update', $theme) }}" class="ops-form settings-form">
@@ -544,7 +525,6 @@
                 </article>
 
                 <article class="site-card">
-                    <span class="site-section-kicker">{{ __('themes.show.next_action') }}</span>
                     <h3>{{ __('themes.show.assign_on_site') }}</h3>
                     <p>{{ __('themes.show.assign_on_site_hint') }}</p>
                     <a class="btn btn-ghost btn-sm" href="{{ route('ops.sites') }}">{{ __('themes.show.next_open_sites') }}</a>

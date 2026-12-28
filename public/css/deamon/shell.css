@@ -1,0 +1,2112 @@
+/* Synced from codron-co/deamon resources/css/admin/ui/shell.css @ 0726e148d by tools/sync-deamon-ui.mjs. Do not edit here. */
+/*
+ * shell layer: sidebar, header, TopNav, dropdowns, tooltips, command dialog, content frame.
+ *
+ * 1:1 port of the Shadcn Admin sidebar + header (variant "inset", collapsible "icon"):
+ *   Shadcn Admin, https://github.com/satnaing/shadcn-admin @ de00d9a
+ *   MIT License, Copyright (c) 2024 Sat Naing
+ * Colors come from the OrbynAdmin tokens (tokens.css); every size, spacing, type size,
+ * motion and behaviour comes from Shadcn Admin (docs/admin-ui/SHADCN-NAV-SPEC.md).
+ * px only: the legacy root font-size is 125%.
+ */
+
+/* ------------------------------------------------------------------ wrapper */
+
+.shell-root {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    height: 100vh;
+    height: 100svh;
+    min-height: 100vh;
+    min-height: 100svh;
+    max-height: none;
+    overflow: hidden;
+    /* --shell-frame: semi-dark paints the frame around the inset with the dark sidebar color */
+    background: var(--shell-frame, var(--sidebar));
+    color: var(--foreground);
+    font-family: var(--font-sans);
+}
+
+.shell-skip-link {
+    position: fixed;
+    top: 12px;
+    left: 176px;
+    z-index: 999;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    text-decoration: none;
+    transform: translateY(-208px);
+    opacity: 0;
+    transition: transform 150ms var(--ease), opacity 150ms var(--ease);
+}
+
+.shell-skip-link:focus-visible,
+.shell-skip-link:focus {
+    transform: translateY(0);
+    opacity: 1;
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+.shell-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+}
+
+/* ------------------------------------------------------------------ sidebar */
+
+.shell-sidebar {
+    display: block;
+    flex-shrink: 0;
+    color: var(--sidebar-foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.shell-sidebar__gap {
+    position: relative;
+    width: 256px;
+    background: transparent;
+    transition: width 200ms linear;
+}
+
+.shell-sidebar[data-collapsible="icon"] .shell-sidebar__gap {
+    width: 64px;
+}
+
+.shell-sidebar__container {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10;
+    display: flex;
+    width: 256px;
+    height: 100vh;
+    height: 100svh;
+    padding: 8px;
+    transition: left 200ms linear, right 200ms linear, width 200ms linear;
+}
+
+.shell-sidebar[data-collapsible="icon"] .shell-sidebar__container {
+    width: 66px;
+}
+
+.shell-sidebar__inner {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    background: var(--sidebar);
+}
+
+.shell-sidebar__header,
+.shell-sidebar__footer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+}
+
+/* subtle separation of the user block from the scrolling menu above (footer only, not the brand header) */
+.shell-sidebar__footer {
+    border-top: 1px solid var(--sidebar-border);
+}
+
+.shell-sidebar__content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    overflow: auto;
+}
+
+.shell-sidebar[data-collapsible="icon"] .shell-sidebar__content {
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+
+.shell-sidebar__group {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    padding: 8px;
+}
+
+.shell-sidebar__group-label {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 8px;
+    color: color-mix(in oklab, var(--sidebar-foreground) 70%, transparent);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    outline: none;
+    white-space: nowrap;
+    transition: margin 200ms linear, opacity 200ms linear;
+}
+
+.shell-sidebar[data-collapsible="icon"] .shell-sidebar__group-label {
+    margin-top: -32px;
+    opacity: 0;
+}
+
+.shell-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.shell-menu__item {
+    position: relative;
+    margin: 0;
+    padding: 0;
+}
+
+.shell-menu__form {
+    margin: 0;
+}
+
+.shell-menu__button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    padding: 8px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    text-align: left;
+    text-decoration: none;
+    outline: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: width 150ms var(--ease), height 150ms var(--ease), padding 150ms var(--ease);
+}
+
+.shell-menu__button > .shell-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.shell-menu__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.shell-menu__button:hover,
+.shell-menu__button:active,
+.shell-menu__button[data-active="true"],
+.shell-menu__button[data-state="open"]:hover,
+.shell-menu__button[data-size="lg"][aria-expanded="true"] {
+    background: var(--sidebar-accent);
+    color: var(--sidebar-accent-foreground);
+}
+
+.shell-menu__button[data-active="true"] {
+    font-weight: 500;
+}
+
+.shell-menu__button:focus-visible {
+    box-shadow: 0 0 0 2px var(--sidebar-ring);
+}
+
+.shell-menu__button:disabled,
+.shell-menu__button[aria-disabled="true"] {
+    pointer-events: none;
+    opacity: 0.5;
+}
+
+.shell-menu__button[data-size="lg"] {
+    height: 48px;
+}
+
+.shell-menu__text {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    font-size: 14px;
+    line-height: 1.25;
+}
+
+.shell-menu__title,
+.shell-menu__subtitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.shell-menu__title {
+    font-weight: 600;
+}
+
+.shell-menu__subtitle {
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.shell-menu__trail,
+.shell-chevron {
+    margin-left: auto;
+}
+
+.shell-chevron {
+    transition: transform 200ms var(--ease);
+}
+
+.shell-collapsible[data-state="open"] > .shell-menu__button .shell-chevron {
+    transform: rotate(90deg);
+}
+
+.shell-brand-tile {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--sidebar-primary);
+    color: var(--sidebar-primary-foreground);
+}
+
+.shell-brand-tile__mark {
+    display: block;
+    width: 32px;
+    height: 32px;
+    object-fit: cover;
+}
+
+.shell-avatar {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    overflow: hidden;
+    background: var(--muted);
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 1;
+    font-weight: 400;
+    object-fit: cover;
+}
+
+.shell-avatar--rounded {
+    border-radius: 10px;
+}
+
+.shell-avatar--circle {
+    border-radius: 9999px;
+}
+
+/* nav badge (NavBadge: shadcn Badge + rounded-full px-1 py-0 text-xs) */
+.shell-nav-badge {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+/* paket dışı modülün bağlantısı: soluk etiket + sağda kilit; bağlantı yükseltme ekranına gider */
+.shell-nav-lock {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    margin-left: auto;
+    color: color-mix(in oklab, var(--sidebar-foreground) 55%, transparent);
+}
+
+.shell-nav-lock + .shell-chevron {
+    margin-left: 0;
+}
+
+[data-locked="true"] > .shell-menu__label {
+    color: color-mix(in oklab, var(--sidebar-foreground) 70%, transparent);
+}
+
+.shell-sidebar[data-collapsible="icon"] .shell-menu__button .shell-nav-lock {
+    display: none;
+}
+
+/* collapsible submenu */
+.shell-collapsible__content {
+    overflow: hidden;
+}
+
+.shell-collapsible__content[hidden] {
+    display: none;
+}
+
+.shell-collapsible__content[data-animate][data-state="open"] {
+    animation: shell-collapsible-down 300ms ease-out;
+}
+
+.shell-collapsible__content[data-animate][data-state="closed"] {
+    animation: shell-collapsible-up 300ms ease-out;
+}
+
+@keyframes shell-collapsible-down {
+    from { height: 0; }
+    to { height: var(--ui-collapsible-height, auto); }
+}
+
+@keyframes shell-collapsible-up {
+    from { height: var(--ui-collapsible-height, auto); }
+    to { height: 0; }
+}
+
+.shell-menu-sub {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    margin: 0 14px;
+    padding: 2px 10px;
+    border-left: 1px solid var(--sidebar-border);
+    list-style: none;
+    transform: translateX(1px);
+}
+
+.shell-menu-sub__item {
+    position: relative;
+    margin: 0;
+    padding: 0;
+}
+
+.shell-menu-sub__heading {
+    padding: 6px 8px 2px;
+    color: color-mix(in oklab, var(--sidebar-foreground) 70%, transparent);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+}
+
+.shell-menu-sub__button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    min-width: 0;
+    padding: 0 8px;
+    overflow: hidden;
+    border-radius: 8px;
+    color: var(--sidebar-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    text-decoration: none;
+    outline: none;
+    transform: translateX(-1px);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.shell-menu-sub__button > .shell-icon {
+    color: inherit;
+}
+
+.shell-menu-sub__button:hover,
+.shell-menu-sub__button:active,
+.shell-menu-sub__button[data-active="true"] {
+    background: var(--sidebar-accent);
+    color: var(--sidebar-accent-foreground);
+}
+
+.shell-menu-sub__button:focus-visible {
+    box-shadow: 0 0 0 2px var(--sidebar-ring);
+}
+
+/* icon (collapsed) mode */
+.shell-sidebar[data-collapsible="icon"] .shell-menu__button {
+    width: 32px;
+    height: 32px;
+    padding: 8px;
+}
+
+.shell-sidebar[data-collapsible="icon"] .shell-menu__button[data-size="lg"] {
+    padding: 0;
+}
+
+.shell-sidebar[data-collapsible="icon"] .shell-menu__button[data-parent-active="true"] {
+    background: var(--sidebar-accent);
+    color: var(--sidebar-accent-foreground);
+    font-weight: 500;
+}
+
+.shell-sidebar[data-collapsible="icon"] .shell-collapsible__content,
+.shell-sidebar[data-collapsible="icon"] .shell-menu-sub {
+    display: none;
+}
+
+/* rail: invisible 16px hit strip on the outer edge */
+.shell-sidebar__rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: -16px;
+    z-index: 20;
+    display: none;
+    width: 16px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: w-resize;
+    transform: translateX(-50%);
+    transition: all 150ms linear;
+}
+
+.shell-sidebar__rail::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 2px;
+}
+
+.shell-sidebar__rail:hover::after {
+    background: var(--sidebar-border);
+}
+
+.shell-sidebar[data-state="collapsed"] .shell-sidebar__rail {
+    cursor: e-resize;
+}
+
+@media (min-width: 640px) {
+    .shell-sidebar__rail {
+        display: flex;
+    }
+}
+
+/* mobile: the sidebar becomes the 288px sheet */
+.shell-sheet-overlay {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    .shell-sidebar__gap,
+    .shell-sidebar__rail {
+        display: none;
+    }
+
+    /* above page-level popovers (z 50, e.g. legacy <details> dropdowns), below portaled menus (60) */
+    .shell-sidebar__container {
+        z-index: 58;
+        width: 288px;
+        height: 100%;
+        padding: 0;
+        border-right: 1px solid var(--border);
+        background: var(--sidebar);
+        visibility: hidden;
+        transform: translateX(-100%);
+        transition: transform 300ms ease-in-out, visibility 0s linear 300ms;
+    }
+
+    .shell-sidebar[data-mobile-open="true"] .shell-sidebar__container {
+        visibility: visible;
+        box-shadow: var(--shadow-lg);
+        transform: translateX(0);
+        transition: transform 500ms ease-in-out, visibility 0s linear 0s;
+    }
+
+    .shell-sheet-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 57;
+        display: block;
+        background: rgb(0 0 0 / 0.5);
+        opacity: 0;
+        transition: opacity 300ms ease-in-out;
+    }
+
+    .shell-sheet-overlay[hidden] {
+        display: none;
+    }
+
+    .shell-sheet-overlay[data-open="true"] {
+        opacity: 1;
+        transition-duration: 500ms;
+    }
+}
+
+/* ------------------------------------------------------------------ inset (content card) */
+
+.shell-inset {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    height: 100vh;
+    height: 100svh;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--background);
+    container-type: inline-size;
+    container-name: content;
+}
+
+@media (min-width: 768px) {
+    .shell-sidebar[data-variant="inset"] ~ .shell-inset {
+        height: calc(100vh - 16px);
+        height: calc(100svh - 16px);
+        margin: 8px 8px 8px 0;
+        border-radius: 14.56px;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .shell-sidebar[data-variant="inset"][data-state="collapsed"] ~ .shell-inset {
+        margin-left: 8px;
+    }
+}
+
+/* main column: the single scroll surface of every page (legacy sticky elements rely on it) */
+.admin-content {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.admin-content:focus {
+    outline: none;
+}
+
+/* mobile sidebar sheet open: the page behind must not scroll */
+body.shell-scroll-locked,
+body.shell-scroll-locked .admin-content {
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+@media (min-width: 768px) {
+    .admin-content {
+        padding: 24px;
+    }
+}
+
+/* ------------------------------------------------------------------ header */
+
+.shell-header {
+    position: relative;
+    z-index: 20;
+    flex-shrink: 0;
+    width: 100%;
+    height: 64px;
+    /* soft neutral tint at the top fading to fully transparent at the bottom (Emin, fb2);
+       the page scrolls in .admin-content below the header, never under it, so the
+       transparent bottom only ever shows the inset background */
+    background-color: var(--background);
+    background-image: linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 5%, transparent), transparent);
+}
+
+html.dark .shell-header,
+html.semi-dark [data-theme-scope="dark"] .shell-header {
+    background-image: linear-gradient(to bottom, color-mix(in oklab, var(--muted) 55%, transparent), transparent);
+}
+
+.shell-header[data-scrolled="true"] {
+    box-shadow: 0 1px 0 color-mix(in oklab, var(--border) 70%, transparent), var(--shadow-sm);
+}
+
+.shell-header__inner {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 100%;
+    padding: 16px;
+}
+
+@media (min-width: 1024px) {
+    .shell-header__inner {
+        gap: 16px;
+    }
+}
+
+.shell-btn-outline,
+.shell-btn-ghost {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    text-decoration: none;
+    outline: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease), transform 150ms var(--ease);
+}
+
+.shell-btn-outline {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--background);
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+
+.shell-btn-outline:hover,
+.shell-btn-outline[aria-expanded="true"] {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+
+html.dark .shell-btn-outline,
+html.semi-dark [data-theme-scope="dark"] .shell-btn-outline {
+    border-color: var(--input);
+    background: color-mix(in oklab, var(--input) 30%, transparent);
+}
+
+html.dark .shell-btn-outline:hover,
+html.dark .shell-btn-outline[aria-expanded="true"],
+html.semi-dark [data-theme-scope="dark"] .shell-btn-outline:hover,
+html.semi-dark [data-theme-scope="dark"] .shell-btn-outline[aria-expanded="true"] {
+    background: color-mix(in oklab, var(--input) 50%, transparent);
+}
+
+.shell-btn-ghost {
+    border: 0;
+    background: transparent;
+}
+
+.shell-btn-ghost:hover,
+.shell-btn-ghost[aria-expanded="true"] {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+
+html.dark .shell-btn-ghost:hover,
+html.dark .shell-btn-ghost[aria-expanded="true"],
+html.semi-dark [data-theme-scope="dark"] .shell-btn-ghost:hover,
+html.semi-dark [data-theme-scope="dark"] .shell-btn-ghost[aria-expanded="true"] {
+    background: color-mix(in oklab, var(--accent) 50%, transparent);
+}
+
+.shell-btn-outline:focus-visible,
+.shell-btn-ghost:focus-visible,
+.shell-search:focus-visible,
+.shell-profile__trigger:focus-visible,
+.shell-header .admin-notify-trigger:focus-visible,
+.shell-header .shell-status-pill:focus-visible,
+.shell-topnav__link:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+.shell-btn-icon,
+.shell-header__icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+}
+
+.shell-sidebar-trigger {
+    width: 28px;
+    height: 28px;
+}
+
+@media (max-width: 767px) {
+    .shell-sidebar-trigger {
+        transform: scale(1.25);
+    }
+}
+
+.shell-separator-v {
+    flex-shrink: 0;
+    width: 1px;
+    height: 24px;
+    background: var(--border);
+}
+
+/* TopNav */
+.shell-topnav {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    min-width: 0;
+    margin-right: auto;
+}
+
+.shell-topnav__links {
+    display: none;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.shell-topnav__menu {
+    display: block;
+}
+
+@media (min-width: 1024px) {
+    .shell-topnav {
+        flex: 1 1 auto;
+    }
+
+    .shell-topnav__links {
+        display: flex;
+    }
+
+    .shell-topnav__menu {
+        display: none;
+    }
+}
+
+@media (min-width: 1280px) {
+    .shell-topnav__links {
+        gap: 24px;
+    }
+}
+
+.shell-topnav__trigger {
+    width: 36px;
+    height: 36px;
+}
+
+@media (min-width: 768px) {
+    .shell-topnav__trigger {
+        width: 28px;
+        height: 28px;
+    }
+}
+
+.shell-topnav__link {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--muted-foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 150ms var(--ease);
+}
+
+.shell-topnav__link.is-active {
+    color: var(--foreground);
+}
+
+.shell-topnav__link:hover {
+    color: var(--primary);
+}
+
+.shell-topnav__link[data-overflow="true"],
+[data-ui-topnav-link][data-overflow="true"] {
+    display: none;
+}
+
+.shell-topnav__group {
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.shell-topnav__group-trigger[aria-expanded="true"] {
+    color: var(--foreground);
+}
+
+.shell-topnav__more {
+    flex-shrink: 0;
+}
+
+.shell-topnav__more[hidden] {
+    display: none;
+}
+
+/* search button (opens the ⌘K dialog) */
+.shell-search {
+    position: relative;
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-width: 0;
+    height: 32px;
+    margin: 0;
+    padding: 0 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: color-mix(in oklab, var(--muted) 25%, transparent);
+    box-shadow: none;
+    color: var(--muted-foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    transition: color 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+}
+
+html.dark .shell-search,
+html.semi-dark [data-theme-scope="dark"] .shell-search {
+    border-color: var(--input);
+    background: color-mix(in oklab, var(--input) 30%, transparent);
+}
+
+.shell-search:hover {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+
+html.dark .shell-search:hover,
+html.semi-dark [data-theme-scope="dark"] .shell-search:hover {
+    background: var(--accent);
+}
+
+.shell-search > .shell-icon {
+    position: absolute;
+    top: 50%;
+    left: 6px;
+    transform: translateY(-50%);
+}
+
+.shell-search__text {
+    margin-left: 16px;
+}
+
+.shell-search__kbd {
+    position: absolute;
+    top: 4.8px;
+    right: 4.8px;
+    display: none;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    padding: 0 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 1;
+    font-weight: 500;
+    pointer-events: none;
+    user-select: none;
+}
+
+.shell-search__cmd {
+    font-size: 12px;
+}
+
+.shell-search:hover .shell-search__kbd {
+    background: var(--accent);
+}
+
+@media (min-width: 640px) {
+    .shell-search {
+        width: 160px;
+        padding-right: 48px;
+    }
+
+    .shell-search__kbd {
+        display: flex;
+    }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+    .shell-search {
+        width: auto;
+        max-width: 208px;
+    }
+}
+
+@media (min-width: 1024px) {
+    .shell-search {
+        flex: none;
+        width: 208px;
+    }
+}
+
+@media (min-width: 1280px) {
+    .shell-search {
+        width: 256px;
+    }
+}
+
+/* header actions */
+.shell-header .admin-notify,
+.shell-header__quick {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.shell-header .admin-notify-trigger {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--foreground);
+    cursor: pointer;
+    transition: color 150ms var(--ease), background-color 150ms var(--ease);
+}
+
+.shell-header .admin-notify-trigger:hover,
+.shell-header .admin-notify-trigger[aria-expanded="true"] {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+
+html.dark .shell-header .admin-notify-trigger:hover,
+html.dark .shell-header .admin-notify-trigger[aria-expanded="true"],
+html.semi-dark [data-theme-scope="dark"] .shell-header .admin-notify-trigger:hover,
+html.semi-dark [data-theme-scope="dark"] .shell-header .admin-notify-trigger[aria-expanded="true"] {
+    background: color-mix(in oklab, var(--accent) 50%, transparent);
+}
+
+.shell-header .admin-notify-badge,
+.shell-header__badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 9999px;
+    background: var(--destructive);
+    color: #fff;
+    font-size: 10px;
+    line-height: 16px;
+    font-weight: 500;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.shell-header .admin-notify-badge[hidden] {
+    display: none;
+}
+
+.shell-header .shell-status-pill {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    margin: 0;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 9999px;
+    box-shadow: none;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms var(--ease), box-shadow 150ms var(--ease);
+}
+
+.shell-header .shell-status-pill.is-published {
+    background: color-mix(in oklab, var(--success-500) 10%, transparent);
+    color: var(--success-text);
+}
+
+.shell-header .shell-status-pill.is-published:hover {
+    background: color-mix(in oklab, var(--success-500) 16%, transparent);
+}
+
+.shell-header .shell-status-pill.is-draft {
+    background: color-mix(in oklab, var(--warning-500) 10%, transparent);
+    color: var(--warning-text);
+}
+
+.shell-header .shell-status-pill.is-draft:hover {
+    background: color-mix(in oklab, var(--warning-500) 16%, transparent);
+}
+
+.shell-header .shell-status-pill .status-dot {
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: currentColor;
+}
+
+.shell-header .shell-status-pill.is-published .status-dot {
+    background: var(--success-500);
+}
+
+.shell-header .shell-status-pill.is-draft .status-dot {
+    background: var(--warning-500);
+}
+
+@media (max-width: 639px) {
+    .shell-header__quick {
+        display: none;
+    }
+}
+
+/* Between the mobile sheet and lg the inset is narrow (sidebar open): keep the header to icons. */
+@media (max-width: 1023px) {
+    .shell-header__preview {
+        display: none;
+    }
+
+    .shell-header .shell-status-pill {
+        justify-content: center;
+        width: 28px;
+        padding: 0;
+    }
+
+    .shell-header .shell-status-pill__label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    .shell-header .shell-status-pill .status-dot {
+        width: 8px;
+        height: 8px;
+    }
+}
+
+/* theme switch (Sun/Moon stacked, 36px ghost round, scale .95) */
+.shell-theme-switch {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.shell-theme-switch__trigger {
+    position: relative;
+    transform: scale(0.95);
+}
+
+.shell-theme-switch__sun,
+.shell-theme-switch__moon {
+    display: inline-flex;
+    width: 19.2px;
+    height: 19.2px;
+    transition: all 150ms var(--ease);
+}
+
+.shell-theme-switch__sun {
+    transform: scale(1) rotate(0deg);
+}
+
+.shell-theme-switch__moon {
+    position: absolute;
+    transform: scale(0) rotate(90deg);
+}
+
+html.dark .shell-theme-switch__sun,
+html.semi-dark [data-theme-scope="dark"] .shell-theme-switch__sun {
+    transform: scale(0) rotate(-90deg);
+}
+
+html.dark .shell-theme-switch__moon,
+html.semi-dark [data-theme-scope="dark"] .shell-theme-switch__moon {
+    transform: scale(1) rotate(0deg);
+}
+
+.shell-theme-switch__check {
+    visibility: hidden;
+}
+
+.shell-dropdown__item[aria-checked="true"] .shell-theme-switch__check {
+    visibility: visible;
+}
+
+/* profile dropdown trigger (32px circle avatar) */
+.shell-profile {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.shell-profile__trigger {
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    cursor: pointer;
+    outline: none;
+}
+
+/* ------------------------------------------------------------------ dropdown menu */
+
+.shell-dropdown {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 60;
+    min-width: 128px;
+    max-height: var(--ui-dropdown-available-height, 480px);
+    padding: 4px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--popover);
+    box-shadow: var(--shadow-md);
+    color: var(--popover-foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    transform-origin: var(--ui-dropdown-origin, top left);
+}
+
+.shell-dropdown[hidden] {
+    display: none;
+}
+
+.shell-dropdown[data-state="open"] {
+    animation: shell-pop-in 150ms var(--ease);
+}
+
+.shell-dropdown[data-state="closed"] {
+    animation: shell-pop-out 150ms var(--ease) forwards;
+}
+
+@keyframes shell-pop-in {
+    from {
+        opacity: 0;
+        transform: scale(0.95) translate(var(--ui-slide-x, 0px), var(--ui-slide-y, -8px));
+    }
+}
+
+@keyframes shell-pop-out {
+    to {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+}
+
+.shell-dropdown--wide {
+    min-width: 224px;
+}
+
+.shell-dropdown--profile {
+    width: 224px;
+}
+
+.shell-dropdown form {
+    margin: 0;
+}
+
+.shell-dropdown__item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    text-align: left;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: default;
+    outline: none;
+    user-select: none;
+}
+
+.shell-dropdown__item:hover,
+.shell-dropdown__item:focus-visible,
+.shell-dropdown__item[data-highlighted] {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+
+.shell-dropdown__item--muted {
+    color: var(--muted-foreground);
+}
+
+.shell-dropdown__item--destructive {
+    color: var(--destructive);
+}
+
+.shell-dropdown__item--destructive:hover,
+.shell-dropdown__item--destructive:focus-visible,
+.shell-dropdown__item--destructive[data-highlighted] {
+    background: color-mix(in oklab, var(--destructive) 10%, transparent);
+    color: var(--destructive);
+}
+
+html.dark .shell-dropdown__item--destructive:hover,
+html.dark .shell-dropdown__item--destructive:focus-visible,
+html.dark .shell-dropdown__item--destructive[data-highlighted],
+html.semi-dark [data-theme-scope="dark"] .shell-dropdown__item--destructive:hover,
+html.semi-dark [data-theme-scope="dark"] .shell-dropdown__item--destructive:focus-visible,
+html.semi-dark [data-theme-scope="dark"] .shell-dropdown__item--destructive[data-highlighted] {
+    background: color-mix(in oklab, var(--destructive) 20%, transparent);
+}
+
+.shell-dropdown__icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    color: var(--muted-foreground);
+}
+
+.shell-dropdown__item--destructive .shell-dropdown__icon {
+    color: var(--destructive);
+}
+
+.shell-dropdown__label {
+    padding: 6px 8px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+}
+
+.shell-dropdown__label--muted {
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.shell-dropdown__separator {
+    height: 1px;
+    margin: 4px -4px;
+    background: var(--border);
+}
+
+.shell-dropdown__shortcut {
+    margin-left: auto;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    font-variant-numeric: tabular-nums;
+}
+
+.shell-dropdown__end {
+    display: inline-flex;
+    margin-left: auto;
+}
+
+.shell-dropdown__tile {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.shell-dropdown__tile--plain {
+    background: var(--background);
+}
+
+.shell-dropdown__muted-strong {
+    color: var(--muted-foreground);
+    font-weight: 500;
+}
+
+.shell-dropdown__user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 4px;
+    font-size: 14px;
+    text-align: left;
+}
+
+.shell-dropdown__account {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 8px;
+}
+
+.shell-dropdown__account-name {
+    font-size: 14px;
+    line-height: 1;
+    font-weight: 500;
+}
+
+.shell-dropdown__account-email {
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 1;
+}
+
+.shell-dropdown__empty {
+    padding: 6px 8px;
+    color: var(--muted-foreground);
+}
+
+.shell-dropdown__item .shell-nav-badge {
+    margin-left: auto;
+}
+
+/* grouped menu (commerce TopNav dropdowns): Orbyn 5.15 DropdownMenu metrics,
+   28px items (padding 4px 6px, gap 6px), 12px muted group labels */
+.shell-dropdown--menu .shell-dropdown__item {
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 6px;
+}
+
+.shell-dropdown--menu .shell-dropdown__label {
+    padding: 4px 6px;
+}
+
+.shell-dropdown__group {
+    display: block;
+}
+
+/* collapsed-sidebar flyout: child text may wrap up to 208px */
+.shell-dropdown--flyout .shell-dropdown__item {
+    max-width: 208px;
+    white-space: normal;
+}
+
+.shell-dropdown--flyout .shell-dropdown__item[data-active="true"] {
+    background: var(--secondary);
+}
+
+/* ------------------------------------------------------------------ tooltip */
+
+.shell-tooltip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 70;
+    width: fit-content;
+    max-width: 320px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 16px;
+    text-wrap: balance;
+    pointer-events: none;
+    animation: shell-tooltip-in 150ms var(--ease);
+}
+
+.shell-tooltip[hidden] {
+    display: none;
+}
+
+.shell-tooltip__arrow {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--primary);
+    transform: rotate(45deg);
+}
+
+.shell-tooltip[data-side="right"] .shell-tooltip__arrow {
+    top: calc(50% - 5px);
+    left: -4px;
+}
+
+.shell-tooltip[data-side="bottom"] .shell-tooltip__arrow {
+    top: -4px;
+    left: calc(50% - 5px);
+}
+
+.shell-tooltip[data-side="right"] {
+    --ui-tip-x: -8px;
+    --ui-tip-y: 0px;
+}
+
+.shell-tooltip[data-side="bottom"] {
+    --ui-tip-x: 0px;
+    --ui-tip-y: -8px;
+}
+
+@keyframes shell-tooltip-in {
+    from {
+        opacity: 0;
+        transform: scale(0.95) translate(var(--ui-tip-x, 0px), var(--ui-tip-y, 0px));
+    }
+}
+
+/* ------------------------------------------------------------------ ⌘K command dialog */
+
+.shell-command {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+}
+
+.shell-command[hidden] {
+    display: none;
+}
+
+.shell-command__overlay {
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 0.5);
+    animation: shell-fade-in 200ms var(--ease);
+}
+
+.shell-command__content {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(100% - 32px);
+    max-width: 512px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--background);
+    box-shadow: var(--shadow-lg);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    transform: translate(-50%, -50%);
+    animation: shell-dialog-in 200ms var(--ease);
+}
+
+@keyframes shell-fade-in {
+    from { opacity: 0; }
+}
+
+@keyframes shell-dialog-in {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.95);
+    }
+}
+
+.shell-command .global-search {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.shell-command .global-search-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 48px;
+    padding: 0 12px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+}
+
+.shell-command .global-search-icon {
+    width: 20px;
+    height: 20px;
+    color: var(--foreground);
+    opacity: 0.5;
+}
+
+.shell-command .global-search-input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    padding: 12px 0;
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    outline: none;
+    box-shadow: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.shell-command .global-search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.shell-command .global-search-input::placeholder {
+    color: var(--muted-foreground);
+}
+
+.shell-command .global-search-kbd {
+    display: none;
+}
+
+.shell-command .global-search-panel,
+.shell-command .global-search-panel[hidden] {
+    position: static;
+    display: flex !important;
+    flex-direction: column;
+    min-width: 0;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.shell-command .global-search-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 8px 8px 0;
+    overflow-x: auto;
+}
+
+.shell-command .global-search-tabs[hidden] {
+    display: none;
+}
+
+.shell-command .global-search-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.shell-command .global-search-tab.is-active {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--accent-foreground);
+    box-shadow: none;
+}
+
+.shell-command .global-search-tab-count {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.7;
+}
+
+.shell-command .global-search-results {
+    flex: none;
+    height: auto;
+    max-height: min(288px, calc(100svh - 200px));
+    padding: 4px 8px;
+    overflow-y: auto;
+}
+
+.shell-command .global-search-result {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 12px 8px;
+    border: 0;
+    border-radius: 6px;
+    box-shadow: none;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    text-decoration: none;
+}
+
+.shell-command .global-search-result:hover,
+.shell-command .global-search-result.is-highlighted {
+    border-color: transparent;
+    background: var(--accent);
+    box-shadow: none;
+    color: var(--accent-foreground);
+}
+
+.shell-command .global-search-result.is-highlighted .global-search-result-title {
+    color: inherit;
+    font-weight: 400;
+}
+
+.shell-command .global-search-result-icon {
+    width: 16px;
+    height: 16px;
+    border-radius: 0;
+    background: transparent;
+    color: color-mix(in oklab, var(--muted-foreground) 80%, transparent);
+}
+
+.shell-command .global-search-result-title {
+    color: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+}
+
+.shell-command .global-search-result-subtitle {
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.shell-command .global-search-empty {
+    padding: 24px 8px;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    text-align: center;
+}
+
+.shell-command .global-search-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--border);
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.shell-command .global-search-footer kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    margin-right: 4px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+/* ------------------------------------------------------------------ reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+    .shell-sidebar *,
+    .shell-sidebar__gap,
+    .shell-sidebar__container,
+    .shell-sheet-overlay,
+    .shell-header *,
+    .shell-dropdown,
+    .shell-tooltip,
+    .shell-command * {
+        transition-duration: 0ms !important;
+        animation-duration: 0ms !important;
+    }
+}
+
+/* notifications: summary seen */
+.admin-notify-summary-row {
+    position: relative;
+}
+
+.admin-notify-summary-row.is-unread .admin-notify-item {
+    padding-right: 48px;
+}
+
+.admin-notify-summary-row .admin-notify-summary-seen {
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.admin-notify-summary-row.is-read .admin-notify-item-title {
+    font-weight: 500;
+    color: var(--muted-foreground);
+}
+
+.admin-notify-summary-row.is-read .admin-notify-item-count {
+    font-weight: 500;
+    color: var(--muted-foreground);
+}
+
+/* ------------------------------------------------------------ content loader
+   Skeleton of the next page over the content area, below the header (public/js/admin/content-loader.js).
+   Absolute inside .shell-inset, so nothing moves and the sidebar and header stay visible.
+   data-view="busy" (a sent form) keeps the page readable under a light veil instead. */
+.content-loader {
+    --skeleton: color-mix(in oklab, var(--foreground) 9%, transparent);
+
+    position: absolute;
+    inset: 64px 0 0;
+    z-index: 15;
+    overflow: hidden;
+    padding: 16px;
+    background: var(--background);
+    animation: content-loader-in 0.16s ease-out;
+}
+
+@media (min-width: 768px) {
+    .content-loader {
+        padding: 24px;
+    }
+}
+
+.content-loader[hidden],
+.content-skeleton[hidden] {
+    display: none;
+}
+
+.content-loader[data-view="busy"] {
+    background: color-mix(in oklab, var(--background) 45%, transparent);
+    cursor: progress;
+}
+
+/* sticky save bars and the like stay below the loader */
+.content-loader:not([hidden]) ~ .admin-content {
+    isolation: isolate;
+}
+
+.content-loader__track {
+    position: absolute;
+    inset: 0 0 auto;
+    display: none;
+    height: 2px;
+    overflow: hidden;
+    background: var(--border);
+}
+
+.content-loader[data-view="busy"] .content-loader__track {
+    display: block;
+}
+
+.content-loader__track::after {
+    position: absolute;
+    inset: 0 60% 0 0;
+    border-radius: 2px;
+    background: var(--foreground);
+    content: "";
+    animation: content-loader-slide 1.1s ease-in-out infinite alternate;
+}
+
+.content-loader.is-done {
+    opacity: 0;
+    transition: opacity 0.14s ease-out;
+}
+
+.skeleton-line,
+.skeleton-control,
+.skeleton-pill,
+.skeleton-dot {
+    display: block;
+    flex-shrink: 0;
+    max-width: 100%;
+    background: var(--skeleton);
+    animation: content-skeleton-pulse 1.6s ease-in-out infinite alternate;
+}
+
+.skeleton-line {
+    width: 60%;
+    height: 12px;
+    border-radius: 4px;
+}
+
+.skeleton-control {
+    height: 36px;
+    border-radius: var(--radius-lg);
+}
+
+.skeleton-pill {
+    width: 64px;
+    height: 20px;
+    border-radius: 10px;
+}
+
+.skeleton-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: var(--radius-sm);
+}
+
+.content-skeleton__heading {
+    flex: 1;
+}
+
+/* title and description lines take the line height of .ui-page-title and .ui-page-description */
+.content-skeleton__heading > .skeleton-line:first-child {
+    width: 200px;
+    height: 24px;
+    margin: 4px 0;
+    border-radius: var(--radius-sm);
+}
+
+.content-skeleton__heading > .skeleton-line:last-child {
+    width: 320px;
+    margin: 4px 0;
+}
+
+.content-skeleton__action {
+    width: 128px;
+}
+
+.content-skeleton__card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px;
+}
+
+.content-skeleton__card-title {
+    width: 160px;
+    height: 16px;
+}
+
+.content-skeleton__list {
+    gap: 16px;
+}
+
+.content-skeleton__toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 0 24px;
+}
+
+.content-skeleton__search {
+    flex: 0 1 320px;
+}
+
+.content-skeleton__icon-button {
+    width: 32px;
+}
+
+.content-skeleton__search,
+.content-skeleton__icon-button {
+    height: 32px;
+}
+
+.content-skeleton__row {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 2fr) minmax(0, 2fr) minmax(0, 2fr) 20px;
+    align-items: center;
+    gap: 24px;
+    min-height: 53px;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--border);
+}
+
+.content-skeleton__row:last-child {
+    border-bottom: 0;
+}
+
+.content-skeleton__row--head {
+    min-height: 40px;
+}
+
+.content-skeleton__row--head > .skeleton-line {
+    width: 72px;
+    height: 10px;
+}
+
+.content-skeleton__row--head > .skeleton-line:last-child {
+    visibility: hidden;
+}
+
+.content-skeleton__entity {
+    display: grid;
+    gap: 8px;
+}
+
+.content-skeleton__entity > .skeleton-line:last-child {
+    width: 40%;
+    height: 10px;
+}
+
+.content-skeleton__row:nth-child(3n) .content-skeleton__entity > .skeleton-line:first-child {
+    width: 45%;
+}
+
+.content-skeleton__row:nth-child(3n + 1) .content-skeleton__entity > .skeleton-line:first-child {
+    width: 72%;
+}
+
+.content-skeleton__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.content-skeleton__field {
+    display: grid;
+    gap: 8px;
+}
+
+.content-skeleton__field > .skeleton-line {
+    width: 96px;
+}
+
+.content-skeleton__field > .skeleton-control {
+    height: 32px;
+}
+
+.content-skeleton__field > .content-skeleton__textarea {
+    height: 64px;
+}
+
+.content-skeleton__side {
+    align-self: start;
+}
+
+.content-skeleton__stat {
+    justify-content: space-between;
+    min-height: 124px;
+}
+
+.content-skeleton__stat > .skeleton-line:nth-child(2) {
+    width: 72px;
+    height: 24px;
+}
+
+.content-skeleton__tile > .skeleton-line:last-child {
+    width: 85%;
+}
+
+.content-skeleton__text > .skeleton-line:nth-child(n + 2) {
+    width: 90%;
+}
+
+.content-skeleton__text > .skeleton-line:last-child {
+    width: 55%;
+}
+
+@media (max-width: 767px) {
+    .content-skeleton__fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .content-skeleton__row {
+        grid-template-columns: minmax(0, 1fr) 64px 20px;
+        gap: 16px;
+        padding: 0 16px;
+    }
+
+    .content-skeleton__row > :nth-child(2),
+    .content-skeleton__row > :nth-child(3) {
+        display: none;
+    }
+}
+
+@keyframes content-loader-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes content-loader-slide {
+    to {
+        transform: translateX(150%);
+    }
+}
+
+@keyframes content-skeleton-pulse {
+    to {
+        opacity: 0.55;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .content-loader,
+    .content-loader__track::after,
+    .skeleton-line,
+    .skeleton-control,
+    .skeleton-pill,
+    .skeleton-dot {
+        animation: none;
+    }
+
+    .content-loader.is-done {
+        transition: none;
+    }
+}
+
+/* a list that refreshes in place only dims: search and filters stay usable */
+[data-admin-list-body][aria-busy="true"] {
+    opacity: 0.55;
+    transition: opacity 0.16s ease-out 0.18s;
+}
+
+/* the locked button says "Gönderiliyor…"; no spinning ornament in the panel */
+.admin-shell .deamon-submit-spinner {
+    display: none;
+}

@@ -38,7 +38,6 @@
             <div class="site-identity-mark" aria-hidden="true">{{ \App\Support\IdentityMark::letter($title) }}</div>
             <div class="site-identity-copy">
                 <div class="site-title-row">
-                    <h2>{{ $title }}</h2>
                     <span class="status-chip status-{{ $statusActive ? 'active' : 'error' }}">
                         {{ $statusActive ? __('ops.active') : __('ops.inactive') }}
                     </span>
@@ -66,7 +65,6 @@
     <section id="overview" class="site-section" role="tabpanel" data-site-panel aria-labelledby="inventory-overview-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('coolify.detail.operation') }}</span>
                 <h2 id="inventory-overview-heading">{{ __('coolify.tabs.overview') }} @include('ops.coolify._hint', ['text' => __('coolify.detail.lede', ['kind' => $kindLabel, 'name' => $connection->name])])</h2>
             </div>
         </div>
@@ -75,7 +73,6 @@
             <article class="site-card site-release-card">
                 <div class="site-card-head">
                     <div>
-                        <span class="site-section-kicker">{{ $kindLabel }}</span>
                         <h3>{{ $title }}</h3>
                     </div>
                 </div>
@@ -114,7 +111,6 @@
             </article>
 
             <aside class="site-card site-next-action">
-                <span class="site-section-kicker">{{ __('coolify.next.kicker') }}</span>
                 @if ($canWrite && ! $statusActive)
                     <h3>{{ __('coolify.detail.next_activate') }}</h3>
                     <p>{{ __('coolify.detail.next_activate_hint') }}</p>
@@ -159,7 +155,6 @@
         <section id="environments" class="site-section" role="tabpanel" data-site-panel aria-labelledby="inventory-environments-heading">
             <div class="site-section-heading">
                 <div>
-                    <span class="site-section-kicker">{{ __('coolify.allowlist.environments') }}</span>
                     <h2 id="inventory-environments-heading">{{ __('coolify.allowlist.environments') }} @include('ops.coolify._hint', ['text' => __('coolify.allowlist.environments_hint')])</h2>
                 </div>
             </div>
@@ -193,7 +188,6 @@
     <section id="sites" class="site-section" role="tabpanel" data-site-panel aria-labelledby="inventory-sites-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('coolify.detail.linked_sites') }}</span>
                 <h2 id="inventory-sites-heading">{{ __('coolify.detail.linked_sites') }} @include('ops.coolify._hint', ['text' => __('coolify.detail.next_open_site_hint')])</h2>
             </div>
         </div>

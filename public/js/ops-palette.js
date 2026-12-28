@@ -202,6 +202,10 @@
         previousFocus = null;
     };
 
+    document.querySelectorAll('[data-ops-palette-open]').forEach((trigger) => {
+        trigger.addEventListener('click', open);
+    });
+
     root.querySelectorAll('[data-ops-palette-close]').forEach((trigger) => {
         trigger.addEventListener('click', close);
     });

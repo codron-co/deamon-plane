@@ -46,14 +46,10 @@ class PlatformMailStateTest extends TestCase
 
         $html = $this->actingAs($operator)->get(route('ops.platform-mail.edit'))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression(
-            '/class="ops-nav-item is-sub is-active" href="'.preg_quote(route('ops.platform-mail.edit'), '/').'"/',
-            $html,
-        );
-        $this->assertStringNotContainsString(
-            'class="ops-nav-item is-sub is-active" href="'.route('ops.mail-servers.index').'"',
-            $html,
-        );
+        // The current entry is the one link in the sidebar that says so.
+        preg_match_all('/<a\s+href="([^"]+)"(?:(?!<\/a>).)*?aria-current="page"/s', $this->sidebar($html), $current);
+
+        $this->assertSame([route('ops.platform-mail.edit')], $current[1]);
     }
 
     public function test_unconfigured_smtp_is_named_on_both_mail_pages(): void
@@ -178,5 +174,12 @@ class PlatformMailStateTest extends TestCase
         $operator->assignRole(OpsRole::Operator->value);
 
         return $operator;
+    }
+
+    private function sidebar(string $html): string
+    {
+        $this->assertSame(1, preg_match('/data-sidebar-content.*?data-slot="sidebar-footer"/s', $html, $match), 'The page has one sidebar.');
+
+        return $match[0];
     }
 }

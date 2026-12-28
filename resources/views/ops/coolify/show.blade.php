@@ -51,7 +51,6 @@
             <div class="site-identity-mark" aria-hidden="true">{{ \App\Support\IdentityMark::letter($connection->name) }}</div>
             <div class="site-identity-copy">
                 <div class="site-title-row">
-                    <h2>{{ $connection->name }}</h2>
                     <span class="status-chip status-{{ $connection->is_enabled ? 'active' : 'error' }}">
                         {{ $connection->is_enabled ? __('coolify.enabled') : __('coolify.disabled') }}
                     </span>
@@ -88,7 +87,6 @@
     <section id="overview" class="site-section" role="tabpanel" data-site-panel aria-labelledby="coolify-overview-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('coolify.title') }}</span>
                 <h2 id="coolify-overview-heading">{{ __('coolify.tabs.overview') }} @include('ops.coolify._hint', ['text' => __('coolify.show.lede')])</h2>
             </div>
         </div>
@@ -132,7 +130,6 @@
             <article class="site-card site-release-card">
                 <div class="site-card-head">
                     <div>
-                        <span class="site-section-kicker">{{ __('coolify.show.connection') }}</span>
                         <h3>{{ $connection->name }}</h3>
                     </div>
                 </div>
@@ -169,7 +166,6 @@
             </article>
 
             <aside class="site-card site-next-action">
-                <span class="site-section-kicker">{{ __('coolify.next.kicker') }}</span>
                 @if (! $hasToken)
                     <h3>{{ __('coolify.next.token_title') }}</h3>
                     <p>{{ __('coolify.next.token_hint') }}</p>
@@ -210,7 +206,6 @@
     <section id="inventory" class="site-section" role="tabpanel" data-site-panel aria-labelledby="coolify-inventory-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('coolify.tabs.inventory') }}</span>
                 <h2 id="coolify-inventory-heading">{{ __('coolify.tabs.inventory') }} @include('ops.coolify._hint', ['text' => __('coolify.show.defaults_lede')])</h2>
             </div>
         </div>
@@ -245,7 +240,6 @@
     <section id="configuration" class="site-section" role="tabpanel" data-site-panel aria-labelledby="coolify-configuration-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('coolify.tabs.configuration') }}</span>
                 <h2 id="coolify-configuration-heading">{{ __('coolify.tabs.configuration') }} @include('ops.coolify._hint', ['text' => __('coolify.show.lede')])</h2>
             </div>
         </div>

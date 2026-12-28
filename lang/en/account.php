@@ -31,6 +31,7 @@ return [
         'light' => 'Light',
         'semidark' => 'Semi-dark',
         'dark' => 'Dark',
+        'system' => 'System',
     ],
     'flash' => [
         'profile_updated' => 'Profile updated.',

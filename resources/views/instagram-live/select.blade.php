@@ -5,7 +5,7 @@
 @section('content')
     <section class="guest-card" aria-labelledby="instagram-live-select-heading">
         <div class="guest-brand">
-            <span class="ops-mark" aria-hidden="true"></span>
+            <img class="guest-mark" src="{{ asset('brand/deamon/icon.png') }}" alt="" width="32" height="32">
             <h1 id="instagram-live-select-heading">{{ __('instagram_live.public.select_title') }}</h1>
         </div>
         <p class="guest-lede">{{ __('instagram_live.public.select_lede', ['site' => $site->name]) }}</p>

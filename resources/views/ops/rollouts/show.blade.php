@@ -47,7 +47,7 @@
                 <dt>{{ __('rollouts.columns.sha') }}</dt>
                 <dd>
                     <code>{{ $rollout->sha }}</code>
-                    <button type="button" class="btn btn-ghost btn-sm" data-copy-value="{{ $rollout->sha }}">{{ __('ops.actions.copy') }}</button>
+                    <button type="button" class="ops-icon-btn ops-copy-btn" title="{{ __('ops.actions.copy') }}" aria-label="{{ __('ops.actions.copy') }}" data-copied-label="{{ __('ops.actions.copied') }}" data-copy-value="{{ $rollout->sha }}"><x-ops.icon name="copy" size="14" /></button>
                 </dd>
             </div>
             <div><dt>{{ __('rollouts.columns.status') }}</dt><dd><span class="status-chip {{ $rollout->status->chipClass() }}">{{ $rollout->status->label() }}</span></dd></div>

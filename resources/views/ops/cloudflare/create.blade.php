@@ -13,12 +13,7 @@
 @endsection
 
 @section('content')
-    <div class="site-section-heading">
-        <div>
-            <span class="site-section-kicker">{{ __('cloudflare.title') }}</span>
-            <h2>{{ __('cloudflare.create.title') }} @include('ops.cloudflare._hint', ['text' => __('cloudflare.create.lede')])</h2>
-        </div>
-    </div>
+    <p class="page-lede">{{ __('cloudflare.create.lede') }}</p>
 
     <section class="ops-panel" aria-labelledby="cf-permissions-heading">
         <h2 id="cf-permissions-heading">{{ __('cloudflare.permissions') }} @include('ops.cloudflare._hint', ['text' => __('cloudflare.permissions_lede')])</h2>

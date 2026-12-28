@@ -27,7 +27,7 @@
     };
 
     const shouldSkip = function (form) {
-        if (form.hasAttribute("data-ops-native") || form.hasAttribute("data-pref-form")) {
+        if (form.hasAttribute("data-ops-native")) {
             return true;
         }
         if ((form.getAttribute("target") || "") === "_blank") {

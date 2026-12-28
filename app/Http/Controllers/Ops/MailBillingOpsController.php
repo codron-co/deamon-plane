@@ -8,10 +8,12 @@ use App\Models\BillingSetting;
 use App\Models\MailOrder;
 use App\Services\Billing\MailBilling;
 use App\Services\Comail\ComailException;
+use App\Support\Lists\ListFragment;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 
 /**
@@ -23,7 +25,7 @@ class MailBillingOpsController extends Controller
 {
     public function __construct(private readonly MailBilling $billing) {}
 
-    public function index(Request $request): View|JsonResponse
+    public function index(Request $request): Response|JsonResponse
     {
         $validated = $request->validate([
             'status' => ['nullable', 'string', Rule::in(MailOrder::STATUSES)],
@@ -52,7 +54,7 @@ class MailBillingOpsController extends Controller
             ]);
         }
 
-        return view('ops.billing.orders.index', [
+        return ListFragment::respond($request, 'ops.billing.orders.index', 'ops.billing.orders._region', [
             'orders' => $query->paginate(50)->withQueryString(),
             'status' => $status,
             'method' => $method,

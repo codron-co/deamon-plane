@@ -1,6 +1,6 @@
 @extends('layouts.ops')
 
-@section('title', __('sites.deployments.title').' '.($deployment->shortSha() !== '' ? $deployment->shortSha() : ($deployment->status?->value ?? '')))
+@section('title', __('sites.deployments.title').' '.($deployment->shortSha() !== '' ? $deployment->shortSha() : ($deployment->status ? '· '.__('ops.deploy_status.'.$deployment->status->value) : '')))
 
 @section('content_class', 'ops-content-wide')
 
@@ -35,7 +35,6 @@
         <div class="site-hero-main">
             <div class="site-identity-copy">
                 <div class="site-title-row">
-                    <h2>{{ $commit !== __('ops.none') ? $commit : __('sites.deployments.title') }}</h2>
                     <span class="status-chip status-{{ $statusValue }}">{{ $deployment->status ? __('ops.deploy_status.'.$statusValue) : __('ops.unknown') }}</span>
                 </div>
                 <div class="site-domain-row">
@@ -52,7 +51,6 @@
 
     <div class="site-section-heading">
         <div>
-            <span class="site-section-kicker">{{ __('sites.deployments.kicker') }}</span>
             <h2>{{ __('sites.deployments.summary') }} @include('ops.dashboard._hint', ['text' => __('sites.deployments.lede_show')])</h2>
         </div>
     </div>
@@ -103,7 +101,6 @@
         <article class="site-card ops-diagnosis" id="deployment-diagnosis" aria-labelledby="deployment-diagnosis-heading" data-diagnosis-code="{{ $diagnosis->code }}">
             <div class="site-card-head">
                 <div>
-                    <span class="site-section-kicker">{{ __('deploy_diagnosis.kicker') }}</span>
                     <h3 id="deployment-diagnosis-heading">{{ $diagnosis->title() }} @include('ops.dashboard._hint', ['text' => __('deploy_diagnosis.hint')])</h3>
                 </div>
                 <div class="form-actions">
@@ -185,18 +182,17 @@
         <article class="site-card">
             <div class="site-card-head">
                 <div>
-                    <span class="site-section-kicker">{{ __('sites.deployments.output_kicker') }}</span>
                     <h3>{{ __('sites.deployments.output_title') }}</h3>
                 </div>
             </div>
             <div class="ops-copy-row">
-                <h2 id="deployment-error-heading">{{ __('sites.deployments.coolify_error') }}</h2>
+                <h4 id="deployment-error-heading">{{ __('sites.deployments.coolify_error') }}</h4>
                 <button type="button" class="btn btn-ghost btn-sm" data-copy-target="#deployment-error" data-copied-label="{{ __('sites.deployments.copied') }}">{{ __('sites.deployments.copy_error') }}</button>
             </div>
             <pre id="deployment-error" class="ops-pre">{{ $errorText }}</pre>
             <div class="ops-detail-section">
                 <div class="ops-copy-row">
-                    <h2 id="deployment-log-heading">{{ __('sites.deployments.logs') }}</h2>
+                    <h4 id="deployment-log-heading">{{ __('sites.deployments.logs') }}</h4>
                     <button type="button" class="btn btn-ghost btn-sm" data-copy-target="#deployment-log" data-copied-label="{{ __('sites.deployments.copied') }}">{{ __('sites.deployments.copy_logs') }}</button>
                 </div>
                 <pre id="deployment-log" class="ops-pre">{{ $logText }}</pre>
@@ -205,7 +201,6 @@
 
         <aside class="site-card site-next-action">
             <div>
-            <span class="site-section-kicker">{{ __('sites.deployments.next_action') }}</span>
             <h3>{{ __('sites.deployments.next_inspect') }}</h3>
             <p>{{ __('sites.deployments.next_inspect_hint') }}</p>
             </div>

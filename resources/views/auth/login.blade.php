@@ -1,41 +1,37 @@
-@extends('layouts.guest')
+@extends('layouts.auth')
 
 @section('title', __('auth.title'))
 
 @section('content')
-    <section class="guest-card" aria-labelledby="login-heading">
-        <div class="guest-brand">
-            <span class="ops-mark" aria-hidden="true"></span>
-            <div>
-                <p class="guest-kicker">{{ config('app.name') }}</p>
-                <h1 id="login-heading">{{ __('auth.heading') }}</h1>
+    <div class="auth-head">
+        <h1 class="auth-title">{{ __('auth.heading') }}</h1>
+        <p class="auth-description">{{ __('auth.lede') }}</p>
+    </div>
+
+    @if ($errors->any())
+        <div class="ops-alert" role="alert">{{ $errors->first() }}</div>
+    @endif
+
+    <form method="POST" action="{{ route('login') }}" class="auth-fields">
+        @csrf
+        <div class="auth-field">
+            <label class="auth-label" for="email">{{ __('auth.email') }}</label>
+            <input id="email" class="field-input" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"@if ($errors->any()) aria-invalid="true"@endif>
+        </div>
+        <div class="auth-field">
+            <label class="auth-label" for="password">{{ __('auth.password') }}</label>
+            <div class="field-password">
+                <input id="password" class="field-input" type="password" name="password" required autocomplete="current-password" data-password-input>
+                <button type="button" class="field-password-toggle" data-password-toggle data-label-show="{{ __('auth.show_password') }}" data-label-hide="{{ __('auth.hide_password') }}" aria-label="{{ __('auth.show_password') }}" title="{{ __('auth.show_password') }}" aria-pressed="false" hidden>
+                    <x-ops.icon name="eye" size="16" data-password-icon-show />
+                    <x-ops.icon name="eye-off" size="16" data-password-icon-hide />
+                </button>
             </div>
         </div>
-        <p class="guest-lede">{{ __('auth.lede') }}</p>
-
-        @if ($errors->any())
-            <div class="ops-alert" role="alert">
-                {{ $errors->first() }}
-            </div>
-        @endif
-
-        <form method="POST" action="{{ route('login') }}" class="ops-form">
-            @csrf
-            <div class="field">
-                <label class="field-label" for="email">{{ __('auth.email') }}</label>
-                <input id="email" class="field-input" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username">
-                @error('email') <p class="field-error">{{ $message }}</p> @enderror
-            </div>
-            <div class="field">
-                <label class="field-label" for="password">{{ __('auth.password') }}</label>
-                <input id="password" class="field-input" type="password" name="password" required autocomplete="current-password">
-                @error('password') <p class="field-error">{{ $message }}</p> @enderror
-            </div>
-            <label class="field-check">
-                <input type="checkbox" name="remember">
-                <span>{{ __('auth.remember') }}</span>
-            </label>
-            <button type="submit" class="btn btn-primary btn-block">{{ __('auth.submit') }}</button>
-        </form>
-    </section>
+        <label class="auth-check">
+            <input type="checkbox" name="remember">
+            <span>{{ __('auth.remember') }}</span>
+        </label>
+        <button type="submit" class="btn btn-primary auth-submit">{{ __('auth.submit') }}</button>
+    </form>
 @endsection

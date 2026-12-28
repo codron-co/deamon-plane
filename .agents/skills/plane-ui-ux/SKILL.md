@@ -12,7 +12,7 @@ The interface must optimize for scanability, operational confidence and low-erro
 
 1. `AGENTS.md`
 2. `resources/views/layouts/ops.blade.php`
-3. `public/css/ops.css`
+3. `docs/ui/deamon-admin-ui.md` and `public/css/plane-admin.css` (`public/css/deamon/*` is synced from the CMS, never edited here)
 4. The Blade view(s) and vanilla JS touched by the task
 5. `docs/plans/2026-09-10-ui-ux-remediation.md` when the task concerns the UI foundation
 
@@ -57,7 +57,7 @@ The bottom sidebar user control is a single clickable row containing avatar/init
 
 - Account / Profile
 - Preferences
-- Appearance: Light / Semi-dark / Dark
+- Appearance: Light / Semi-dark (default) / Dark / System
 - Language
 - Sign out
 
@@ -72,8 +72,9 @@ All themes must be driven by CSS custom properties, not copied selectors with sc
 Required modes:
 
 - `light`
-- `semidark`
+- `semidark` (default)
 - `dark`
+- `system`
 
 At minimum tokenise:
 

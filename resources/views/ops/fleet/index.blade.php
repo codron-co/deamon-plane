@@ -10,7 +10,6 @@
 
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('fleet.kicker') }}</span>
                 <h2>{{ __('fleet.heading') }} @include('ops.dashboard._hint', ['text' => __('fleet.lede')])</h2>
             </div>
         </div>

@@ -71,21 +71,28 @@ class PreferencesAppearanceTest extends TestCase
         $this->assertSame(Appearance::Light, $user->fresh()->appearance);
     }
 
-    public function test_user_menu_uses_cycle_buttons_not_a_preferences_page_link(): void
+    public function test_header_offers_every_appearance_and_saves_to_the_account(): void
     {
-        $html = $this->actingAs($this->operator())
+        $response = $this->actingAs($this->operator())
             ->get(route('ops.fleet'))
             ->assertOk()
-            ->assertSee('data-pref="appearance"', false)
-            ->assertSee('data-pref="locale"', false)
-            ->getContent();
+            ->assertSee('data-ops-appearance-url="'.route('ops.account.appearance').'"', false);
 
-        $this->assertTrue(
-            str_contains($html, '"value":"light"') || str_contains($html, '&quot;value&quot;:&quot;light&quot;'),
-            'Cycle button must expose parseable appearance options',
-        );
-        $this->assertStringNotContainsString('ops-theme-choice', $html);
-        $this->assertStringNotContainsString('href="'.route('ops.account.preferences').'"', $html);
+        foreach (Appearance::cases() as $appearance) {
+            $response->assertSee('data-ops-appearance="'.$appearance->value.'"', false);
+        }
+    }
+
+    public function test_new_accounts_start_in_semi_dark_and_system_can_be_saved(): void
+    {
+        $operator = $this->operator();
+        $this->assertSame(Appearance::SemiDark->value, $operator->fresh()->appearanceValue());
+
+        $this->actingAs($operator)
+            ->postJson(route('ops.account.appearance'), ['appearance' => 'system'])
+            ->assertSuccessful();
+
+        $this->assertSame('system', $operator->fresh()->appearanceValue());
     }
 
     private function operator(): User
