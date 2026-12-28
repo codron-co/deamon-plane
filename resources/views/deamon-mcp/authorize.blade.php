@@ -5,9 +5,8 @@
 @section('content')
     <section class="guest-card" aria-labelledby="deamon-mcp-heading">
         <div class="guest-brand">
-            <span class="ops-mark" aria-hidden="true"></span>
+            <img class="guest-mark" src="{{ rtrim(\App\Support\PublicAppUrl::forAgents(), '/') }}/brand/deamon/icon.png" alt="" width="32" height="32">
             <div>
-                <p class="guest-kicker">Deamon</p>
                 <h1 id="deamon-mcp-heading">
                     {{ $requester === 'ChatGPT' ? __('deamon_mcp.public.heading_chatgpt') : __('deamon_mcp.public.heading') }}
                 </h1>

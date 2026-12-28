@@ -26,16 +26,6 @@
         $initialTab = ($canWrite && $addErrors) ? 'add' : '';
     @endphp
 
-    <header class="site-hero">
-        <div class="site-hero-main">
-            <div class="site-identity-copy">
-                <div class="site-title-row">
-                    <h2>{{ __('cloudflare.defaults.title') }}</h2>
-                </div>
-            </div>
-        </div>
-    </header>
-
     @if ($canWrite)
         <nav class="site-section-nav" aria-label="{{ __('cloudflare.defaults.title') }}" role="tablist" data-site-tabs data-initial-tab="{{ $initialTab }}">
             <a class="is-active" href="#records" role="tab" aria-selected="true" aria-controls="records">{{ __('cloudflare.metrics.records') }}</a>
@@ -46,8 +36,7 @@
     <section id="records" class="site-section" role="tabpanel" data-site-panel aria-labelledby="cf-defaults-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('cloudflare.defaults.nav') }}</span>
-                <h2 id="cf-defaults-heading">{{ __('cloudflare.defaults.title') }} @include('ops.cloudflare._hint', ['text' => __('cloudflare.defaults.lede')])</h2>
+                <h2 id="cf-defaults-heading">{{ __('cloudflare.metrics.records') }} @include('ops.cloudflare._hint', ['text' => __('cloudflare.defaults.lede')])</h2>
             </div>
         </div>
         <p class="field-hint">{{ __('cloudflare.defaults.hint') }}</p>
@@ -59,7 +48,7 @@
         @else
             <div class="sites-table-wrap">
                 <table class="ops-table">
-                    <thead>
+                    <thead @if ($canWrite) class="visually-hidden" @endif>
                         <tr>
                             <th>{{ __('cloudflare.dns.type') }}</th>
                             <th>{{ __('cloudflare.dns.name') }}</th>
@@ -112,7 +101,6 @@
         <section id="add" class="site-section" role="tabpanel" data-site-panel aria-labelledby="cf-default-add-heading">
             <div class="site-section-heading">
                 <div>
-                    <span class="site-section-kicker">{{ __('cloudflare.dns.add') }}</span>
                     <h2 id="cf-default-add-heading">{{ __('cloudflare.dns.add') }} @include('ops.cloudflare._hint', ['text' => __('cloudflare.defaults.hint')])</h2>
                 </div>
             </div>

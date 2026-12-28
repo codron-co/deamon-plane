@@ -22,7 +22,6 @@
             <span class="site-identity-mark" aria-hidden="true">{{ mb_strtoupper(mb_substr($site->name, 0, 1)) }}</span>
             <div class="site-identity-copy">
                 <div class="site-title-row">
-                    <h2>{{ $site->name }}</h2>
                     @include('ops.mail-customers._state-chip')
                     <span class="version-chip">{{ __('mail_customers.mail_only') }}</span>
                 </div>

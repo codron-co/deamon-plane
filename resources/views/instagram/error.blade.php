@@ -5,9 +5,8 @@
 @section('content')
     <section class="guest-card" aria-labelledby="instagram-error-heading">
         <div class="guest-brand">
-            <span class="ops-mark" aria-hidden="true"></span>
+            <img class="guest-mark" src="{{ asset('brand/deamon/icon.png') }}" alt="" width="32" height="32">
             <div>
-                <p class="guest-kicker">{{ config('app.name') }}</p>
                 <h1 id="instagram-error-heading">{{ __('instagram.public.error_title') }}</h1>
             </div>
         </div>

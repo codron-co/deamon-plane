@@ -229,15 +229,16 @@
 
                 <button
                     type="button"
-                    class="btn btn-secondary btn-sm plane-filter-toggle @if ($activeFilterCount > 0) is-active @endif"
+                    class="ops-icon-btn ops-icon-btn--outline plane-filter-toggle @if ($activeFilterCount > 0) is-active @endif"
                     aria-expanded="false"
                     aria-controls="sites-filter-panel"
+                    aria-label="{{ __('sites.filter_panel.toggle') }}"
+                    title="{{ __('sites.filter_panel.toggle') }}"
                     data-sites-filter-toggle
                     data-ops-shortcut-filters
                     aria-keyshortcuts="F"
                 >
-                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-                    <span>{{ __('sites.filter_panel.toggle') }}</span>
+                    <x-ops.icon name="funnel" />
                     <span class="plane-count" data-sites-filter-count @if ($activeFilterCount === 0) hidden @endif>{{ $activeFilterCount }}</span>
                 </button>
                 @include('ops.sites._columns-picker')

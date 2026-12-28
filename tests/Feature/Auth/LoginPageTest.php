@@ -18,7 +18,7 @@ class LoginPageTest extends TestCase
             ->assertSee('guest-card', false)
             ->assertSee('guest-shell', false)
             ->assertSee('ops-guest', false)
-            ->assertSee('family=Inter', false)
+            ->assertSee('family=Geist', false)
             ->assertSee(__('auth.heading'), false)
             ->assertSee(__('auth.lede'), false)
             ->assertSee('name="email"', false)

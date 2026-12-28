@@ -31,6 +31,7 @@ return [
         'light' => 'Açık',
         'semidark' => 'Yarı koyu',
         'dark' => 'Koyu',
+        'system' => 'Sistem',
     ],
     'flash' => [
         'profile_updated' => 'Profil güncellendi.',

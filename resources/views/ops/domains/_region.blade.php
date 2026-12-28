@@ -92,11 +92,11 @@
                                     <code>{{ $row->domain }}</code>
                                     <button
                                         type="button"
-                                        class="btn btn-ghost btn-sm"
+                                        class="ops-icon-btn ops-copy-btn" title="{{ __('domains.actions.copy') }}"
                                         data-copy-value="{{ $row->domain }}"
                                         data-copied-label="{{ __('sites.detail.copied') }}"
                                         aria-label="{{ __('domains.actions.copy_host', ['host' => $row->domain]) }}"
-                                    >{{ __('domains.actions.copy') }}</button>
+                                    ><x-ops.icon name="copy" size="14" /></button>
                                 </span>
                             </td>
                             <td>

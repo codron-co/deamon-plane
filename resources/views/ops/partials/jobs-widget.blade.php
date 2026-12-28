@@ -43,17 +43,19 @@
                 <span class="ops-jobs-count" data-ops-jobs-count hidden></span>
             </button>
             <div class="ops-jobs-header-actions">
-                <a class="ops-jobs-filter ops-jobs-history" href="{{ route('ops.activity') }}">{{ __('ops.jobs.history') }}</a>
+                <a class="ops-icon-btn ops-jobs-history" href="{{ route('ops.activity') }}" aria-label="{{ __('ops.jobs.history') }}" title="{{ __('ops.jobs.history') }}"><x-ops.icon name="history" size="16" /></a>
                 <button
                     type="button"
-                    class="ops-jobs-filter"
+                    class="ops-icon-btn ops-jobs-filter"
                     data-ops-jobs-failed
                     aria-pressed="false"
-                >{{ __('ops.jobs.failed_only') }}</button>
-                <button type="button" class="ops-icon-btn" data-ops-jobs-minimize aria-label="{{ __('ops.jobs.minimize') }}">
+                    aria-label="{{ __('ops.jobs.failed_only') }}"
+                    title="{{ __('ops.jobs.failed_only') }}"
+                ><x-ops.icon name="triangle-alert" /></button>
+                <button type="button" class="ops-icon-btn" data-ops-jobs-minimize aria-label="{{ __('ops.jobs.minimize') }}" title="{{ __('ops.jobs.minimize') }}">
                     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 8h9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
                 </button>
-                <button type="button" class="ops-icon-btn" data-ops-jobs-close aria-label="{{ __('ops.jobs.close') }}">
+                <button type="button" class="ops-icon-btn" data-ops-jobs-close aria-label="{{ __('ops.jobs.close') }}" title="{{ __('ops.jobs.close') }}">
                     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
                 </button>
             </div>

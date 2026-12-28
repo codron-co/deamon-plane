@@ -26,7 +26,6 @@
             <div class="site-identity-mark" aria-hidden="true">{{ \App\Support\IdentityMark::letter($connection->displayName()) }}</div>
             <div class="site-identity-copy">
                 <div class="site-title-row">
-                    <h2>{{ $connection->displayName() }}</h2>
                     <span class="status-chip {{ $connection->status?->chipClass() }}">{{ $connection->status?->label() }}</span>
                 </div>
                 <div class="site-domain-row">
@@ -47,7 +46,6 @@
     <section class="site-section" aria-labelledby="theme-git-overview-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('themes.git.show.kicker') }}</span>
                 <h2 id="theme-git-overview-heading">{{ __('themes.git.show.overview') }}</h2>
             </div>
         </div>
@@ -77,7 +75,6 @@
         <section class="site-section" aria-labelledby="theme-git-settings-heading">
             <div class="site-section-heading">
                 <div>
-                    <span class="site-section-kicker">{{ __('themes.git.show.settings_kicker') }}</span>
                     <h2 id="theme-git-settings-heading">{{ __('themes.git.show.settings') }}</h2>
                 </div>
             </div>

@@ -12,12 +12,7 @@
 @endsection
 
 @section('content')
-    <div class="site-section-heading">
-        <div>
-            <span class="site-section-kicker">{{ __('cloudflare.title') }}</span>
-            <h2>{{ __('cloudflare.title') }} @include('ops.cloudflare._hint', ['text' => __('cloudflare.lede')])</h2>
-        </div>
-    </div>
+    <p class="page-lede">{{ __('cloudflare.lede') }}</p>
 
     @if ($accounts->isEmpty())
         <div class="empty-panel">
@@ -53,11 +48,11 @@
                                     <code>{{ $account->account_id }}</code>
                                     <button
                                         type="button"
-                                        class="btn btn-ghost btn-sm"
+                                        class="ops-icon-btn ops-copy-btn" title="{{ __('ops.actions.copy') }}"
                                         data-copy-value="{{ $account->account_id }}"
                                         data-copied-label="{{ __('ops.actions.copied') }}"
                                         aria-label="{{ __('cloudflare.copy_account_id') }}"
-                                    >{{ __('ops.actions.copy') }}</button>
+                                    ><x-ops.icon name="copy" size="14" /></button>
                                 @else
                                     {{ __('ops.none') }}
                                 @endif

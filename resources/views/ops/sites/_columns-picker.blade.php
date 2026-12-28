@@ -6,12 +6,8 @@
 @endphp
 
 <details class="ops-action-menu ops-columns-picker" data-ops-action-menu data-ops-columns-picker>
-    <summary class="btn btn-secondary btn-sm">
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
-            <rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1.5"/>
-            <path d="M6.5 2.75v10.5M10 2.75v10.5"/>
-        </svg>
-        {{ __('sites.columns_picker.trigger') }}
+    <summary class="ops-icon-btn ops-icon-btn--outline" aria-label="{{ __('sites.columns_picker.trigger') }}" title="{{ __('sites.columns_picker.trigger') }}">
+        <x-ops.icon name="columns-3" />
     </summary>
     <div class="ops-action-popover ops-columns-popover" role="menu">
         {{-- data-ops-list-refresh: the saved layout only shows up once the table region is re-rendered. --}}

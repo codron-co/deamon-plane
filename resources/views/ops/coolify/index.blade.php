@@ -11,12 +11,7 @@
 @endsection
 
 @section('content')
-    <div class="site-section-heading">
-        <div>
-            <span class="site-section-kicker">{{ __('coolify.title') }}</span>
-            <h2>{{ __('coolify.title') }} @include('ops.coolify._hint', ['text' => __('coolify.lede')])</h2>
-        </div>
-    </div>
+    <p class="page-lede">{{ __('coolify.lede') }}</p>
 
     @if ($connections->isEmpty())
         <div class="empty-panel">

@@ -28,11 +28,6 @@
         @endif
     </div>
 
-    <div class="ops-tabs" style="margin-bottom: 1rem;">
-        <a class="btn btn-ghost btn-sm" href="{{ route('ops.mail-servers.index') }}">{{ __('mail.title') }}</a>
-        <a class="btn btn-primary btn-sm" href="{{ route('ops.platform-mail.edit') }}">{{ __('platform_mail.title') }}</a>
-    </div>
-
     <form method="POST" action="{{ route('ops.platform-mail.update') }}" class="ops-form ops-form-stack">
         @csrf
         @method('PUT')

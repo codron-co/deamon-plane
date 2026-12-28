@@ -118,7 +118,7 @@ class User extends Authenticatable
             ? $this->appearance->value
             : (string) $this->appearance;
 
-        return in_array($value, Appearance::values(), true) ? $value : Appearance::Dark->value;
+        return in_array($value, Appearance::values(), true) ? $value : Appearance::DEFAULT->value;
     }
 
     public function localeValue(): string

@@ -20,6 +20,6 @@ class OpsAppearance
 
         return is_string($cookie) && in_array($cookie, Appearance::values(), true)
             ? $cookie
-            : Appearance::Dark->value;
+            : Appearance::DEFAULT->value;
     }
 }

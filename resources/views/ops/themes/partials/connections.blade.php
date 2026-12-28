@@ -1,7 +1,6 @@
 <section class="site-section" aria-labelledby="theme-git-heading">
     <div class="site-section-heading">
         <div>
-            <span class="site-section-kicker">{{ __('themes.git.kicker') }}</span>
             <h2 id="theme-git-heading">{{ __('themes.git.title') }} <button class="site-hint" type="button" aria-label="{{ __('themes.git.lede') }}"><span aria-hidden="true">i</span><span role="tooltip">{{ __('themes.git.lede') }}</span></button></h2>
         </div>
     </div>

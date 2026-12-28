@@ -1,0 +1,4269 @@
+/* Synced from codron-co/deamon resources/css/admin/ui/components.css @ 0726e148d by tools/sync-deamon-ui.mjs. Do not edit here. */
+/*
+ * components layer: shared admin primitives re-skinned to OrbynAdmin's shadcn components.
+ * Source: OrbynAdmin src/components/ui/* (commit 6c2796f), MIT License,
+ * Copyright (c) 2026 OrbynAdmin. Spec: docs/admin-ui/ORBYN-SPEC.md (section numbers below).
+ *
+ * Rules: px only (legacy root font-size is 125%), colors through tokens only, every primitive
+ * sets its own font-size/line-height. Legacy class names are kept (644 views use them); the
+ * selectors repeat admin.css specificity so load order (admin-ui.css after admin.css) wins.
+ * The only literal colors are inside data: URLs (SVG cannot read CSS variables); each one mirrors
+ * a token and has an html.dark twin.
+ */
+
+/* ==========================================================================
+   0. Shared helpers
+   ========================================================================== */
+
+:root {
+    --ui-ring-popover: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), var(--shadow-md);
+    --ui-input-bg: transparent;
+    --ui-input-bg-hover: transparent;
+    --ui-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --ui-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fafafa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    --ui-minus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fafafa' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+    --ui-icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    --ui-icon-alert-circle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
+    --ui-icon-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
+}
+
+html.dark,
+html.semi-dark [data-theme-scope="dark"] {
+    --ui-input-bg: color-mix(in oklab, var(--input) 30%, transparent);
+    --ui-input-bg-hover: color-mix(in oklab, var(--input) 50%, transparent);
+    --ui-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1a1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --ui-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23171717' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    --ui-minus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23171717' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+}
+
+@keyframes ui-overlay-in {
+    from { opacity: 0; }
+}
+
+@keyframes ui-overlay-out {
+    to { opacity: 0; }
+}
+
+@keyframes ui-zoom-in {
+    from { opacity: 0; transform: scale(.95); }
+}
+
+@keyframes ui-zoom-out {
+    to { opacity: 0; transform: scale(.95); }
+}
+
+/* dropdown / select / popover: fade + zoom .95 + 8px slide from the trigger side (top-2) */
+@keyframes ui-menu-in {
+    from { opacity: 0; transform: translateY(-8px) scale(.95); }
+}
+
+@keyframes ui-pulse {
+    50% { opacity: .5; }
+}
+
+@keyframes ui-toast-in {
+    from { opacity: 0; transform: translateY(100%); }
+}
+
+@keyframes ui-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ==========================================================================
+   1. Button (spec 5.1)  .btn = outline, .btn-primary = default, .btn-secondary,
+      .btn-ghost, .btn-danger = destructive (soft), .btn-link; sizes .btn-sm / .btn-xs / .btn-lg,
+      icon-only .btn-icon; new markup may also use .ui-btn with the same modifiers.
+   ========================================================================== */
+
+.btn,
+.ui-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--background);
+    background-clip: padding-box;
+    color: var(--foreground);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-decoration: none;
+    white-space: nowrap;
+    user-select: none;
+    outline: none;
+    cursor: pointer;
+    box-shadow: none;
+    transition: all var(--duration) var(--ease);
+}
+
+html.dark .btn,
+html.dark .ui-btn,
+html.semi-dark [data-theme-scope="dark"] .btn,
+html.semi-dark [data-theme-scope="dark"] .ui-btn {
+    border-color: var(--input);
+    background-color: var(--ui-input-bg);
+}
+
+.btn:hover,
+.ui-btn:hover,
+.btn[aria-expanded="true"] {
+    background-color: var(--muted);
+    color: var(--foreground);
+}
+
+html.dark .btn:hover,
+html.dark .ui-btn:hover,
+html.dark .btn[aria-expanded="true"],
+html.semi-dark [data-theme-scope="dark"] .btn:hover,
+html.semi-dark [data-theme-scope="dark"] .ui-btn:hover,
+html.semi-dark [data-theme-scope="dark"] .btn[aria-expanded="true"] {
+    background-color: var(--ui-input-bg-hover);
+}
+
+.btn:active:not([aria-haspopup]):not(:disabled),
+.ui-btn:active:not([aria-haspopup]):not(:disabled) {
+    transform: translateY(1px);
+}
+
+.btn:focus-visible,
+.ui-btn:focus-visible {
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+.btn:disabled,
+.btn.is-disabled,
+.btn[aria-disabled="true"],
+.ui-btn:disabled {
+    opacity: .5;
+    pointer-events: none;
+}
+
+.btn :is(iconify-icon, svg),
+.btn svg,
+.ui-btn :is(iconify-icon, svg),
+.ui-btn svg {
+    flex-shrink: 0;
+    pointer-events: none;
+}
+
+.btn svg:not([width]),
+.ui-btn svg:not([width]) {
+    width: 16px;
+    height: 16px;
+}
+
+/* default (primary) */
+.btn-primary,
+html.dark .btn-primary,
+.ui-btn-primary,
+html.dark .ui-btn-primary,
+html.semi-dark [data-theme-scope="dark"] .btn-primary,
+html.semi-dark [data-theme-scope="dark"] .ui-btn-primary {
+    border-color: transparent;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.btn-primary:hover,
+html.dark .btn-primary:hover,
+.ui-btn-primary:hover,
+html.dark .ui-btn-primary:hover,
+.btn-primary[aria-expanded="true"],
+html.dark .btn-primary[aria-expanded="true"],
+html.semi-dark [data-theme-scope="dark"] .btn-primary:hover,
+html.semi-dark [data-theme-scope="dark"] .ui-btn-primary:hover,
+html.semi-dark [data-theme-scope="dark"] .btn-primary[aria-expanded="true"] {
+    border-color: transparent;
+    background-color: color-mix(in oklab, var(--primary) 80%, transparent);
+    color: var(--primary-foreground);
+}
+
+/* secondary */
+.btn-secondary,
+html.dark .btn-secondary,
+.ui-btn-secondary,
+html.dark .ui-btn-secondary,
+html.semi-dark [data-theme-scope="dark"] .btn-secondary,
+html.semi-dark [data-theme-scope="dark"] .ui-btn-secondary {
+    border-color: transparent;
+    background-color: var(--secondary);
+    color: var(--secondary-foreground);
+}
+
+.btn-secondary:hover,
+html.dark .btn-secondary:hover,
+.ui-btn-secondary:hover,
+html.dark .ui-btn-secondary:hover,
+html.semi-dark [data-theme-scope="dark"] .btn-secondary:hover,
+html.semi-dark [data-theme-scope="dark"] .ui-btn-secondary:hover {
+    background-color: color-mix(in oklch, var(--secondary), var(--foreground) 5%);
+    color: var(--secondary-foreground);
+}
+
+/* ghost */
+.btn-ghost,
+html.dark .btn-ghost,
+.ui-btn-ghost,
+html.dark .ui-btn-ghost,
+html.semi-dark [data-theme-scope="dark"] .btn-ghost,
+html.semi-dark [data-theme-scope="dark"] .ui-btn-ghost {
+    border-color: transparent;
+    background-color: transparent;
+}
+
+.btn-ghost:hover,
+.ui-btn-ghost:hover {
+    background-color: var(--muted);
+}
+
+html.dark .btn-ghost:hover,
+html.dark .ui-btn-ghost:hover,
+html.semi-dark [data-theme-scope="dark"] .btn-ghost:hover,
+html.semi-dark [data-theme-scope="dark"] .ui-btn-ghost:hover {
+    background-color: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+/* destructive: soft tinted (not solid red) */
+.btn-danger,
+.btn-danger-soft,
+html.dark .btn-danger,
+html.dark .btn-danger-soft,
+.ui-btn-destructive,
+html.dark .ui-btn-destructive,
+html.semi-dark [data-theme-scope="dark"] .btn-danger,
+html.semi-dark [data-theme-scope="dark"] .btn-danger-soft,
+html.semi-dark [data-theme-scope="dark"] .ui-btn-destructive {
+    border-color: transparent;
+    background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
+    color: var(--destructive);
+}
+
+.btn-danger:hover,
+.btn-danger-soft:hover,
+.ui-btn-destructive:hover {
+    background-color: color-mix(in oklab, var(--destructive) 20%, transparent);
+    color: var(--destructive);
+}
+
+html.dark .btn-danger,
+html.dark .btn-danger-soft,
+html.dark .ui-btn-destructive,
+html.semi-dark [data-theme-scope="dark"] .btn-danger,
+html.semi-dark [data-theme-scope="dark"] .btn-danger-soft,
+html.semi-dark [data-theme-scope="dark"] .ui-btn-destructive {
+    background-color: color-mix(in oklab, var(--destructive) 20%, transparent);
+}
+
+html.dark .btn-danger:hover,
+html.dark .btn-danger-soft:hover,
+html.dark .ui-btn-destructive:hover,
+html.semi-dark [data-theme-scope="dark"] .btn-danger:hover,
+html.semi-dark [data-theme-scope="dark"] .btn-danger-soft:hover,
+html.semi-dark [data-theme-scope="dark"] .ui-btn-destructive:hover {
+    background-color: color-mix(in oklab, var(--destructive) 30%, transparent);
+}
+
+.btn-danger:focus-visible,
+.btn-danger-soft:focus-visible,
+.ui-btn-destructive:focus-visible {
+    border-color: color-mix(in oklab, var(--destructive) 40%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
+}
+
+html.dark .btn-danger:focus-visible,
+html.dark .btn-danger-soft:focus-visible,
+html.semi-dark [data-theme-scope="dark"] .btn-danger:focus-visible,
+html.semi-dark [data-theme-scope="dark"] .btn-danger-soft:focus-visible {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 40%, transparent);
+}
+
+/* link */
+.btn-link,
+html.dark .btn-link,
+.ui-btn-link,
+html.semi-dark [data-theme-scope="dark"] .btn-link {
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--primary);
+    text-underline-offset: 4px;
+}
+
+.btn-link:hover,
+html.dark .btn-link:hover,
+.ui-btn-link:hover,
+html.semi-dark [data-theme-scope="dark"] .btn-link:hover {
+    background-color: transparent;
+    color: var(--primary);
+    text-decoration: underline;
+}
+
+.btn[aria-invalid="true"] {
+    border-color: var(--destructive);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
+}
+
+/* sizes */
+.btn-sm,
+.ui-btn-sm {
+    gap: 4px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: var(--radius-md);
+    font-size: 12.8px;
+    line-height: 18.3px;
+}
+
+.btn-xs,
+.ui-btn-xs {
+    gap: 4px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0 8px;
+    border-radius: var(--radius-md);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.btn-lg,
+.ui-btn-lg {
+    height: 36px;
+    min-height: 36px;
+}
+
+.btn.btn-icon,
+.ui-btn-icon {
+    width: 36px;
+    min-width: 36px;
+    padding: 0;
+}
+
+.btn.btn-sm.btn-icon,
+.ui-btn-icon.ui-btn-sm {
+    width: 28px;
+    min-width: 28px;
+}
+
+.btn.btn-xs.btn-icon {
+    width: 24px;
+    min-width: 24px;
+}
+
+.btn-block {
+    display: flex;
+    width: 100%;
+}
+
+/* Icon-only legacy buttons.
+   .icon-button   = ghost icon button 32px (table row actions, spec 4.6 "size-8")
+   .media-icon-btn = outline icon button 32px (pagination / toolbar icon buttons) */
+.icon-button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    background: transparent;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    text-decoration: none;
+    outline: none;
+    cursor: pointer;
+    transition: all var(--duration) var(--ease);
+}
+
+.icon-button:hover,
+.icon-button[aria-expanded="true"],
+.category-list-actions .icon-button:hover {
+    background: var(--muted);
+    color: var(--foreground);
+}
+
+html.dark .icon-button:hover,
+html.dark .category-list-actions .icon-button:hover,
+html.semi-dark [data-theme-scope="dark"] .icon-button:hover,
+html.semi-dark [data-theme-scope="dark"] .category-list-actions .icon-button:hover {
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+.icon-button:active:not([aria-haspopup]) {
+    transform: translateY(1px);
+}
+
+.icon-button:focus-visible {
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+.icon-button-danger,
+.icon-button-danger:hover {
+    color: var(--destructive);
+}
+
+.icon-button-danger:hover {
+    background: color-mix(in oklab, var(--destructive) 10%, transparent);
+}
+
+.icon-button.is-disabled,
+.icon-button:disabled {
+    opacity: .5;
+    pointer-events: none;
+}
+
+.media-icon-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--background);
+    background-clip: padding-box;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    outline: none;
+    cursor: pointer;
+    transition: all var(--duration) var(--ease);
+}
+
+html.dark .media-icon-btn,
+html.semi-dark [data-theme-scope="dark"] .media-icon-btn {
+    border-color: var(--input);
+    background-color: var(--ui-input-bg);
+}
+
+.media-icon-btn:hover,
+.media-icon-btn[aria-expanded="true"] {
+    background-color: var(--muted);
+    color: var(--foreground);
+}
+
+html.dark .media-icon-btn:hover,
+html.semi-dark [data-theme-scope="dark"] .media-icon-btn:hover {
+    background-color: var(--ui-input-bg-hover);
+}
+
+.media-icon-btn:active:not([aria-haspopup]) {
+    transform: translateY(1px);
+}
+
+.media-icon-btn:focus-visible {
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+.media-icon-btn:disabled {
+    opacity: .5;
+    pointer-events: none;
+}
+
+.media-icon-btn-sm {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-md);
+}
+
+.media-icon-btn-danger,
+html.dark .media-icon-btn-danger,
+html.semi-dark [data-theme-scope="dark"] .media-icon-btn-danger {
+    border-color: transparent;
+    background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
+    color: var(--destructive);
+}
+
+.media-icon-btn-danger:hover,
+html.dark .media-icon-btn-danger:hover,
+html.semi-dark [data-theme-scope="dark"] .media-icon-btn-danger:hover {
+    background-color: color-mix(in oklab, var(--destructive) 20%, transparent);
+    color: var(--destructive);
+}
+
+/* ==========================================================================
+   2. Label, field, help and error (spec 5.8, 4.7)
+   ========================================================================== */
+
+.ui-label,
+.field-label,
+.form-label,
+.field > label:not(:has(> input[type="checkbox"], > input[type="radio"])) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 14px;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
+    user-select: none;
+}
+
+.field-label {
+    margin-bottom: 8px;
+}
+
+.field > .field-label,
+.form-field > .field-label,
+.form-group > .field-label {
+    margin-bottom: 0;
+}
+
+.field-label-text {
+    line-height: 14px;
+}
+
+.field-label-leading {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.field {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.field label {
+    color: var(--foreground);
+    font-weight: 500;
+}
+
+/* label-with-checkbox inside a field = checkbox row label (font-normal) */
+.field label:has(> input[type="checkbox"], > input[type="radio"]) {
+    font-weight: 400;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* Field help (spec 4.7 "hint": 12px muted) */
+.field-hint-text,
+.field-meta,
+.field-help,
+.form-help,
+.help-text,
+.field > .page-description,
+.field > small {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+}
+
+/* Field error (spec 4.7: text-xs destructive with a 14px AlertCircle) */
+.field-error,
+.input-error:not(input):not(textarea):not(select) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--destructive);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+}
+
+.field-error::before,
+.input-error:not(input):not(textarea):not(select)::before {
+    content: "";
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    background-color: currentColor;
+    -webkit-mask: var(--ui-icon-alert-circle) center / 14px 14px no-repeat;
+    mask: var(--ui-icon-alert-circle) center / 14px 14px no-repeat;
+}
+
+.field-error:empty {
+    display: none;
+}
+
+/* Info tooltip trigger next to labels */
+.field-hint {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: help;
+}
+
+.field-hint:hover,
+.field-hint:focus-visible {
+    color: var(--foreground);
+    outline: none;
+}
+
+.field-hint:focus-visible {
+    box-shadow: var(--ring-focus);
+}
+
+/* Undefined-but-used layout helpers */
+.grid-1 {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.field-span-2 {
+    grid-column: 1 / -1;
+}
+
+.page-heading-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ==========================================================================
+   3. Input / textarea / native select (spec 5.2, 5.3, 5.4)
+   Selector list mirrors admin.css so equal specificity + later load wins.
+   ========================================================================== */
+
+.ui-input,
+.input,
+.textarea,
+.select,
+.form-control,
+.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]),
+.field > select,
+.field > textarea,
+.form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]),
+.form-field > select,
+.form-field > textarea,
+.form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]),
+.form-group > select,
+.form-group > textarea,
+.page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]),
+.page-form-layout > select,
+.page-form-layout > textarea {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 32px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-lg);
+    background-color: var(--ui-input-bg);
+    color: var(--foreground);
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 400;
+    letter-spacing: normal;
+    box-shadow: none;
+    outline: none;
+    transition: color var(--duration) var(--ease), background-color var(--duration) var(--ease), border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+}
+
+@media (min-width: 768px) {
+    .ui-input,
+    .input,
+    .textarea,
+    .select,
+    .form-control,
+    .field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]),
+    .field > select,
+    .field > textarea,
+    .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]),
+    .form-field > select,
+    .form-field > textarea,
+    .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]),
+    .form-group > select,
+    .form-group > textarea,
+    .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]),
+    .page-form-layout > select,
+    .page-form-layout > textarea {
+        font-size: 14px;
+    }
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .input,
+    .textarea,
+    .select,
+    .ui-input,
+    .field > input,
+    .field > select,
+    .field > textarea {
+        font-size: 16px !important;
+    }
+}
+
+.input::placeholder,
+.textarea::placeholder,
+.ui-input::placeholder,
+.form-control::placeholder,
+.field > input::placeholder,
+.field > textarea::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+}
+
+.ui-input:focus,
+.input:focus,
+.textarea:focus,
+.select:focus,
+.form-control:focus,
+.field > input:focus,
+.field > select:focus,
+.field > textarea:focus,
+.form-field > input:focus,
+.form-field > select:focus,
+.form-field > textarea:focus,
+.form-group > input:focus,
+.form-group > select:focus,
+.form-group > textarea:focus,
+.page-form-layout > input:focus,
+.page-form-layout > select:focus,
+.page-form-layout > textarea:focus {
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+    outline: none;
+}
+
+/* invalid (spec 1.3) */
+.input[aria-invalid="true"],
+.input.is-invalid,
+input.input-error,
+textarea.input-error,
+.ui-input[aria-invalid="true"],
+.textarea[aria-invalid="true"],
+.field:has(> .field-error:not(:empty)) > .input,
+.field:has(> .field-error:not(:empty)) > .textarea,
+.field:has(> .field-error:not(:empty)) > input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.field:has(> .field-error:not(:empty)) > textarea {
+    border-color: var(--destructive);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
+}
+
+html.dark .input[aria-invalid="true"],
+html.dark .input.is-invalid,
+html.dark .field:has(> .field-error:not(:empty)) > .input,
+html.dark .field:has(> .field-error:not(:empty)) > .textarea,
+html.semi-dark [data-theme-scope="dark"] .input[aria-invalid="true"],
+html.semi-dark [data-theme-scope="dark"] .input.is-invalid,
+html.semi-dark [data-theme-scope="dark"] .field:has(> .field-error:not(:empty)) > .input,
+html.semi-dark [data-theme-scope="dark"] .field:has(> .field-error:not(:empty)) > .textarea {
+    border-color: color-mix(in oklab, var(--destructive) 50%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 40%, transparent);
+}
+
+.input:disabled,
+.textarea:disabled,
+.select:disabled,
+.ui-input:disabled,
+.field > input:disabled,
+.field > select:disabled,
+.field > textarea:disabled,
+.input[readonly].input-readonly {
+    background-color: color-mix(in oklab, var(--input) 50%, transparent);
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+html.dark .input:disabled,
+html.dark .textarea:disabled,
+html.dark .field > input:disabled,
+html.dark .field > textarea:disabled,
+html.semi-dark [data-theme-scope="dark"] .input:disabled,
+html.semi-dark [data-theme-scope="dark"] .textarea:disabled,
+html.semi-dark [data-theme-scope="dark"] .field > input:disabled,
+html.semi-dark [data-theme-scope="dark"] .field > textarea:disabled {
+    background-color: color-mix(in oklab, var(--input) 80%, transparent);
+}
+
+/* small control (select size=sm: 28px, radius md) */
+.input-sm {
+    height: 28px;
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: var(--radius-md);
+    font-size: 14px;
+    line-height: 18px;
+}
+
+.input-lg {
+    height: 36px;
+    min-height: 36px;
+}
+
+/* States for inputs matched by the high-specificity legacy chain (.field > input:not(...)x8 = 0,9,1):
+   :is() takes the chain's specificity so the state rules below still win. */
+:is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"])):focus {
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+:is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]))[aria-invalid="true"],
+:is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"])).is-invalid,
+.field:has(> .field-error:not(:empty)) > :is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"])) {
+    border-color: var(--destructive);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
+}
+
+html.dark .field:has(> .field-error:not(:empty)) > :is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"])),
+html.dark :is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]))[aria-invalid="true"],
+html.semi-dark [data-theme-scope="dark"] .field:has(> .field-error:not(:empty)) > :is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"])),
+html.semi-dark [data-theme-scope="dark"] :is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]))[aria-invalid="true"] {
+    border-color: color-mix(in oklab, var(--destructive) 50%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 40%, transparent);
+}
+
+:is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"])):disabled {
+    background-color: color-mix(in oklab, var(--input) 50%, transparent);
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+html.dark :is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"])):disabled,
+html.semi-dark [data-theme-scope="dark"] :is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"])):disabled {
+    background-color: color-mix(in oklab, var(--input) 80%, transparent);
+}
+
+:is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"])).input-sm {
+    height: 28px;
+    min-height: 28px;
+    border-radius: var(--radius-md);
+    font-size: 14px;
+    line-height: 18px;
+}
+
+:is(.field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), .form-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .form-group > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), .page-form-layout > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"])).input-lg {
+    height: 36px;
+    min-height: 36px;
+}
+
+/* textarea (spec 5.3): min 64px, 8px 10px padding, auto-grow */
+.textarea,
+textarea.input,
+textarea.input:not(.textarea),
+.field > textarea,
+.form-field > textarea,
+.form-group > textarea,
+.page-form-layout > textarea,
+.ui-textarea {
+    height: auto;
+    min-height: 64px;
+    padding: 8px 10px;
+    field-sizing: content;
+    resize: vertical;
+}
+
+/* native select (styled to the Select trigger) */
+select.input,
+select.select,
+select.form-control,
+.field > select,
+.form-field > select,
+.form-group > select,
+.page-form-layout > select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 4px 32px 4px 10px;
+    background-image: var(--ui-chevron);
+    background-position: right 8px center;
+    background-repeat: no-repeat;
+    background-size: 16px 16px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+select[multiple].input,
+select[multiple].select {
+    height: auto;
+    padding: 4px 10px;
+    background-image: none;
+}
+
+/* input with inline addon (spec 5.2 InputGroup) */
+.input-affix,
+.input-group,
+.ui-input-group {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    height: 32px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-lg);
+    background-color: var(--ui-input-bg);
+    transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+}
+
+.input-affix:focus-within,
+.input-group:focus-within,
+.ui-input-group:focus-within {
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+.input-affix > .input,
+.input-group > .input,
+.ui-input-group > .ui-input,
+.input-affix > input,
+.input-group > input {
+    flex: 1;
+    height: 30px;
+    min-height: 30px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* read-only copy fields (addresses, keys): a long value ends in "…" and stays selectable / scrollable */
+.input-affix > .input[readonly],
+.input-affix > input[readonly] {
+    min-width: 0;
+    text-overflow: ellipsis;
+}
+
+.input-affix > .input:focus,
+.input-group > .input:focus,
+.input-affix > input:focus,
+.input-group > input:focus {
+    box-shadow: none;
+}
+
+.input-affix-prefix,
+.input-affix-suffix,
+.ui-input-addon {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.input-affix-prefix + .input,
+.input-affix-prefix + input {
+    padding-left: 6px;
+}
+
+/* file input (shadcn input file:* classes) */
+:where(input[type="file"]) {
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+:where(input[type="file"])::file-selector-button {
+    display: inline-flex;
+    height: 24px;
+    min-height: 24px;
+    margin-right: 8px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+:where(input[type="file"])::file-selector-button:hover {
+    border-color: var(--border);
+    background: var(--muted);
+    color: var(--foreground);
+}
+
+/* ==========================================================================
+   4. Checkbox, radio (spec 5.5, 5.6) — native inputs, :where() like admin.css
+   ========================================================================== */
+
+:where(input[type="checkbox"], input[type="radio"]),
+.ui-checkbox,
+.ui-radio {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border: 1px solid var(--input);
+    border-radius: 4px;
+    background-color: var(--ui-input-bg);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 14px 14px;
+    vertical-align: -3px;
+    outline: none;
+    cursor: pointer;
+    box-shadow: none;
+    transition: color var(--duration) var(--ease), background-color var(--duration) var(--ease), border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+}
+
+:where(input[type="radio"]),
+.ui-radio {
+    border-radius: 9999px;
+}
+
+:where(input[type="checkbox"], input[type="radio"]):hover {
+    border-color: var(--input);
+}
+
+:where(input[type="checkbox"], input[type="radio"]):focus-visible,
+.ui-checkbox:focus-visible,
+.ui-radio:focus-visible {
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+:where(input[type="checkbox"]):checked,
+.ui-checkbox:checked {
+    border-color: var(--primary);
+    background-color: var(--primary);
+    background-image: var(--ui-check);
+}
+
+:where(input[type="checkbox"]):indeterminate,
+.ui-checkbox:indeterminate {
+    border-color: var(--primary);
+    background-color: var(--primary);
+    background-image: var(--ui-minus);
+}
+
+:where(input[type="radio"]):checked,
+.ui-radio:checked {
+    border-color: var(--primary);
+    background-color: var(--primary);
+    background-image: radial-gradient(circle, var(--primary-foreground) 0 4px, transparent 4.5px);
+    background-size: 100% 100%;
+}
+
+:where(input[type="checkbox"], input[type="radio"]):disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+:where(input[type="checkbox"], input[type="radio"])[aria-invalid="true"] {
+    border-color: var(--destructive);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
+}
+
+/* checkbox rows (spec 4.7: flex items-start gap-2.5, label font-normal) */
+.checkbox-row,
+.reference-form-check,
+.ui-check-row,
+:where(label:not([class]):has(> input[type="checkbox"], > input[type="radio"])) {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.reference-form-check input {
+    width: 16px;
+    height: 16px;
+}
+
+.checkbox-row.is-disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.reference-form-check-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* ==========================================================================
+   5. Switch (spec 5.7) — .product-switch (+ .product-switch-ui) and new .ui-switch
+   ========================================================================== */
+
+.product-switch-ui,
+.xe-switch .xe-switch-ui {
+    position: relative;
+    display: block;
+    width: 32px;
+    height: 18.4px;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background: var(--input);
+    box-shadow: none;
+    transition: all var(--duration) var(--ease);
+    pointer-events: none;
+}
+
+html.dark .product-switch-ui,
+html.semi-dark [data-theme-scope="dark"] .product-switch-ui {
+    background: color-mix(in oklab, var(--input) 80%, transparent);
+}
+
+.product-switch-ui::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background: var(--background);
+    box-shadow: none;
+    transform: translate(0, -50%);
+    transition: transform var(--duration) var(--ease);
+}
+
+html.dark .product-switch-ui::after,
+html.semi-dark [data-theme-scope="dark"] .product-switch-ui::after {
+    background: var(--foreground);
+}
+
+.product-switch input[type="checkbox"]:checked + .product-switch-ui {
+    background: var(--primary);
+}
+
+.product-switch input[type="checkbox"]:checked + .product-switch-ui::after {
+    transform: translate(14px, -50%);
+}
+
+html.dark .product-switch input[type="checkbox"]:checked + .product-switch-ui::after,
+html.semi-dark [data-theme-scope="dark"] .product-switch input[type="checkbox"]:checked + .product-switch-ui::after {
+    background: var(--primary-foreground);
+}
+
+.product-switch input[type="checkbox"]:focus-visible + .product-switch-ui {
+    border-color: var(--ring);
+    outline: none;
+    box-shadow: var(--ring-focus);
+}
+
+.product-switch input[type="checkbox"]:disabled + .product-switch-ui {
+    opacity: .5;
+}
+
+/* .ui-switch: <input type="checkbox" class="ui-switch" role="switch"> */
+input.ui-switch {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 32px;
+    height: 18.4px;
+    margin: 0;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background: var(--input);
+    background-image: none;
+    outline: none;
+    cursor: pointer;
+    transition: all var(--duration) var(--ease);
+}
+
+html.dark input.ui-switch,
+html.semi-dark [data-theme-scope="dark"] input.ui-switch {
+    background: color-mix(in oklab, var(--input) 80%, transparent);
+}
+
+input.ui-switch::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background: var(--background);
+    transform: translate(0, -50%);
+    transition: transform var(--duration) var(--ease);
+}
+
+html.dark input.ui-switch::before,
+html.semi-dark [data-theme-scope="dark"] input.ui-switch::before {
+    background: var(--foreground);
+}
+
+input.ui-switch:checked,
+html.dark input.ui-switch:checked,
+html.semi-dark [data-theme-scope="dark"] input.ui-switch:checked {
+    border-color: transparent;
+    background: var(--primary);
+    background-image: none;
+}
+
+input.ui-switch:checked::before {
+    transform: translate(14px, -50%);
+}
+
+html.dark input.ui-switch:checked::before,
+html.semi-dark [data-theme-scope="dark"] input.ui-switch:checked::before {
+    background: var(--primary-foreground);
+}
+
+input.ui-switch:focus-visible {
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+input.ui-switch:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+/* ==========================================================================
+   6. Card / panel (spec 4.3)
+   .panel = Card (1px foreground/10 ring, radius xl, no border, no shadow)
+   .panel-header = CardHeader, .panel-title = CardTitle, .panel-subtitle = CardDescription,
+   .panel-body = CardContent, .panel-footer = CardFooter (muted strip)
+   ========================================================================== */
+
+.panel,
+.ui-card {
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    color: var(--card-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    box-shadow: var(--ring-card);
+}
+
+.ui-card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-block: 16px;
+    overflow: hidden;
+}
+
+.ui-card:has(> .ui-card-footer) {
+    padding-bottom: 0;
+}
+
+/* A <form> that wraps a card's content + footer is layout-transparent, so the content and the
+   footer strip stay direct flex items of the card. Opt in with .ui-card-form; a form holding a
+   .ui-card-footer gets it automatically (zero-specificity, so a form's own layout class wins). */
+.ui-card > .ui-card-form,
+:where(.ui-card) > form:where(:has(> .ui-card-footer)) {
+    display: contents;
+}
+
+.ui-card:has(> form > .ui-card-footer) {
+    padding-bottom: 0;
+}
+
+.panel-header,
+.panel-heading,
+.ui-card-header {
+    display: grid;
+    gap: 4px;
+    padding: 16px 16px 0;
+    border-bottom: 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+.ui-card-header {
+    padding: 0 16px;
+}
+
+/* header with a trailing action (CardAction) */
+.panel-header:has(> .actions),
+.panel-header:has(> .btn),
+.panel-header:has(> .icon-button),
+.panel-header:has(> .media-icon-btn) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.panel-header + .panel-body,
+.panel-heading + .panel-body {
+    padding-top: 16px;
+}
+
+.panel-header:last-child {
+    padding-bottom: 16px;
+}
+
+.panel-title,
+.ui-card-title {
+    margin: 0;
+    color: var(--card-foreground);
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 500;
+    letter-spacing: normal;
+}
+
+.panel-subtitle,
+.ui-card-description,
+.panel-header > .page-description,
+.panel-header > div > .page-description,
+.panel-header > p {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+}
+
+.panel-body,
+.ui-card-content {
+    padding: 16px;
+}
+
+.ui-card-content {
+    padding: 0 16px;
+}
+
+.panel-footer,
+.ui-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 16px;
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+.panel-muted {
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+.panel-section-head {
+    margin-bottom: 16px;
+}
+
+.panel-section-head .panel-title {
+    font-size: 16px;
+}
+
+/* ==========================================================================
+   7. Badge / status pill (spec 5.9, soft recipe 1.1)
+   ========================================================================== */
+
+.badge,
+.ui-badge,
+.status-pill:not(.topbar .status-pill, .ui-status-pill),
+.pages-list-panel .status-pill {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: fit-content;
+    min-width: 0;
+    height: 20px;
+    min-height: 20px;
+    padding: 2px 8px;
+    overflow: hidden;
+    border: 1px solid transparent;
+    border-radius: 27.04px;
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    transition: color var(--duration) var(--ease), background-color var(--duration) var(--ease);
+}
+
+.badge :is(iconify-icon, svg),
+.status-pill:not(.topbar .status-pill, .ui-status-pill) :is(iconify-icon, svg) {
+    flex-shrink: 0;
+}
+
+.badge-default,
+.ui-badge-default {
+    background: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.badge-outline,
+.ui-badge-outline {
+    border-color: var(--border);
+    background: transparent;
+    color: var(--foreground);
+}
+
+.badge-success,
+.ui-badge-success,
+.status-pill.is-published:not(.topbar .status-pill, .ui-status-pill),
+.status-pill.status-pill-success:not(.topbar .status-pill, .ui-status-pill),
+.pages-list-panel .status-pill.is-published,
+.pages-list-panel .status-pill.status-pill-success {
+    border-color: transparent;
+    background: color-mix(in oklab, var(--success-500) 10%, transparent);
+    color: var(--success-text);
+}
+
+.badge-warning,
+.ui-badge-warning,
+.status-pill.is-warning:not(.topbar .status-pill, .ui-status-pill),
+.status-pill.status-pill-warning:not(.topbar .status-pill, .ui-status-pill) {
+    border-color: transparent;
+    background: color-mix(in oklab, var(--warning-500) 10%, transparent);
+    color: var(--warning-text);
+}
+
+.badge-danger,
+.ui-badge-destructive,
+.status-pill.is-danger:not(.topbar .status-pill, .ui-status-pill),
+.status-pill.status-pill-danger:not(.topbar .status-pill, .ui-status-pill) {
+    border-color: transparent;
+    background: color-mix(in oklab, var(--danger-500) 10%, transparent);
+    color: var(--danger-text);
+}
+
+.badge-info,
+.ui-badge-info,
+.status-pill.status-pill-info:not(.topbar .status-pill, .ui-status-pill),
+.pages-list-panel .status-pill.status-pill-info {
+    border-color: transparent;
+    background: color-mix(in oklab, var(--info-500) 10%, transparent);
+    color: var(--info-text);
+}
+
+.badge-violet,
+.ui-badge-violet {
+    border-color: transparent;
+    background: color-mix(in oklab, var(--violet-500) 10%, transparent);
+    color: var(--violet-text);
+}
+
+.badge-muted,
+.ui-badge-neutral,
+.status-pill.is-draft:not(.topbar .status-pill, .ui-status-pill),
+.status-pill.is-muted:not(.topbar .status-pill, .ui-status-pill),
+.pages-list-panel .status-pill.is-draft {
+    border-color: transparent;
+    background: color-mix(in oklab, var(--neutral-500) 10%, transparent);
+    color: var(--neutral-text);
+}
+
+/* status dot inside a badge (team "status badge with an 8px colored dot") */
+.status-pill:not(.topbar .status-pill, .ui-status-pill) .status-dot,
+.badge .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: currentColor;
+}
+
+/* clickable status pill (toggle) */
+.status-pill-toggle {
+    cursor: pointer;
+}
+
+.status-pill-toggle:hover {
+    opacity: 1;
+    filter: brightness(.97);
+}
+
+.status-pill-toggle:focus-visible {
+    outline: none;
+    box-shadow: var(--ring-focus);
+}
+
+/* Kbd (spec 5.26) */
+kbd,
+.ui-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 20px;
+    min-width: 20px;
+    padding: 0 4px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 500;
+}
+
+/* Separator (spec 5.21) */
+.ui-separator {
+    flex-shrink: 0;
+    width: 100%;
+    height: 1px;
+    margin: 0;
+    border: 0;
+    background: var(--border);
+}
+
+/* ==========================================================================
+   8. Alert (spec 5.24). Orbyn has default + destructive; success/warning keep the
+   default surface and take the hue text color the same way destructive does.
+   ========================================================================== */
+
+.alert,
+.ui-alert {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    margin-bottom: 16px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+    color: var(--card-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    text-align: left;
+}
+
+.alert:has(> :is(iconify-icon, svg):first-child),
+.alert:has(> svg:first-child) {
+    grid-template-columns: auto 1fr;
+    column-gap: 8px;
+    align-items: start;
+}
+
+.alert > :is(iconify-icon, svg):first-child,
+.alert > svg:first-child {
+    grid-row: span 2;
+    width: 16px;
+    height: 16px;
+    transform: translateY(2px);
+    color: currentColor;
+}
+
+.alert strong,
+.alert .alert-title {
+    font-weight: 500;
+}
+
+.alert p {
+    margin: 0;
+}
+
+/* Uyarının tek eylemi: mesajın altında düğme */
+.alert .alert-action {
+    justify-self: start;
+    margin-top: 0.5rem;
+}
+
+/* Yol tarif eden uyarı (x-admin.notice): metin solda, gideceği ekranın düğmesi sağda; dar ekranda düğme alta iner */
+.alert.alert--guide {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 8px 8px 8px 12px;
+    color: var(--card-foreground);
+}
+
+.alert--guide > .alert__body {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.alert--guide.alert-danger > .alert__body {
+    color: var(--destructive);
+}
+
+.alert--guide > .alert__go,
+.alert--guide > .alert-action {
+    flex: none;
+    margin: 0;
+}
+
+@media (max-width: 640px) {
+    .alert.alert--guide {
+        padding: 10px 12px 12px;
+    }
+
+    .alert--guide > .alert__body {
+        flex-basis: calc(100% - 24px);
+    }
+}
+
+/* Metindeki ekran adı (x-admin.goto) */
+.ui-goto {
+    color: inherit;
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+    text-underline-offset: 3px;
+}
+
+.ui-goto:hover {
+    text-decoration-color: currentColor;
+}
+
+.ui-goto:focus-visible {
+    border-radius: 4px;
+    outline: none;
+    box-shadow: var(--ring-focus);
+}
+
+/* İpucu düğmesinin yanında kendi başına duran bağlantı */
+.ui-goto--alone {
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+}
+
+.ui-goto--alone:hover {
+    color: var(--foreground);
+}
+
+/* Bağlantıyla gelinen bölüm (js/admin/admin-anchor.js) */
+:is(h1, h2, h3, h4, section, form, input, select, textarea):target,
+.is-anchor-target {
+    scroll-margin-top: 16px;
+}
+
+.is-anchor-target {
+    border-radius: var(--radius-lg);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    animation: ui-anchor-mark 2000ms var(--ease-out);
+}
+
+.ui-card.is-anchor-target {
+    border-radius: var(--radius-xl);
+}
+
+[tabindex="-1"]:focus:target:not(.is-anchor-target) {
+    outline: none;
+}
+
+@keyframes ui-anchor-mark {
+    0%, 60% { outline-color: color-mix(in oklab, var(--primary) 45%, transparent); }
+    100% { outline-color: transparent; }
+}
+
+.alert-success,
+.alert-danger,
+.alert-warning,
+.alert-info {
+    display: grid;
+    border-color: var(--border);
+    background: var(--card);
+}
+
+.alert-success {
+    color: var(--success-text);
+}
+
+.alert-danger,
+.ui-alert-destructive {
+    color: var(--destructive);
+}
+
+.alert-danger p,
+.alert-danger li {
+    color: color-mix(in oklab, var(--destructive) 90%, transparent);
+}
+
+.alert-warning {
+    color: var(--warning-text);
+}
+
+.alert-info {
+    color: var(--info-text);
+}
+
+.alert-warning :is(iconify-icon, svg) {
+    justify-content: center;
+    min-width: 0;
+}
+
+.alert ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+}
+
+/* ==========================================================================
+   9. Tables and list rows (spec 4.6)
+   ========================================================================== */
+
+.table,
+.ui-table {
+    width: 100%;
+    border-collapse: collapse;
+    caption-side: bottom;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.table thead tr,
+.ui-table thead tr {
+    border-bottom: 1px solid var(--border);
+}
+
+.table th,
+.table td,
+.ui-table th,
+.ui-table td {
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.table th,
+.ui-table th {
+    height: 40px;
+    padding: 0 8px;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.table td,
+.ui-table td {
+    padding: 8px;
+    color: var(--foreground);
+}
+
+.table tbody tr:last-child td,
+.ui-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.table tbody tr,
+.ui-table tbody tr {
+    transition: background-color var(--duration) var(--ease);
+}
+
+.table tbody tr:hover,
+.table tbody tr:has([aria-expanded="true"]),
+.ui-table tbody tr:hover {
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+/* Rows with a detail target (public/js/admin/ui-row-link.js): the whole row opens it. */
+tbody tr[data-ui-row-link] {
+    cursor: pointer;
+}
+
+.table tr[data-state="selected"],
+.ui-table tr[data-state="selected"] {
+    background: var(--muted);
+}
+
+.table th:has([type="checkbox"]),
+.table td:has(> [type="checkbox"]) {
+    padding-right: 0;
+}
+
+.table tfoot td {
+    border-top: 1px solid var(--border);
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+    font-weight: 500;
+}
+
+.table caption {
+    margin-top: 16px;
+    color: var(--muted-foreground);
+    font-size: 14px;
+}
+
+/* edge-to-edge table in a card: first / last cell 24px (pl-6 / pr-6) */
+.panel > .table th:first-child,
+.panel > .table td:first-child,
+.panel > .table-scroll > .table th:first-child,
+.panel > .table-scroll > .table td:first-child,
+.panel .table-scroll > .table th:first-child,
+.panel .table-scroll > .table td:first-child {
+    padding-left: 24px;
+}
+
+.panel > .table th:last-child,
+.panel > .table td:last-child,
+.panel > .table-scroll > .table th:last-child,
+.panel > .table-scroll > .table td:last-child,
+.panel .table-scroll > .table th:last-child,
+.panel .table-scroll > .table td:last-child {
+    padding-right: 24px;
+}
+
+.table td.text-right,
+.table th.text-right {
+    text-align: right;
+}
+
+/* Div-grid list (pages-list-*): same metrics as the in-card table */
+.pages-list-row {
+    gap: 16px;
+    padding: 8px 24px;
+    border-bottom: 1px solid var(--border);
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    transition: background-color var(--duration) var(--ease);
+}
+
+.pages-list-row:not(.header):hover,
+.pages-list-row:not(.header):has([aria-expanded="true"]) {
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+.pages-list-row.is-selected,
+.pages-list-row:has(> :first-child input[type="checkbox"]:checked):not(.header) {
+    background: var(--muted);
+}
+
+.pages-list-row:last-child {
+    border-bottom: 0;
+}
+
+.pages-list-row.header {
+    min-height: 40px;
+    padding: 0 24px;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+}
+
+.pages-list-title {
+    align-items: center;
+    gap: 12px;
+}
+
+.pages-list-title strong,
+.pages-list-title-text strong {
+    font-weight: 500;
+}
+
+.pages-list-title a:hover strong,
+.pages-list-title a strong:hover {
+    text-decoration: underline;
+}
+
+.pages-list-subtitle {
+    margin-top: 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.pages-list-cell.page-description,
+.pages-list-row > .page-description {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pages-list-actions {
+    gap: 4px;
+}
+
+.pages-list-status {
+    gap: 4px;
+}
+
+/* leading icon tile in list rows (muted rounded square) */
+.row-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-lg);
+    background: var(--muted);
+    color: var(--muted-foreground);
+}
+
+.mono {
+    color: var(--muted-foreground);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* sortable header (spec 4.6: ghost sm button, -ml-3 h-8, 14px icon) */
+.pages-list-sort-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 32px;
+    margin-left: -12px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    transition: all var(--duration) var(--ease);
+}
+
+.pages-list-sort-link:hover,
+.pages-list-sort-link.is-active {
+    background: var(--muted);
+    color: var(--foreground);
+}
+
+.pages-list-sort-link:not(:hover).is-active {
+    background: transparent;
+}
+
+html.dark .pages-list-sort-link:hover,
+html.semi-dark [data-theme-scope="dark"] .pages-list-sort-link:hover {
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+.pages-list-sort-link:focus-visible {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+.pages-list-sort-link-muted {
+    color: var(--muted-foreground);
+    opacity: 1;
+}
+
+.admin-list-select-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* table empty row (spec 4.6: py-12, 24px icon at 50% opacity, 14px muted) */
+.pages-list-empty {
+    gap: 8px;
+    padding: 48px 24px;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.pages-list-empty > :is(iconify-icon, svg):first-child {
+    opacity: .5;
+}
+
+.pages-list-empty .page-description {
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* list count ("37 / 37 sayfa gösteriliyor") */
+.media-library-stats {
+    margin-bottom: 16px;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.media-library-stats p {
+    margin: 0;
+}
+
+.media-library-stats strong {
+    color: var(--foreground);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   10. List toolbar, search, filters, bulk (spec 4.6 DataTable toolbar)
+   ========================================================================== */
+
+[data-admin-list] > .products-list-toolbar {
+    margin-bottom: 16px;
+}
+
+.media-toolbar.products-toolbar,
+.products-toolbar {
+    gap: 8px;
+}
+
+/* search with icon (spec 5.2): 32px, max 320px, icon 12px from the left, text at 36px */
+.media-toolbar-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 1 320px;
+    width: 320px;
+    min-width: 0;
+    max-width: 100%;
+    height: 32px;
+    padding: 0 10px 0 12px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-lg);
+    background: var(--ui-input-bg);
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+    cursor: text;
+}
+
+.products-toolbar .media-toolbar-search {
+    flex: 0 1 320px;
+    min-width: 0;
+}
+
+.media-toolbar-search:focus-within {
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+.media-toolbar-search > :is(iconify-icon, svg) {
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+    pointer-events: none;
+}
+
+.media-toolbar-search input {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 16px;
+    line-height: 20px;
+    outline: none;
+    box-shadow: none;
+}
+
+@media (min-width: 768px) {
+    .media-toolbar-search input {
+        font-size: 14px;
+    }
+}
+
+.media-toolbar-search input::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+}
+
+@media (max-width: 639px) {
+    .media-toolbar-search,
+    .products-toolbar .media-toolbar-search {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+}
+
+.admin-list-toolbar-trailing,
+.media-toolbar-actions {
+    gap: 8px;
+}
+
+/* filter toggle (outline sm "View" button; open = aria-expanded muted) */
+.products-filter-toggle {
+    gap: 4px;
+}
+
+.products-filter-toggle.is-active,
+.products-filter-toggle.is-open,
+.products-filter-toggle[aria-expanded="true"] {
+    border-color: var(--border);
+    background-color: var(--muted);
+    color: var(--foreground);
+}
+
+html.dark .products-filter-toggle.is-active,
+html.dark .products-filter-toggle.is-open,
+html.dark .products-filter-toggle[aria-expanded="true"],
+html.semi-dark [data-theme-scope="dark"] .products-filter-toggle.is-active,
+html.semi-dark [data-theme-scope="dark"] .products-filter-toggle.is-open,
+html.semi-dark [data-theme-scope="dark"] .products-filter-toggle[aria-expanded="true"] {
+    border-color: var(--input);
+    background-color: var(--ui-input-bg-hover);
+}
+
+.products-filter-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 2px 6px;
+    border-radius: 27.04px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+/* filter icon button + active dot */
+.admin-list-filter-icon,
+.admin-list-filter-popover > .admin-list-filter-icon {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-lg);
+}
+
+.admin-list-filter-icon .admin-list-filter-dot {
+    top: 4px;
+    right: 4px;
+    width: 8px;
+    height: 8px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: var(--primary);
+    box-shadow: 0 0 0 2px var(--background);
+    box-sizing: border-box;
+}
+
+.admin-list-filter-popover > summary:focus-visible {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+.admin-list-filter-popover[open] > summary {
+    background-color: var(--muted);
+}
+
+/* filter popover (spec 5.16 Popover) */
+.admin-list-filter-popover-panel,
+.ui-popover {
+    top: calc(100% + 4px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 288px;
+    padding: 10px;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    box-shadow: var(--ui-ring-popover);
+}
+
+.admin-list-filter-popover[open] > .admin-list-filter-popover-panel {
+    animation: admin-list-popover-in var(--duration) var(--ease);
+}
+
+@keyframes admin-list-popover-in {
+    from {
+        opacity: 0;
+        transform: translateX(var(--admin-list-popover-shift, 0px)) translateY(-8px) scale(.95);
+    }
+}
+
+/* active filter chips = outline xs buttons with a trailing x */
+.admin-list-filter-chips {
+    gap: 8px;
+    margin-top: -8px;
+}
+
+.admin-list-filter-chip {
+    gap: 4px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0 6px 0 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    transition: all var(--duration) var(--ease);
+}
+
+html.dark .admin-list-filter-chip,
+html.semi-dark [data-theme-scope="dark"] .admin-list-filter-chip {
+    border-color: var(--input);
+    background: var(--ui-input-bg);
+}
+
+.admin-list-filter-chip:hover {
+    border-color: var(--border);
+    background: var(--muted);
+}
+
+html.dark .admin-list-filter-chip:hover,
+html.semi-dark [data-theme-scope="dark"] .admin-list-filter-chip:hover {
+    border-color: var(--input);
+    background: var(--ui-input-bg-hover);
+}
+
+.admin-list-filter-chip:focus-visible {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+.admin-list-filter-chip :is(iconify-icon, svg) {
+    color: var(--muted-foreground);
+}
+
+/* inline filter bar (spec 4.7 "Inline filter bar"), shown as a card under the toolbar */
+.products-toolbar-filters {
+    gap: 12px;
+    padding: 16px;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    box-shadow: var(--ring-card);
+}
+
+.products-toolbar-filter {
+    gap: 8px;
+}
+
+.products-toolbar-filter-label {
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 14px;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.admin-list-filter-popover-panel .products-toolbar-filter-label {
+    font-size: 14px;
+}
+
+/* bulk controls */
+.admin-list-bulk-inline {
+    gap: 8px;
+}
+
+/* ==========================================================================
+   10b. Shared list toolbar <x-admin.list-tools> (public/js/admin/list-tools.js)
+   Search on the left, outline 32px icon buttons (Filtre, İçe/Dışa aktar) on its right;
+   each button opens its own inline panel under the row inside the table card.
+   The row never wraps: the search flexes, the icon buttons keep their size.
+   ========================================================================== */
+
+.ui-list-card > .ui-list-tools {
+    padding: 0 24px;
+}
+
+.ui-list-tools {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ui-list-tools-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.ui-list-tools .ui-list-tools-search {
+    flex: 0 1 320px;
+    width: auto;
+    min-width: 0;
+}
+
+@media (max-width: 639px) {
+    .ui-list-tools .ui-list-tools-search {
+        flex: 1 1 auto;
+        width: auto;
+    }
+}
+
+/* No search (:showSearch="false"): the icon buttons sit at the right end like in the full row. */
+.ui-list-tools-row--no-search {
+    justify-content: flex-end;
+}
+
+/* End slot: extra controls (segment buttons) pushed to the right end of the row. */
+.ui-list-tools-end {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.ui-list-tools-toggle {
+    position: relative;
+}
+
+.ui-list-tools .ui-list-tools-dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    font-size: 0;
+    line-height: 0;
+}
+
+/* disclosure panel: height animates via grid rows (0fr -> 1fr), ~200ms */
+.ui-list-tools-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 200ms var(--ease), opacity 200ms var(--ease);
+}
+
+.ui-list-tools-panel[hidden] {
+    display: none;
+}
+
+.ui-list-tools-panel.is-open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+
+.ui-list-tools-panel-inner {
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* once expanded, let select menus overflow the panel */
+.ui-list-tools-panel.is-settled > .ui-list-tools-panel-inner {
+    overflow: visible;
+}
+
+.ui-list-tools-panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+}
+
+html.dark .ui-list-tools-panel-body,
+html.semi-dark [data-theme-scope="dark"] .ui-list-tools-panel-body {
+    border-color: var(--input);
+}
+
+.ui-list-tools-panel-body:has(> .ui-list-tools-filters) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+
+.ui-list-tools-filters {
+    display: grid;
+    flex: 1 1 320px;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    min-width: 0;
+}
+
+.ui-list-tools-filters .products-toolbar-filter {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ui-list-tools-filters .input,
+.ui-list-tools-filters .custom-select {
+    width: 100%;
+    min-width: 0;
+}
+
+.ui-list-tools-filters .input {
+    height: 32px;
+    min-height: 32px;
+}
+
+.ui-list-tools-panel-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    height: 32px;
+    margin-left: auto;
+}
+
+.ui-list-tools-reset {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    text-underline-offset: 4px;
+    cursor: pointer;
+}
+
+.ui-list-tools-reset:hover {
+    color: var(--foreground);
+    text-decoration: underline;
+}
+
+.ui-list-tools-reset:focus-visible {
+    outline: none;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--ring-focus);
+}
+
+.ui-list-tools-transfer {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.ui-list-tools-hint {
+    flex: 1 1 240px;
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+/* bulk actions: own row while rows are selected */
+.ui-list-tools-bulk {
+    margin-top: 12px;
+}
+
+.ui-list-tools-bulk:not(:has(> [data-admin-list-bulk-ui]:not([hidden]))) {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-list-tools-panel {
+        transition: none;
+    }
+}
+
+/* ===================== end shared list toolbar (10b) ===================== */
+
+/* ==========================================================================
+   11. Pagination (spec 4.6 / 5.19: outline 32px icon buttons, "Rows per page" select sm)
+   Page numbers follow shadcn's pagination: ghost links, current page outline.
+   ========================================================================== */
+
+.admin-pagination {
+    gap: 12px;
+    margin-top: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.admin-pagination-start {
+    gap: 16px;
+}
+
+.admin-pagination-total,
+.admin-pagination-summary {
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.admin-pagination-total strong,
+.admin-pagination-summary strong {
+    color: var(--muted-foreground);
+    font-weight: 400;
+}
+
+.admin-pagination-per-page-label {
+    gap: 8px;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+}
+
+.input.admin-pagination-per-page-select,
+.admin-pagination-per-page-select {
+    width: 72px;
+    min-width: 72px;
+    height: 28px;
+    min-height: 28px;
+    padding: 4px 28px 4px 10px;
+    border-radius: var(--radius-md);
+    background-position: right 6px center;
+    font-size: 14px;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+.admin-pagination-controls,
+.admin-pagination-pages {
+    gap: 4px;
+}
+
+.admin-pagination-btn,
+.admin-pagination-page {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    background: transparent;
+    background-clip: padding-box;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+    transition: all var(--duration) var(--ease);
+}
+
+.admin-pagination-btn {
+    border-color: var(--border);
+    background-color: var(--background);
+}
+
+html.dark .admin-pagination-btn,
+html.semi-dark [data-theme-scope="dark"] .admin-pagination-btn {
+    border-color: var(--input);
+    background-color: var(--ui-input-bg);
+}
+
+.admin-pagination-btn:hover,
+.admin-pagination-page:hover {
+    border-color: transparent;
+    background-color: var(--muted);
+    color: var(--foreground);
+}
+
+.admin-pagination-btn:hover {
+    border-color: var(--border);
+}
+
+html.dark .admin-pagination-btn:hover,
+html.semi-dark [data-theme-scope="dark"] .admin-pagination-btn:hover {
+    border-color: var(--input);
+    background-color: var(--ui-input-bg-hover);
+}
+
+html.dark .admin-pagination-page:hover,
+html.semi-dark [data-theme-scope="dark"] .admin-pagination-page:hover {
+    background-color: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+.admin-pagination-btn:active,
+.admin-pagination-page:active {
+    transform: translateY(1px);
+}
+
+.admin-pagination-btn:focus-visible,
+.admin-pagination-page:focus-visible {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+.admin-pagination-btn.is-disabled {
+    opacity: .5;
+    pointer-events: none;
+}
+
+.admin-pagination-page.is-active,
+.admin-pagination-page.is-active:hover {
+    border-color: var(--border);
+    background-color: var(--background);
+    color: var(--foreground);
+    font-weight: 500;
+    transform: none;
+}
+
+html.dark .admin-pagination-page.is-active,
+html.semi-dark [data-theme-scope="dark"] .admin-pagination-page.is-active {
+    border-color: var(--input);
+    background-color: var(--ui-input-bg);
+}
+
+.admin-pagination-btn-icon {
+    width: 32px;
+    min-width: 32px;
+    padding: 0;
+}
+
+.admin-pagination-btn-text {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: var(--radius-md);
+    font-size: 12.8px;
+}
+
+.admin-pagination-ellipsis {
+    min-width: 32px;
+    height: 32px;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    font-weight: 400;
+}
+
+/* ==========================================================================
+   12. Tabs (spec 4.7 / 5.18): .panel-tabs = default TabsList, .subtabs = line variant,
+   .admin-section-nav = default TabsList with links
+   ========================================================================== */
+
+.panel-tabs,
+.admin-section-nav,
+.ui-tabs-list {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0;
+    width: fit-content;
+    max-width: 100%;
+    height: 32px;
+    margin: 0 0 24px;
+    padding: 3px;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--muted);
+    color: var(--muted-foreground);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    box-shadow: none;
+}
+
+.panel-tabs::-webkit-scrollbar,
+.admin-section-nav::-webkit-scrollbar,
+.subtabs::-webkit-scrollbar {
+    display: none;
+}
+
+.reports-tabs.panel-tabs {
+    width: fit-content;
+}
+
+.panel-tabs .tab,
+.admin-section-nav-link,
+.ui-tab {
+    position: relative;
+    display: inline-flex;
+    flex: 1 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: calc(100% - 1px);
+    min-height: 0;
+    padding: 2px 6px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: color-mix(in oklab, var(--foreground) 60%, transparent);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
+    box-shadow: none;
+    cursor: pointer;
+    transition: all var(--duration) var(--ease);
+}
+
+html.dark .panel-tabs .tab,
+html.dark .admin-section-nav-link,
+html.dark .ui-tab,
+html.semi-dark [data-theme-scope="dark"] .panel-tabs .tab,
+html.semi-dark [data-theme-scope="dark"] .admin-section-nav-link,
+html.semi-dark [data-theme-scope="dark"] .ui-tab {
+    color: var(--muted-foreground);
+}
+
+.panel-tabs .tab:hover,
+.admin-section-nav-link:hover,
+.ui-tab:hover,
+html.dark .panel-tabs .tab:hover,
+html.dark .admin-section-nav-link:hover,
+html.semi-dark [data-theme-scope="dark"] .panel-tabs .tab:hover,
+html.semi-dark [data-theme-scope="dark"] .admin-section-nav-link:hover {
+    background: transparent;
+    color: var(--foreground);
+}
+
+.panel-tabs .tab :is(iconify-icon, svg),
+.panel-tabs .tab:hover :is(iconify-icon, svg),
+.admin-section-nav-link :is(iconify-icon, svg) {
+    color: currentColor;
+}
+
+.panel-tabs .tab:focus-visible,
+.admin-section-nav-link:focus-visible,
+.ui-tab:focus-visible {
+    outline: 1px solid var(--ring);
+    outline-offset: 0;
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+.panel-tabs .tab.is-active,
+.panel-tabs .tab[aria-selected="true"],
+.admin-section-nav-link.is-active,
+.admin-section-nav-link[aria-current="page"],
+.ui-tab.is-active,
+.ui-tab[aria-selected="true"] {
+    background: var(--background);
+    color: var(--foreground);
+    font-weight: 500;
+    box-shadow: var(--shadow-sm);
+}
+
+html.dark .panel-tabs .tab.is-active,
+html.dark .panel-tabs .tab[aria-selected="true"],
+html.dark .admin-section-nav-link.is-active,
+html.dark .admin-section-nav-link[aria-current="page"],
+html.dark .ui-tab.is-active,
+html.semi-dark [data-theme-scope="dark"] .panel-tabs .tab.is-active,
+html.semi-dark [data-theme-scope="dark"] .panel-tabs .tab[aria-selected="true"],
+html.semi-dark [data-theme-scope="dark"] .admin-section-nav-link.is-active,
+html.semi-dark [data-theme-scope="dark"] .admin-section-nav-link[aria-current="page"],
+html.semi-dark [data-theme-scope="dark"] .ui-tab.is-active {
+    border-color: var(--input);
+    background: color-mix(in oklab, var(--input) 30%, transparent);
+    color: var(--foreground);
+}
+
+.panel-tabs .tab.is-active :is(iconify-icon, svg) {
+    color: currentColor;
+}
+
+/* line variant */
+.subtabs {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0;
+    width: fit-content;
+    max-width: 100%;
+    height: 32px;
+    margin: 0 0 24px;
+    padding: 3px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted-foreground);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+
+.subtabs .subtab {
+    position: relative;
+    display: inline-flex;
+    flex: 1 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: calc(100% - 1px);
+    margin: 0;
+    padding: 2px 6px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: color-mix(in oklab, var(--foreground) 60%, transparent);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: all var(--duration) var(--ease);
+}
+
+html.dark .subtabs .subtab,
+html.semi-dark [data-theme-scope="dark"] .subtabs .subtab {
+    color: var(--muted-foreground);
+}
+
+.subtabs .subtab::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: -5px;
+    left: 0;
+    height: 2px;
+    background: var(--foreground);
+    opacity: 0;
+    transition: opacity var(--duration) var(--ease);
+}
+
+.subtabs .subtab:hover,
+html.dark .subtabs .subtab:hover,
+html.semi-dark [data-theme-scope="dark"] .subtabs .subtab:hover {
+    color: var(--foreground);
+}
+
+.subtabs .subtab.is-active,
+.subtabs .subtab[aria-selected="true"],
+html.dark .subtabs .subtab.is-active,
+html.semi-dark [data-theme-scope="dark"] .subtabs .subtab.is-active {
+    border-color: transparent;
+    background: transparent;
+    color: var(--foreground);
+    box-shadow: none;
+}
+
+.subtabs .subtab.is-active::after,
+.subtabs .subtab[aria-selected="true"]::after {
+    opacity: 1;
+}
+
+.subtabs .subtab:focus-visible {
+    outline: 1px solid var(--ring);
+    outline-offset: 0;
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+/* ==========================================================================
+   13. Dialog / modal / confirm (spec 5.12, 5.13)
+   ========================================================================== */
+
+.admin-modal {
+    padding: 16px;
+}
+
+.admin-modal:not([hidden]) {
+    animation: ui-overlay-in 200ms var(--ease);
+}
+
+.admin-modal.is-closing {
+    animation: ui-overlay-out 200ms var(--ease) forwards;
+}
+
+/* The dim covers the whole viewport on its own (fixed, same 50% black as the sidebar sheet and the
+   command menu); blur is only an extra where supported, the overlay must not depend on it. */
+.admin-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgb(0 0 0 / .5);
+}
+
+@supports (backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px)) {
+    .admin-modal-backdrop {
+        -webkit-backdrop-filter: blur(4px);
+        backdrop-filter: blur(4px);
+    }
+}
+
+.admin-modal-panel {
+    max-width: calc(100vw - 32px);
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    box-shadow: var(--ring-card);
+}
+
+.admin-modal:not([hidden]) .admin-modal-panel {
+    animation: ui-zoom-in 200ms var(--ease);
+}
+
+.admin-modal.is-closing .admin-modal-panel {
+    animation: ui-zoom-out 200ms var(--ease) forwards;
+}
+
+.admin-modal-sm .admin-modal-panel,
+.site-publish-modal-panel {
+    width: min(448px, 100%);
+}
+
+/* header: title 16/16 500 + optional description; close = ghost icon-sm at top 8 / right 8 */
+.admin-modal-header {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 16px 44px 0 16px;
+    border-bottom: 0;
+}
+
+.admin-modal-header:has(> div) {
+    flex-direction: row;
+}
+
+.admin-modal-header > div {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.admin-modal-header :is(h1, h2, h3, h4, strong, .panel-title, .admin-modal-title) {
+    margin: 0;
+    color: var(--popover-foreground);
+    font-size: 16px;
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: normal;
+}
+
+.admin-modal-header p,
+.admin-modal-header .page-description,
+.admin-modal-header .panel-subtitle {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.admin-modal-header > .media-icon-btn,
+.admin-modal-header > button[data-admin-modal-close],
+.admin-modal-header > button[data-admin-confirm-cancel],
+.admin-modal-header > .icon-button {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 28px;
+    height: 28px;
+    border-color: transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--foreground);
+    opacity: 1;
+}
+
+.admin-modal-header > .media-icon-btn:hover,
+.admin-modal-header > button[data-admin-modal-close]:hover,
+.admin-modal-header > button[data-admin-confirm-cancel]:hover {
+    border-color: transparent;
+    background: var(--muted);
+}
+
+html.dark .admin-modal-header > .media-icon-btn,
+html.dark .admin-modal-header > button[data-admin-modal-close],
+html.semi-dark [data-theme-scope="dark"] .admin-modal-header > .media-icon-btn,
+html.semi-dark [data-theme-scope="dark"] .admin-modal-header > button[data-admin-modal-close] {
+    border-color: transparent;
+    background: transparent;
+}
+
+html.dark .admin-modal-header > .media-icon-btn:hover,
+html.dark .admin-modal-header > button[data-admin-modal-close]:hover,
+html.semi-dark [data-theme-scope="dark"] .admin-modal-header > .media-icon-btn:hover,
+html.semi-dark [data-theme-scope="dark"] .admin-modal-header > button[data-admin-modal-close]:hover {
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+.admin-modal-body {
+    padding: 16px;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* a form wrapping body + footer must not add its own grid gap */
+.admin-modal-panel > form:has(> .admin-modal-body),
+.admin-modal-panel > form:has(> .admin-modal-footer) {
+    gap: 0;
+}
+
+.admin-modal-body > .field + .field,
+.admin-modal-body > .field + .grid,
+.admin-modal-body > .grid + .field {
+    margin-top: 16px;
+}
+
+.admin-modal-footer {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 8px;
+    padding: 16px;
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+@media (min-width: 640px) {
+    .admin-modal-footer {
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-end;
+    }
+}
+
+/* Confirm = AlertDialog: 320px (384px from 640px), no close button, centred header on mobile,
+   description 14px muted under the title, action rendered as the default (primary) button. */
+.admin-confirm-modal-panel {
+    width: 100%;
+    max-width: 320px;
+}
+
+@media (min-width: 640px) {
+    .admin-confirm-modal-panel {
+        max-width: 384px;
+    }
+}
+
+.admin-confirm-modal-panel .admin-modal-header {
+    align-items: center;
+    padding: 16px 16px 0;
+    text-align: center;
+}
+
+.admin-confirm-modal-panel .admin-modal-header > [data-admin-confirm-cancel] {
+    display: none;
+}
+
+.admin-confirm-modal-panel .admin-modal-body {
+    padding: 6px 16px 16px;
+    text-align: center;
+}
+
+@media (min-width: 640px) {
+    .admin-confirm-modal-panel .admin-modal-header {
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .admin-confirm-modal-panel .admin-modal-body {
+        text-align: left;
+    }
+}
+
+.admin-confirm-message {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    text-wrap: balance;
+}
+
+@media (min-width: 768px) {
+    .admin-confirm-message {
+        text-wrap: pretty;
+    }
+}
+
+.admin-confirm-modal-panel .btn-danger[data-admin-confirm-accept],
+html.dark .admin-confirm-modal-panel .btn-danger[data-admin-confirm-accept],
+html.semi-dark [data-theme-scope="dark"] .admin-confirm-modal-panel .btn-danger[data-admin-confirm-accept] {
+    border-color: transparent;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.admin-confirm-modal-panel .btn-danger[data-admin-confirm-accept]:hover {
+    background-color: color-mix(in oklab, var(--primary) 80%, transparent);
+    color: var(--primary-foreground);
+}
+
+.admin-confirm-modal-panel .btn-danger[data-admin-confirm-accept]:focus-visible {
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+/* Long-running action progress (toast partial) = dialog + Progress (spec 5.23) */
+.theme-action-progress {
+    background: rgb(0 0 0 / .1);
+}
+
+@supports (backdrop-filter: blur(4px)) {
+    .theme-action-progress {
+        backdrop-filter: blur(4px);
+    }
+}
+
+.theme-action-progress:not([hidden]) {
+    animation: ui-overlay-in 200ms var(--ease);
+}
+
+.theme-action-progress-panel {
+    display: grid;
+    gap: 8px;
+    width: min(384px, 100%);
+    padding: 16px;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: var(--ring-card);
+    animation: ui-zoom-in 200ms var(--ease);
+}
+
+.theme-action-progress-title {
+    margin: 0;
+    color: var(--popover-foreground);
+    font-size: 16px;
+    line-height: 16px;
+    font-weight: 500;
+}
+
+.theme-action-progress-detail {
+    margin: 0 0 8px;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.theme-action-progress-track,
+.ui-progress {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: var(--muted);
+}
+
+.theme-action-progress-fill,
+.ui-progress-indicator {
+    height: 100%;
+    border-radius: 0;
+    background: var(--primary);
+    transition: all var(--duration) var(--ease);
+}
+
+.theme-action-progress-percent {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   14. Select (custom select = Radix Select: spec 5.4)
+   ========================================================================== */
+
+.custom-select-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    height: 32px;
+    min-height: 32px;
+    padding: 8px 8px 8px 10px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-lg);
+    background: var(--ui-input-bg);
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    white-space: nowrap;
+    outline: none;
+    box-shadow: none;
+    transition: color var(--duration) var(--ease), background-color var(--duration) var(--ease), border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+}
+
+html.dark .custom-select-trigger:hover,
+html.semi-dark [data-theme-scope="dark"] .custom-select-trigger:hover {
+    background: var(--ui-input-bg-hover);
+}
+
+.custom-select-trigger > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.custom-select-trigger :is(iconify-icon, svg) {
+    color: var(--muted-foreground);
+    opacity: 1;
+}
+
+.custom-select-trigger:focus-visible,
+.custom-select.is-open .custom-select-trigger {
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+.custom-select.is-open .custom-select-trigger {
+    box-shadow: none;
+}
+
+.custom-select-trigger:focus-visible {
+    box-shadow: var(--ring-focus);
+}
+
+.custom-select.is-disabled .custom-select-trigger {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.custom-select-sm .custom-select-trigger {
+    height: 28px;
+    min-height: 28px;
+    padding: 4px 8px 4px 10px;
+    border-radius: var(--radius-md);
+    font-size: 14px;
+}
+
+/* toolbar / filter contexts keep the Select trigger look */
+.products-toolbar-filter .custom-select-trigger {
+    min-height: 32px;
+    padding: 8px 8px 8px 10px;
+    border-radius: var(--radius-lg);
+    background: var(--ui-input-bg);
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.products-toolbar-filter .custom-select-sm .custom-select-trigger {
+    min-height: 28px;
+    height: 28px;
+    padding: 4px 8px 4px 10px;
+    border-radius: var(--radius-md);
+}
+
+.custom-select-menu {
+    min-width: 144px;
+    max-height: 288px;
+    padding: 4px;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: var(--ui-ring-popover);
+    transform-origin: top center;
+}
+
+.custom-select-menu:not([hidden]) {
+    animation: ui-menu-in var(--duration) var(--ease);
+}
+
+.custom-select-option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 32px 4px 6px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--popover-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    text-align: left;
+    cursor: default;
+    outline: none;
+}
+
+.custom-select-option:hover,
+.custom-select-option:focus-visible,
+.custom-select-option.is-focused,
+.custom-select-option.is-selected:hover {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+
+.custom-select-option.is-selected {
+    background: transparent;
+    color: var(--popover-foreground);
+}
+
+.custom-select-option.is-selected::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    width: 16px;
+    height: 16px;
+    background-color: currentColor;
+    transform: translateY(-50%);
+    -webkit-mask: var(--ui-icon-check) center / 16px 16px no-repeat;
+    mask: var(--ui-icon-check) center / 16px 16px no-repeat;
+}
+
+.custom-select-option:disabled {
+    opacity: .5;
+    pointer-events: none;
+}
+
+/* searchable select: command-style input row */
+.custom-select-menu-has-search {
+    padding: 0;
+}
+
+.custom-select-search {
+    padding: 4px 4px 0;
+    border-bottom: 0;
+    background: var(--popover);
+}
+
+.custom-select-search-input {
+    height: 32px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid color-mix(in oklab, var(--input) 30%, transparent);
+    border-radius: var(--radius-lg);
+    background: color-mix(in oklab, var(--input) 30%, transparent);
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+}
+
+.custom-select-search-input:focus,
+.custom-select-search-input:focus-visible {
+    border-color: var(--ring);
+    box-shadow: var(--ring-focus);
+}
+
+.custom-select-options {
+    max-height: 288px;
+    padding: 4px;
+}
+
+/* ==========================================================================
+   15. Dropdown menu (spec 5.15) — new markup: .ui-dropdown > .ui-dropdown-item …
+   The popover skin applies only to a standalone panel. The <details class="ui-dropdown"> trigger
+   pattern keeps its box neutral; its panel is .ui-dropdown-content (pages.css).
+   ========================================================================== */
+
+.ui-dropdown:not(details) {
+    z-index: 50;
+    min-width: 128px;
+    max-height: var(--ui-dropdown-max-height, 384px);
+    padding: 4px;
+    overflow-y: auto;
+    border-radius: var(--radius-lg);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: var(--ui-ring-popover);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.ui-dropdown:not(details):not([hidden]) {
+    animation: ui-menu-in var(--duration) var(--ease);
+}
+
+.ui-dropdown-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: 28px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--popover-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    text-align: left;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: default;
+    outline: none;
+}
+
+.ui-dropdown-item:hover,
+.ui-dropdown-item:focus-visible {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+
+.ui-dropdown-item-destructive,
+.ui-dropdown-item-destructive:hover,
+.ui-dropdown-item-destructive:focus-visible {
+    color: var(--destructive);
+}
+
+.ui-dropdown-item-destructive:hover,
+.ui-dropdown-item-destructive:focus-visible {
+    background: color-mix(in oklab, var(--destructive) 10%, transparent);
+}
+
+html.dark .ui-dropdown-item-destructive:hover,
+html.semi-dark [data-theme-scope="dark"] .ui-dropdown-item-destructive:hover {
+    background: color-mix(in oklab, var(--destructive) 20%, transparent);
+}
+
+.ui-dropdown-label {
+    padding: 4px 6px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+}
+
+.ui-dropdown-separator {
+    height: 1px;
+    margin: 4px -4px;
+    background: var(--border);
+}
+
+.ui-dropdown-shortcut {
+    margin-left: auto;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    letter-spacing: .1em;
+}
+
+/* ==========================================================================
+   16. Tooltip (spec 5.17): foreground surface, 12px, 6px 12px, radius md, no shadow
+   ========================================================================== */
+
+#admin-floating-tooltip,
+.ui-tooltip {
+    max-width: 320px;
+    padding: 6px 12px;
+    border-radius: var(--radius-md);
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+    box-shadow: none;
+    animation: ui-zoom-in var(--duration) var(--ease);
+}
+
+#admin-floating-tooltip.is-wide {
+    max-width: min(420px, 70vw);
+}
+
+/* Label that explains itself (admin.partials.term): a dotted line is the only mark, no icon. */
+.ui-term {
+    border-radius: 2px;
+    cursor: help;
+    text-decoration: underline dotted color-mix(in oklab, currentColor 45%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+}
+
+.ui-term:hover,
+.ui-term:focus-visible {
+    text-decoration-color: currentColor;
+}
+
+.ui-term:focus-visible {
+    outline: none;
+    box-shadow: var(--ring-focus);
+}
+
+/* Repeating badges and figures stay plain until pointed at. */
+.ui-term.badge:not(:hover, :focus-visible),
+.ui-term.ui-pill:not(:hover, :focus-visible),
+.ui-term[class*="ui-rank-"]:not(:hover, :focus-visible) {
+    text-decoration: none;
+}
+
+.has-tooltip::after {
+    max-width: 320px;
+    padding: 6px 12px;
+    border-radius: var(--radius-md);
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+    box-shadow: none;
+    transform: scale(.95);
+}
+
+.has-tooltip:hover::after,
+.has-tooltip:focus-visible::after {
+    transform: scale(1);
+}
+
+/* ==========================================================================
+   17. Toast (Sonner, spec 5.25): bottom-right, 24px offset, 356px wide
+   ========================================================================== */
+
+.admin-toast-stack {
+    top: auto;
+    right: 24px;
+    bottom: calc(24px + var(--admin-toast-offset, 0px));
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 14px;
+    width: 356px;
+    max-width: calc(100vw - 32px);
+    z-index: 210;
+}
+
+@media (max-width: 600px) {
+    .admin-toast-stack {
+        right: 16px;
+        bottom: calc(16px + var(--admin-toast-offset, 0px));
+        left: 16px;
+        width: auto;
+        max-width: none;
+    }
+}
+
+.admin-toast,
+.admin-toast-success,
+.admin-toast-error,
+.admin-toast-info,
+.admin-toast-warning {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    font-size: 13px;
+    line-height: 19.5px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / .1);
+    opacity: 0;
+    transform: translateY(6px);
+}
+
+.admin-toast.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+.admin-toast.is-leaving {
+    opacity: 0;
+    transition: opacity 120ms var(--ease-out);
+}
+
+.admin-toast > .ui-saved-check,
+.admin-toast > :is(iconify-icon, svg):first-child,
+.admin-toast-success > :is(iconify-icon, svg):first-child,
+.admin-toast-error > :is(iconify-icon, svg):first-child,
+.admin-toast-info > :is(iconify-icon, svg):first-child {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin: 0 4px 0 -3px;
+    color: var(--popover-foreground);
+}
+
+.admin-toast-message {
+    flex: 1;
+    min-width: 0;
+    color: var(--popover-foreground);
+    font-size: 13px;
+    line-height: 19.5px;
+    font-weight: 500;
+}
+
+.admin-toast-description {
+    display: block;
+    color: color-mix(in oklab, var(--popover-foreground) 80%, transparent);
+    font-weight: 400;
+}
+
+/* Bildirimdeki tek eylem (ör. "Geri al") */
+.admin-toast-action {
+    flex-shrink: 0;
+    margin-left: auto;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font: inherit;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+/* Sonner close button: 20px circle on the top-left corner, shown on hover */
+.admin-toast-close {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--popover);
+    color: var(--popover-foreground);
+    opacity: 0;
+    transform: translate(-35%, -35%);
+    transition: opacity 100ms ease, background-color 200ms ease;
+}
+
+.admin-toast:hover .admin-toast-close,
+.admin-toast:focus-within .admin-toast-close {
+    opacity: 1;
+}
+
+.admin-toast-close:hover {
+    background: var(--muted);
+    color: var(--popover-foreground);
+}
+
+.admin-toast-close :is(iconify-icon, svg) {
+    width: 12px;
+    height: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-toast,
+    .admin-toast.is-visible,
+    .admin-toast.is-leaving,
+    .admin-modal:not([hidden]),
+    .admin-modal:not([hidden]) .admin-modal-panel,
+    .custom-select-menu:not([hidden]),
+    .ui-dropdown:not(details):not([hidden]),
+    .ui-dropdown-content {
+        animation: none;
+        transition: none;
+    }
+}
+
+/* Background task widget: popover surface (ring + shadow-lg), muted header strip */
+.background-tasks-panel {
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), var(--shadow-lg);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.background-tasks-header {
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+.background-tasks-header-count {
+    height: 20px;
+    padding: 2px 8px;
+    border-radius: 27.04px;
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+}
+
+.background-tasks-icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-md);
+    color: var(--foreground);
+}
+
+.background-tasks-icon-btn:hover {
+    background: var(--muted);
+}
+
+.background-tasks-item {
+    border-radius: var(--radius-lg);
+}
+
+.background-tasks-item.is-active,
+.background-tasks-item.is-cancelled {
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+.background-tasks-item.is-failed {
+    background: color-mix(in oklab, var(--danger-500) 10%, transparent);
+}
+
+.background-tasks-item.is-completed {
+    background: color-mix(in oklab, var(--success-500) 10%, transparent);
+}
+
+.background-tasks-item.is-stale {
+    background: color-mix(in oklab, var(--warning-500) 10%, transparent);
+}
+
+.background-tasks-item-icon-slot,
+.background-tasks-item-icon-slot.is-queued {
+    background: var(--muted);
+    color: var(--foreground);
+}
+
+/* ==========================================================================
+   18. Skeleton (spec 5.22) and spinner
+   ========================================================================== */
+
+.ui-skeleton,
+.skeleton {
+    border-radius: var(--radius-md);
+    background: var(--muted);
+    animation: ui-pulse 2s cubic-bezier(.4, 0, .6, 1) infinite;
+}
+
+.ui-spinner {
+    width: 16px;
+    height: 16px;
+    animation: ui-spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-skeleton,
+    .skeleton {
+        animation: none;
+    }
+}
+
+/* ==========================================================================
+   18b. Motion: small, once, transform/opacity only (docs/modules/admin-panel.md, "Hareket")
+   ========================================================================== */
+
+/* A check is drawn when something is saved (partials/ui/saved-check) */
+.ui-saved-check path {
+    stroke-dasharray: 1;
+    animation: ui-check-draw 200ms 80ms var(--ease-out) backwards;
+}
+
+/* One line of text: the icon must not add an empty second row to the alert */
+.alert > .ui-saved-check:first-child {
+    grid-row: auto;
+}
+
+/* Round line caps leave a dot at zero length, so the path stays hidden until it starts */
+@keyframes ui-check-draw {
+    from { stroke-dashoffset: 1; opacity: 0; }
+    1% { opacity: 1; }
+}
+
+/* "Yükleniyor": not seen at all when the answer comes within 400ms */
+.ui-late {
+    animation: ui-overlay-in 150ms 400ms var(--ease-out) backwards;
+}
+
+/* Limit and quota bars fill once; ui-shell.js sets data-ui-settled after the screen has opened */
+:root:not([data-ui-settled]) :is(.ui-pkg-usage .ui-progress > span, .comail-usage .comail-meter-fill) {
+    transform-origin: 0 50%;
+    animation: ui-meter-fill 250ms var(--ease-out) backwards;
+}
+
+@keyframes ui-meter-fill {
+    from { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-saved-check path,
+    :root:not([data-ui-settled]) :is(.ui-pkg-usage .ui-progress > span, .comail-usage .comail-meter-fill) {
+        animation: none;
+    }
+
+    /* Still waits, but does not fade */
+    .ui-late {
+        animation-duration: 1ms;
+    }
+
+    .media-lib-v2-storage-bar-fill {
+        transition: none;
+    }
+}
+
+/* ==========================================================================
+   19. Empty state (spec 4.11 / 4.9)
+   .media-empty-state(.panel) = Empty States card; standalone .ui-empty = dashed box
+   ========================================================================== */
+
+.media-empty-state,
+.ui-empty-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 40px 24px;
+    text-align: center;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.media-empty-icon,
+.ui-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 9999px;
+    background: var(--muted);
+    color: var(--foreground);
+}
+
+.media-empty-state > :is(iconify-icon, svg):first-child {
+    color: var(--muted-foreground);
+    opacity: .5;
+}
+
+.media-empty-state .panel-title,
+.media-empty-state h2,
+.media-empty-state h3,
+.ui-empty-title {
+    margin: 0;
+    color: var(--foreground);
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 500;
+    letter-spacing: -0.4px;
+}
+
+.media-empty-state .page-description,
+.media-empty-state p,
+.ui-empty-description {
+    max-width: 30ch;
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.media-empty-state .panel-title + .page-description,
+.media-empty-state h2 + p,
+.media-empty-state h3 + p {
+    margin-top: -12px;
+}
+
+.media-empty-state .actions,
+.ui-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding-top: 4px;
+}
+
+/* Kapalı modül ekranı: modülü açan paket ve eklentiler (gruplu liste; satırın tamamı bağlantı) */
+.ui-unlock .ui-empty-description {
+    max-width: 46ch;
+}
+
+.ui-unlock-list {
+    width: 100%;
+    max-width: 420px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    list-style: none;
+    text-align: left;
+}
+
+.ui-unlock-row + .ui-unlock-row {
+    border-top: 1px solid var(--border);
+}
+
+.ui-unlock-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 8px 12px 8px 16px;
+    color: inherit;
+    text-decoration: none;
+    outline: none;
+    transition: background-color 150ms var(--ease);
+}
+
+.ui-unlock-link:hover {
+    background: var(--muted);
+}
+
+.ui-unlock-link:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+.ui-unlock-copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ui-unlock-name {
+    overflow: hidden;
+    color: var(--foreground);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ui-unlock-meta {
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.ui-unlock-price {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.ui-unlock-chevron {
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+}
+
+.ui-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 64px 16px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-lg);
+    text-align: center;
+}
+
+.ui-empty > :is(iconify-icon, svg):first-child,
+.ui-empty > svg:first-child {
+    margin-bottom: 12px;
+    color: var(--muted-foreground);
+    opacity: .5;
+}
+
+.ui-empty .ui-empty-title {
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: normal;
+}
+
+/* ==========================================================================
+   20. Disclosure panel / details (inline expandable card)
+   ========================================================================== */
+
+.admin-disclosure-panel {
+    padding: 16px;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    box-shadow: var(--ring-card);
+}
+
+:where(details:not([class])) {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+:where(details:not([class])) > summary {
+    font-weight: 500;
+}
+
+/* focus lands on the dialog panel itself (tabindex=-1): no browser outline */
+.admin-modal-panel:focus,
+.theme-action-progress-panel:focus {
+    outline: none;
+}
+
+/* ==========================================================================
+   Compact form pattern (Orbyn "Billing details" style; spec 4.2 / 4.7 Field)
+   Reusable for every admin create/edit form of the redesign:
+     .ui-form-card       one card holding several .ui-form-section blocks,
+                         separated by a hairline (replaces one-card-per-topic)
+     .ui-form-section    titled group inside the card (+ __title)
+     .ui-form-grid       2 columns on desktop, 1 column at <= 640px
+     .ui-form-grid--3    3 columns from 1024px (2 between 641 and 1023px)
+     .ui-col-span-full / .ui-col-span-2   span helpers
+     .ui-field           stacked unit: .ui-field__head (label + optional
+                         .ui-field__info tooltip button) / control /
+                         .ui-field__hint (one short line) / .ui-field__error
+     .ui-switch-row      compact single-line toggle (label left, switch right)
+   ========================================================================== */
+
+.ui-form-card .ui-card-content {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.ui-form-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ui-form-section + .ui-form-section {
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+.ui-form-section__title {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+}
+
+.ui-form-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+@media (min-width: 641px) {
+    .ui-form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ui-col-span-2,
+    .ui-col-span-full {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (min-width: 1024px) {
+    .ui-form-grid--3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .ui-form-grid--3 > .ui-col-span-2 {
+        grid-column: span 2;
+    }
+}
+
+.ui-field__head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 16px;
+}
+
+.ui-field__head .ui-label {
+    min-width: 0;
+}
+
+.ui-field__info {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    /* at the end of a sentence: centred on the text line */
+    vertical-align: -3px;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: help;
+    transition: color 150ms ease;
+}
+
+/* Larger hit area without moving the layout. */
+.ui-field__info::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+}
+
+.ui-field__info:hover {
+    color: var(--foreground);
+}
+
+.ui-field__info:focus-visible {
+    outline: none;
+    box-shadow: var(--ring-focus);
+    color: var(--foreground);
+}
+
+.ui-field__hint {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.ui-field__error {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--destructive);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.ui-field .input[aria-invalid="true"] {
+    border-color: var(--destructive);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
+}
+
+/* Controls fill their grid cell (selects included). */
+.ui-form-grid .ui-field > .input,
+.ui-form-grid .ui-field > select,
+.ui-form-grid .ui-field > textarea {
+    width: 100%;
+}
+
+.ui-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-width: 0;
+    min-height: 36px;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+}
+
+.ui-switch-row__label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.ui-switch-row__label .ui-label {
+    line-height: 20px;
+}
+
+.ui-switch-row > input.ui-switch {
+    flex-shrink: 0;
+}
+
+/* Alerts inside a form grid: the grid gap spaces them, not the alert's own margin. */
+.ui-form-card .ui-alert {
+    margin-bottom: 0;
+}
+
+.ui-form-card .ui-alert p {
+    margin: 0;
+}
+
+/* Media picker as a one-line file row inside a form grid:
+   56px thumbnail, file name, actions on the right (wrap under the name on phones). */
+.ui-field--media .media-picker-card {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 8px;
+    border-radius: var(--radius-lg);
+    background: transparent;
+}
+
+.ui-field--media .media-picker-preview {
+    grid-row: span 1;
+    width: 56px;
+    height: 56px;
+    border-width: 1px;
+    border-style: solid;
+    border-radius: var(--radius-md);
+    background: var(--muted);
+}
+
+.ui-field--media .media-picker-empty {
+    padding: 0;
+    color: var(--muted-foreground);
+}
+
+.ui-field--media .media-picker-empty span {
+    display: none;
+}
+
+.ui-field--media .media-picker-preview img {
+    object-fit: cover;
+}
+
+.ui-field--media .media-picker-meta {
+    min-width: 0;
+}
+
+.ui-field--media .media-picker-meta strong {
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ui-field--media .media-picker-actions {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+    .ui-field--media .media-picker-card {
+        grid-template-columns: 56px minmax(0, 1fr);
+    }
+
+    .ui-field--media .media-picker-preview {
+        grid-row: span 2;
+    }
+
+    .ui-field--media .media-picker-actions {
+        justify-content: flex-start;
+    }
+}
+
+/* Toggle placed in a grid row next to labelled fields: line it up with their controls. */
+@media (min-width: 641px) {
+    .ui-form-grid > .ui-switch-row--align {
+        margin-top: 22px;
+    }
+}
+/* color picker inside a field: swatch matches the 32px control height */
+.ui-field .color-picker-swatch {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+}
+
+/* ======================= end compact form pattern ======================= */

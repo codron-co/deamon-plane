@@ -27,11 +27,11 @@
                     <code>{{ $row->domain }}</code>
                     <button
                         type="button"
-                        class="btn btn-ghost btn-sm"
+                        class="ops-icon-btn ops-copy-btn" title="{{ __('sites.detail.copy') }}"
                         data-copy-value="{{ $row->domain }}"
                         data-copied-label="{{ __('sites.detail.copied') }}"
                         aria-label="{{ __('sites.detail.copy_host', ['host' => $row->domain]) }}"
-                    >{{ __('sites.detail.copy') }}</button>
+                    ><x-ops.icon name="copy" size="14" /></button>
                 </span>
                 <span>
                     @if ($row->is_primary)

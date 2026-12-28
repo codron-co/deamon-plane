@@ -29,7 +29,6 @@
 
     <div class="site-section-heading">
         <div>
-            <span class="site-section-kicker">{{ __('themes.kicker') }}</span>
             <h2>{{ __('themes.catalog') }} <button class="site-hint" type="button" aria-label="{{ __('themes.lede') }}"><span aria-hidden="true">i</span><span role="tooltip">{{ __('themes.lede') }}</span></button></h2>
         </div>
     </div>

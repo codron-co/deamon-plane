@@ -4,7 +4,9 @@
 @endphp
 
 <details class="ops-action-menu ops-saved-view-picker" data-ops-action-menu>
-    <summary class="btn btn-secondary btn-sm">{{ __('sites.saved_views.save') }}</summary>
+    <summary class="ops-icon-btn ops-icon-btn--outline" aria-label="{{ __('sites.saved_views.save') }}" title="{{ __('sites.saved_views.save') }}">
+        <x-ops.icon name="bookmark" />
+    </summary>
     <div class="ops-action-popover" role="menu">
         <form
             method="POST"

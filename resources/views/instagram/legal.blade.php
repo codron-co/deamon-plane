@@ -6,9 +6,8 @@
 @section('content')
     <article class="guest-card guest-doc" aria-labelledby="instagram-legal-heading">
         <div class="guest-brand">
-            <span class="ops-mark" aria-hidden="true"></span>
+            <img class="guest-mark" src="{{ asset('brand/deamon/icon.png') }}" alt="" width="32" height="32">
             <div>
-                <p class="guest-kicker">{{ config('app.name') }}</p>
                 <h1 id="instagram-legal-heading">{{ __("instagram.{$page}.title") }}</h1>
             </div>
         </div>

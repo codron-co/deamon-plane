@@ -13,11 +13,11 @@
             <code>{{ $value }}</code>
             <button
                 type="button"
-                class="btn btn-ghost btn-sm"
+                class="ops-icon-btn ops-copy-btn" title="{{ __('sites.detail.copy') }}"
                 data-copy-value="{{ $value }}"
                 data-copied-label="{{ __('sites.detail.copied') }}"
                 aria-label="{{ __('sites.detail.copy_named', ['label' => $label]) }}"
-            >{{ __('sites.detail.copy') }}</button>
+            ><x-ops.icon name="copy" size="14" /></button>
         @else
             <code>{{ __('ops.none') }}</code>
         @endif

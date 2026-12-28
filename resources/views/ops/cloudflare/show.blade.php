@@ -45,7 +45,6 @@
             <div class="site-identity-mark" aria-hidden="true">{{ \App\Support\IdentityMark::letter($account->name) }}</div>
             <div class="site-identity-copy">
                 <div class="site-title-row">
-                    <h2>{{ $account->name }}</h2>
                     <span class="status-chip status-{{ $account->is_enabled ? 'active' : 'error' }}">
                         {{ $account->is_enabled ? __('ops.enabled') : __('ops.disabled') }}
                     </span>
@@ -82,7 +81,6 @@
     <section id="overview" class="site-section" role="tabpanel" data-site-panel aria-labelledby="cf-overview-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('cloudflare.show_kicker') }}</span>
                 <h2 id="cf-overview-heading">{{ __('cloudflare.tabs.overview') }} @include('ops.cloudflare._hint', ['text' => __('cloudflare.show.lede')])</h2>
             </div>
         </div>
@@ -126,7 +124,6 @@
             <article class="site-card site-release-card">
                 <div class="site-card-head">
                     <div>
-                        <span class="site-section-kicker">{{ __('cloudflare.connection') }}</span>
                         <h3>{{ $account->name }}</h3>
                     </div>
                 </div>
@@ -156,7 +153,6 @@
             </article>
 
             <aside class="site-card site-next-action">
-                <span class="site-section-kicker">{{ __('cloudflare.next.kicker') }}</span>
                 @if (! $account->hasCredentials())
                     <h3>{{ __('cloudflare.next.token_title') }}</h3>
                     <p>{{ __('cloudflare.next.token_hint') }}</p>
@@ -201,7 +197,6 @@
     <section id="zones" class="site-section" role="tabpanel" data-site-panel aria-labelledby="cf-zones-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('cloudflare.zones.title') }}</span>
                 <h2 id="cf-zones-heading">{{ __('cloudflare.zones.title') }} @include('ops.cloudflare._hint', ['text' => __('cloudflare.zones.lede')])</h2>
             </div>
         </div>
@@ -299,7 +294,6 @@
     <section id="configuration" class="site-section" role="tabpanel" data-site-panel aria-labelledby="cf-configuration-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('cloudflare.tabs.configuration') }}</span>
                 <h2 id="cf-configuration-heading">{{ __('cloudflare.tabs.configuration') }} @include('ops.cloudflare._hint', ['text' => __('cloudflare.permissions_lede')])</h2>
             </div>
         </div>

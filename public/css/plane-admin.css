@@ -1,0 +1,2093 @@
+/*
+ * Plane's own component classes drawn with the shared Deamon admin tokens and measurements.
+ * Loaded last. Tokens, shell and .btn/.field/checkbox rules come from public/css/deamon/* (synced,
+ * see docs/ui/deamon-admin-ui.md); this file only covers names the CMS does not have.
+ * Colours: tokens only, so light, dark, semi-dark and system all follow. Sizes: px.
+ */
+
+/* Names used before the shared tokens; new rules use the token names. */
+:root {
+    --surface-base: var(--background);
+    --surface-raised: var(--card);
+    --surface-overlay: var(--muted);
+    --surface-hover: var(--muted);
+    --border-strong: var(--border);
+    --text: var(--foreground);
+    --text-muted: var(--muted-foreground);
+    --text-faint: var(--muted-foreground);
+    --focus: var(--ring);
+    --row-hover: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+/* ------------------------------------------------------------------ page */
+html {
+    font-size: 16px;
+}
+
+body {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+h1, h2, h3, h4 {
+    text-wrap: balance;
+}
+
+:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+.ops-content {
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.ops-page-header {
+    margin-bottom: 24px;
+}
+
+.ops-page-title {
+    overflow-wrap: anywhere;
+}
+
+.ops-page-actions .btn {
+    height: 36px;
+    min-height: 36px;
+    font-size: 14px;
+    line-height: 20px;
+    border-radius: var(--radius-lg);
+}
+
+.ops-page-actions form {
+    margin: 0;
+}
+
+.ops-breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.ops-breadcrumbs > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ops-breadcrumbs a:hover {
+    color: var(--foreground);
+}
+
+.page-lede {
+    max-width: 75ch;
+    margin: -12px 0 24px;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* --------------------------------------------------------------- buttons */
+/* Plane's secondary actions are the CMS outline button. */
+.btn-ghost,
+.btn-secondary,
+html.dark .btn-ghost,
+html.dark .btn-secondary {
+    border-color: var(--border);
+    background-color: var(--background);
+    color: var(--foreground);
+}
+
+html.dark .btn-ghost,
+html.dark .btn-secondary {
+    border-color: var(--input);
+    background-color: var(--ui-input-bg);
+}
+
+.btn-ghost:hover,
+.btn-secondary:hover,
+details[open] > summary.btn {
+    background-color: var(--muted);
+    color: var(--foreground);
+}
+
+html.dark .btn-ghost:hover,
+html.dark .btn-secondary:hover,
+html.dark details[open] > summary.btn {
+    background-color: var(--ui-input-bg-hover);
+}
+
+.btn-danger-text,
+html.dark .btn-danger-text {
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--destructive);
+}
+
+.btn-danger-text:hover,
+html.dark .btn-danger-text:hover {
+    background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
+    color: var(--destructive);
+}
+
+.ops-icon-btn,
+.plane-more {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    background: transparent;
+    color: var(--foreground);
+    cursor: pointer;
+    transition: background-color var(--duration) var(--ease);
+}
+
+.ops-icon-btn:hover,
+.plane-more:hover,
+.plane-row-menu[open] > .plane-more {
+    background: var(--muted);
+}
+
+.ops-icon-btn:focus-visible,
+.plane-more:focus-visible {
+    border-color: var(--ring);
+    outline: none;
+    box-shadow: var(--ring-focus);
+}
+
+.ops-icon-btn:disabled {
+    opacity: .5;
+    pointer-events: none;
+}
+
+.ops-icon-btn.is-lg {
+    width: 36px;
+    height: 36px;
+}
+
+/* ----------------------------------------------------------------- forms */
+/* The CMS name .field-hint is an info icon; here it is the help text under a label. */
+.field-hint {
+    display: block;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    cursor: inherit;
+}
+
+.field-hint:hover {
+    color: var(--muted-foreground);
+}
+
+.field-hint a {
+    color: var(--foreground);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.field {
+    align-content: start;
+}
+
+.field > .field-label {
+    line-height: 20px;
+}
+
+.field-label .ops-hint {
+    margin-left: 0;
+}
+
+.field-input,
+.ops-search input,
+.ops-select-trigger,
+.ops-select-search-input,
+.ops-saved-view-name input {
+    width: 100%;
+    min-width: 0;
+    height: 32px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-lg);
+    background-color: var(--ui-input-bg);
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    outline: none;
+    transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+}
+
+.field-input::placeholder,
+.ops-search input::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+}
+
+.field-input:focus,
+.ops-search input:focus,
+.ops-select-trigger:focus-visible,
+.ops-select-search-input:focus,
+.ops-saved-view-name input:focus {
+    border-color: var(--ring);
+    outline: none;
+    box-shadow: var(--ring-focus);
+}
+
+.field-input[readonly] {
+    background-color: var(--row-hover);
+    color: var(--muted-foreground);
+}
+
+.field-input:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+textarea.field-input,
+.field-textarea {
+    height: auto;
+    min-height: 96px;
+    padding: 8px 10px;
+    resize: vertical;
+}
+
+input[type="file"].field-input {
+    height: auto;
+    padding: 4px 6px;
+}
+
+select.field-input {
+    appearance: none;
+    padding-right: 32px;
+    background-image: var(--ui-chevron);
+    background-position: right 8px center;
+    background-repeat: no-repeat;
+    background-size: 16px 16px;
+}
+
+.field-check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.ops-form,
+.ops-form-stack,
+.ops-form-section {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.ops-form,
+.ops-form-section {
+    gap: 20px;
+}
+
+.ops-form-stack {
+    gap: 24px;
+    max-width: none;
+}
+
+.ops-form-section > * {
+    margin: 0;
+}
+
+.ops-search {
+    position: relative;
+    flex: 1 1 220px;
+    min-width: 0;
+    max-width: 320px;
+}
+
+.ops-search > svg {
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    color: var(--muted-foreground);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.ops-search > svg ~ input {
+    padding-left: 32px;
+}
+
+/* ---------------------------------------------------------------- select */
+.ops-select-trigger {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16px;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px 4px 10px;
+    text-align: left;
+    cursor: pointer;
+}
+
+html.dark .ops-select-trigger:hover {
+    background-color: var(--ui-input-bg-hover);
+}
+
+.ops-select.is-open .ops-select-trigger {
+    border-color: var(--ring);
+}
+
+.ops-select-trigger:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.ops-select-value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ops-select-chevron {
+    width: 16px;
+    height: 16px;
+    color: var(--muted-foreground);
+}
+
+.ops-select-menu,
+.ops-action-popover,
+.app-health-popover {
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: var(--ui-ring-popover);
+}
+
+.ops-select-menu {
+    position: absolute;
+    z-index: 80;
+    top: calc(100% + 4px);
+    left: 0;
+    width: max(100%, min(320px, calc(100vw - 32px)));
+    max-height: min(288px, 45vh);
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.ops-select.is-dropup .ops-select-menu {
+    top: auto;
+    bottom: calc(100% + 4px);
+}
+
+.ops-select-searchable .ops-select-menu {
+    display: flex;
+    flex-direction: column;
+    max-height: min(360px, 55vh);
+    padding: 0;
+    overflow: hidden;
+}
+
+.ops-select-search {
+    flex: 0 0 auto;
+    padding: 4px 4px 0;
+}
+
+.ops-select-options {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.ops-select-empty {
+    padding: 12px;
+    color: var(--muted-foreground);
+    text-align: center;
+}
+
+.ops-select-option {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16px;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 28px;
+    padding: 4px 8px 4px 6px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--popover-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ops-select-option:hover,
+.ops-select-option.is-highlighted {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+
+.ops-select-option:disabled {
+    opacity: .5;
+    pointer-events: none;
+}
+
+.ops-select-option-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ops-select-check {
+    visibility: hidden;
+    text-align: center;
+}
+
+.ops-select-option[aria-selected="true"] .ops-select-check {
+    visibility: visible;
+}
+
+/* ----------------------------------------------------------------- menus */
+.ops-action-popover {
+    position: absolute;
+    z-index: 50;
+    top: calc(100% + 4px);
+    right: 0;
+    min-width: 180px;
+    padding: 4px;
+    font-size: 14px;
+    line-height: 20px;
+    text-align: left;
+}
+
+.ops-menu-link,
+.ops-menu-button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 32px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--popover-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ops-menu-link:hover,
+.ops-menu-button:hover,
+.ops-menu-link:focus-visible,
+.ops-menu-button:focus-visible,
+.ops-menu-link.is-active {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+
+.ops-menu-link:focus-visible,
+.ops-menu-button:focus-visible {
+    outline: none;
+}
+
+.ops-menu-button.is-danger,
+.ops-menu-link.is-danger {
+    color: var(--destructive);
+}
+
+.ops-menu-button.is-danger:hover,
+.ops-menu-link.is-danger:hover {
+    background: color-mix(in oklab, var(--destructive) 10%, transparent);
+    color: var(--destructive);
+}
+
+.ops-menu-label {
+    display: block;
+    padding: 6px 8px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+}
+
+.ops-action-sep {
+    height: 1px;
+    margin: 4px -4px;
+    background: var(--border);
+}
+
+/* ----------------------------------------------------------------- cards */
+.site-card,
+.site-technical-card,
+.settings-panel,
+.ops-detail-card,
+.site-metric,
+.plane-workspace,
+.guest-card {
+    min-width: 0;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    color: var(--card-foreground);
+    box-shadow: var(--ring-card);
+}
+
+.site-card,
+.settings-panel {
+    padding: 16px;
+}
+
+.settings-panel {
+    margin-bottom: 24px;
+}
+
+.site-technical-card {
+    padding: 0;
+}
+
+.site-card > :is(h2, h3),
+.site-card-head :is(h2, h3),
+.site-card :is(h3, h4),
+.settings-panel h2,
+.mc-title,
+.form-card > h2,
+.ops-form-section h2,
+.ops-panel h2,
+.ops-detail-section h2,
+.deployments-panel h2,
+.danger-zone h2,
+.push-card h2,
+.ig-live-card h2 {
+    margin: 0;
+    color: var(--card-foreground);
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 500;
+}
+
+.settings-panel h2,
+.ops-panel h2,
+.danger-zone h2 {
+    margin-bottom: 4px;
+}
+
+.danger-zone {
+    max-width: 768px;
+    margin-top: 24px;
+    padding: 16px;
+    border-radius: var(--radius-xl);
+    box-shadow: var(--ring-card);
+}
+
+.danger-zone p {
+    margin: 0 0 16px;
+    color: var(--muted-foreground);
+}
+
+.ops-detail-card {
+    min-height: 0;
+    padding: 16px;
+}
+
+.ops-detail-grid,
+.site-metric-grid,
+.plane-metrics {
+    gap: 16px;
+}
+
+/* Six tiles leave no room for their labels beside the sidebar. */
+@media (min-width: 761px) and (max-width: 1700px) {
+    .fleet-metrics {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* The square icon button of a list toolbar; a dot says a filter is on. */
+.ops-icon-btn.ops-icon-btn--outline {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--background);
+    color: var(--foreground);
+    list-style: none;
+    cursor: pointer;
+}
+
+.ops-icon-btn.ops-icon-btn--outline:hover,
+.ops-icon-btn.ops-icon-btn--outline[aria-expanded="true"],
+details[open] > .ops-icon-btn.ops-icon-btn--outline {
+    background: var(--muted);
+}
+
+.ops-icon-btn.ops-icon-btn--outline::-webkit-details-marker {
+    display: none;
+}
+
+.ops-icon-btn--outline .plane-count {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 11px;
+}
+
+.site-metric {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+}
+
+.site-metric span,
+.site-metric small {
+    overflow: hidden;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.site-metric strong {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.site-section-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 16px;
+}
+
+.site-section-heading h2 {
+    margin: 0;
+    color: var(--foreground);
+    font-size: 18px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.45px;
+}
+
+.site-section-heading > p {
+    max-width: 60ch;
+    margin: 0;
+    color: var(--muted-foreground);
+    text-align: right;
+}
+
+/* Summary tiles: .ui-stat of the CMS. */
+.plane-metric {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 16px;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    color: var(--card-foreground);
+    box-shadow: var(--ring-card);
+    transition: background-color var(--duration) var(--ease);
+}
+
+a.plane-metric:hover {
+    background: color-mix(in oklab, var(--muted) 40%, var(--card));
+}
+
+a.plane-metric:focus-visible {
+    outline: none;
+    box-shadow: var(--ring-card), var(--ring-focus);
+}
+
+.plane-metric-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+}
+
+.plane-metric-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    margin-top: 10px;
+}
+
+.plane-metric-value strong,
+.kpi-value,
+.fleet-metrics .kpi-value {
+    margin: 10px 0 0;
+    color: var(--card-foreground);
+    font-size: 30px;
+    line-height: 36px;
+    font-weight: 600;
+    letter-spacing: -0.75px;
+    font-variant-numeric: tabular-nums;
+}
+
+.plane-metric-value strong {
+    margin: 0;
+}
+
+.plane-metric-value > span,
+.plane-metric-trend {
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.plane-metric-trend {
+    margin-top: 6px;
+}
+
+.plane-metric-trend.is-bad,
+.plane-metric.is-danger .plane-metric-value strong,
+.plane-metric.is-danger .plane-metric-top svg {
+    color: var(--danger-text);
+}
+
+.plane-metric-trend.is-good,
+.plane-metric.is-success .plane-metric-top svg {
+    color: var(--success-text);
+}
+
+.plane-metric.is-warning .plane-metric-value strong,
+.plane-metric.is-warning .plane-metric-top svg {
+    color: var(--warning-text);
+}
+
+/* ---------------------------------------------------------------- tables */
+.sites-table-wrap,
+.ops-table-wrap {
+    position: relative;
+    overflow-x: auto;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    box-shadow: var(--ring-card);
+}
+
+.plane-workspace .sites-table-wrap,
+.site-card .sites-table-wrap,
+.settings-panel .sites-table-wrap,
+.mc-list .sites-table-wrap {
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.ops-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.ops-table th,
+.ops-table td {
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.ops-table th {
+    height: 40px;
+    padding: 0 8px;
+    color: var(--foreground);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.ops-table :is(th, td):first-child {
+    padding-left: 16px;
+}
+
+.ops-table :is(th, td):last-child {
+    padding-right: 16px;
+}
+
+.ops-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.ops-table tbody tr {
+    transition: background-color var(--duration) var(--ease);
+}
+
+.ops-table tbody tr[data-href] {
+    cursor: pointer;
+}
+
+.ops-table tbody tr:hover,
+.ops-table tbody tr:focus-within {
+    background: var(--row-hover);
+}
+
+.ops-table tbody tr:has(> td:first-child input[type="checkbox"]:checked) {
+    background: var(--muted);
+}
+
+.ops-table tbody tr[data-href]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+}
+
+.ops-table th.ops-th-sortable {
+    padding: 0;
+}
+
+.ops-sort-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: 40px;
+    padding: 0 8px;
+    color: inherit;
+}
+
+.ops-th-sortable:first-child .ops-sort-link {
+    padding-left: 16px;
+}
+
+.ops-sort-link:hover {
+    background: var(--row-hover);
+}
+
+.ops-sort-link:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+}
+
+.ops-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.ops-page-meta {
+    order: -1;
+    margin-right: auto;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+}
+
+.site-identity-mark {
+    border-color: var(--border);
+    background: var(--muted);
+    color: var(--foreground);
+    font-weight: 500;
+}
+
+/* ----------------------------------------------------- badges and chips */
+.status-chip,
+.plane-muted-state,
+.version-chip,
+.branch-chip,
+.plane-ref,
+.plane-sha,
+.plane-theme-version,
+.site-tag,
+.site-importance {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    min-height: 20px;
+    padding: 2px 8px;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.status-chip {
+    --tone: var(--neutral-500);
+    background: color-mix(in oklab, var(--tone) 10%, transparent);
+    color: var(--neutral-text);
+}
+
+button.status-chip {
+    max-width: 16rem;
+    overflow: hidden;
+    font-family: inherit;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+button.status-chip:hover {
+    background: color-mix(in oklab, var(--tone) 18%, transparent);
+}
+
+.status-chip[title] {
+    cursor: help;
+}
+
+.status-chip:is(.status-active, .status-ok, .status-finished, .status-published) {
+    --tone: var(--success-500);
+    color: var(--success-text);
+}
+
+.status-chip:is(.status-provisioning, .status-deploying, .status-in_progress, .status-warning, .status-dockerfile, .status-needs_secret, .status-unknown) {
+    --tone: var(--warning-500);
+    color: var(--warning-text);
+}
+
+.status-chip:is(.status-error, .status-failed, .status-unhealthy, .status-stale) {
+    --tone: var(--danger-500);
+    color: var(--danger-text);
+}
+
+.plane-muted-state {
+    padding-inline: 0;
+    color: var(--muted-foreground);
+    font-weight: 400;
+}
+
+.version-chip,
+.branch-chip,
+.plane-ref,
+.plane-sha,
+.plane-theme-version {
+    border-color: var(--border);
+    background: transparent;
+    color: var(--foreground);
+}
+
+.branch-chip,
+.plane-sha,
+.plane-theme-version {
+    font-family: var(--font-mono);
+}
+
+.plane-ref {
+    gap: 0;
+    padding: 0;
+}
+
+.plane-ref .plane-ref-branch,
+.plane-ref .plane-ref-version {
+    height: 18px;
+    min-height: 18px;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.plane-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 9999px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.plane-count.is-warning {
+    background: color-mix(in oklab, var(--warning-500) 10%, transparent);
+    color: var(--warning-text);
+}
+
+.shell-sidebar .site-package-waiting {
+    margin-left: auto;
+    background: var(--sidebar-accent);
+    color: var(--sidebar-accent-foreground);
+}
+
+.shell-sidebar[data-collapsible="icon"] .site-package-waiting {
+    display: none;
+}
+
+/* A cell wraps long names instead of squeezing them beside a badge. */
+.site-name-row .site-name-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+}
+
+td[data-col="site"] {
+    min-width: 260px;
+}
+
+/* ------------------------------------------------------- list workspace */
+.plane-toolbar.ops-list-toolbar-row {
+    align-items: center;
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+.plane-toolbar > .ops-list-toolbar {
+    flex: 0 1 320px;
+    margin: 0;
+}
+
+.plane-toolbar .btn {
+    height: 32px;
+    min-height: 32px;
+    border-radius: var(--radius-lg);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.plane-toolbar-sep {
+    display: none;
+}
+
+.ops-filter + .ops-select,
+.ops-select:has(.ops-filter) {
+    width: auto;
+    min-width: 144px;
+}
+
+/* Quick filters, page tabs and view switch: the muted track of .admin-section-nav. */
+.plane-segment-wrap,
+.site-section-nav,
+.env-defaults-tabs,
+.site-package-tabs,
+.plane-view-switch {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    height: 32px;
+    padding: 3px;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--muted);
+    color: var(--muted-foreground);
+}
+
+.site-section-nav,
+.env-defaults-tabs,
+.site-package-tabs {
+    gap: 0;
+    margin: 0 0 24px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+
+.plane-segment-wrap {
+    min-width: 0;
+}
+
+.plane-segment {
+    height: 100%;
+    padding: 0;
+    gap: 0;
+}
+
+.plane-segment-item,
+.site-section-nav a,
+.env-defaults-tabs a,
+.site-package-tabs a {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 26px;
+    padding: 2px 8px;
+    border: 0;
+    border-radius: var(--radius-md);
+    color: color-mix(in oklab, var(--foreground) 70%, transparent);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--duration) var(--ease), background-color var(--duration) var(--ease);
+}
+
+.plane-segment-item:hover,
+.site-section-nav a:hover,
+.env-defaults-tabs a:hover,
+.site-package-tabs a:hover {
+    color: var(--foreground);
+}
+
+.plane-segment-item:focus-visible,
+.site-section-nav a:focus-visible,
+.env-defaults-tabs a:focus-visible,
+.site-package-tabs a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+}
+
+.plane-segment-item.is-active,
+.plane-segment-group.is-active,
+.plane-segment-radios .plane-segment-item:has(input:checked),
+.site-section-nav a.is-active,
+.env-defaults-tabs a.is-active,
+.site-package-tabs a[aria-current],
+.plane-view-switch-btn[aria-pressed="true"] {
+    background: var(--background);
+    color: var(--foreground);
+    box-shadow: var(--shadow-sm);
+}
+
+html.dark :is(.plane-segment-item.is-active, .plane-segment-group.is-active, .plane-segment-radios .plane-segment-item:has(input:checked), .site-section-nav a.is-active, .env-defaults-tabs a.is-active, .site-package-tabs a[aria-current], .plane-view-switch-btn[aria-pressed="true"]) {
+    background: var(--ui-input-bg);
+    box-shadow: inset 0 0 0 1px var(--input);
+}
+
+.plane-view-switch-btn {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+}
+
+.plane-view-switch-btn:hover {
+    color: var(--foreground);
+}
+
+.plane-filter-panel {
+    padding: 16px;
+    background: transparent;
+}
+
+.plane-filter-label {
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+}
+
+.plane-filter-option {
+    min-height: 28px;
+    border-radius: var(--radius-md);
+    background: transparent;
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.ops-filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ops-filter-chip-remove {
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    color: var(--muted-foreground);
+}
+
+.ops-filter-chip-remove:hover {
+    background: var(--background);
+    color: var(--foreground);
+}
+
+/* --------------------------------------------------------- empty states */
+.empty-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 24px;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    text-align: center;
+    box-shadow: var(--ring-card);
+}
+
+/* Lucide "inbox" in the round muted tile the CMS puts over an empty list. */
+.empty-panel::before {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 16px;
+    border-radius: 9999px;
+    content: "";
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808080' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E") center / 24px 24px no-repeat var(--muted);
+}
+
+.empty-panel h2 {
+    margin: 0 0 4px;
+    color: var(--foreground);
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 500;
+    letter-spacing: -0.4px;
+}
+
+.empty-panel p {
+    max-width: 60ch;
+    margin: 0;
+    color: var(--muted-foreground);
+}
+
+.empty-panel-form {
+    width: 100%;
+    text-align: left;
+}
+
+.plane-workspace .empty-panel,
+.site-card .empty-panel,
+.settings-panel .empty-panel {
+    margin: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* --------------------------------------------------------------- notices */
+.ops-flash,
+.ops-alert {
+    margin: 0 0 16px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.ops-flash {
+    color: var(--success-text);
+}
+
+.ops-alert {
+    color: var(--destructive);
+}
+
+.ops-alert-warning {
+    color: var(--warning-text);
+}
+
+/* ------------------------------------------------- dialogs and overlays */
+.ops-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+}
+
+.ops-modal-backdrop,
+.ops-palette-backdrop,
+.ops-shortcuts-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / .5);
+}
+
+.ops-modal-panel,
+.ops-palette-panel,
+.ops-shortcuts-panel {
+    position: relative;
+    z-index: 1;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    font-size: 14px;
+    line-height: 20px;
+    box-shadow: var(--ring-card), var(--shadow-lg);
+}
+
+.ops-modal-panel {
+    width: min(100%, 448px);
+    overflow: hidden;
+}
+
+.ops-modal-panel:focus {
+    outline: none;
+}
+
+.ops-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 12px 0 16px;
+}
+
+.ops-modal-header strong {
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 500;
+}
+
+.ops-modal-body {
+    padding: 8px 16px 16px;
+}
+
+.ops-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 16px;
+    border-top: 1px solid var(--border);
+    background: var(--row-hover);
+}
+
+.ops-palette,
+.ops-shortcuts {
+    z-index: 90;
+}
+
+.ops-palette-panel {
+    display: flex;
+    flex-direction: column;
+    width: min(512px, 100%);
+    max-height: 70vh;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+}
+
+.ops-palette-input {
+    width: 100%;
+    height: 48px;
+    padding: 0 16px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.ops-palette-input:focus {
+    outline: none;
+}
+
+.ops-palette-results {
+    padding: 4px 8px;
+    overflow-y: auto;
+}
+
+.ops-palette-group {
+    margin: 0;
+    padding: 6px 8px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+}
+
+.ops-palette-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 40px;
+    padding: 8px;
+    border-radius: 6px;
+    color: var(--foreground);
+}
+
+.ops-palette-item:hover,
+.ops-palette-item.is-active {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+
+.ops-palette-item-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ops-palette-item-hint {
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+
+.ops-palette-empty {
+    margin: 0;
+    padding: 24px 8px;
+    color: var(--muted-foreground);
+    text-align: center;
+}
+
+.ops-palette-foot {
+    margin: 0;
+    padding: 8px 12px;
+    border-top: 1px solid var(--border);
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.ops-shortcuts-panel {
+    width: min(448px, 100%);
+    max-height: 80vh;
+    padding: 16px;
+    overflow-y: auto;
+}
+
+/* --------------------------------------------- hints, switch, sidebar */
+.ops-hint,
+.site-hint {
+    position: relative;
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    margin-left: 4px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-size: 11px;
+    line-height: 1;
+    font-weight: 500;
+    vertical-align: -2px;
+    cursor: help;
+}
+
+.ops-hint:hover,
+.site-hint:hover {
+    color: var(--foreground);
+}
+
+.ops-hint [role="tooltip"],
+.site-hint [role="tooltip"] {
+    position: absolute;
+    z-index: 100;
+    top: calc(100% + 6px);
+    left: 50%;
+    width: max-content;
+    max-width: min(320px, 70vw);
+    padding: 6px 12px;
+    border-radius: var(--radius-md);
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+    text-align: left;
+    white-space: normal;
+    transform: translateX(-50%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.site-switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background: var(--input);
+    cursor: pointer;
+    transition: background-color var(--duration) var(--ease);
+}
+
+.site-switch-thumb {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background: var(--background);
+    transition: transform var(--duration) var(--ease);
+}
+
+.site-switch[aria-checked="true"] {
+    background: var(--primary);
+}
+
+.site-switch[aria-checked="true"] .site-switch-thumb {
+    background: var(--primary-foreground);
+    transform: translateX(14px);
+}
+
+.site-switch:focus-visible {
+    outline: none;
+    box-shadow: var(--ring-focus);
+}
+
+.site-switch:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.site-switch[aria-busy="true"] {
+    cursor: progress;
+}
+
+/* ------------------------------------------- sign-in and public pages */
+.ops-guest {
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 24px;
+    box-sizing: border-box;
+}
+
+.guest-shell {
+    width: min(100%, 400px);
+}
+
+.guest-shell--doc {
+    width: min(100%, 720px);
+}
+
+.guest-card {
+    padding: 24px;
+}
+
+.guest-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.guest-mark {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-md);
+}
+
+.guest-brand h1 {
+    margin: 0;
+    font-size: 18px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.45px;
+}
+
+.guest-lede {
+    margin: 0 0 24px;
+    color: var(--muted-foreground);
+}
+
+.guest-doc {
+    line-height: 1.6;
+}
+
+.guest-doc h2 {
+    margin: 24px 0 8px;
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.guest-doc p,
+.guest-doc ul {
+    margin: 0 0 10px;
+}
+
+.guest-doc ul {
+    padding-left: 20px;
+}
+
+.guest-doc-meta {
+    margin: 0 0 16px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+
+.guest-doc-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+/* ----------------------------------------------- detail and form pages */
+.ops-inline-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.ops-inline-filter .ops-select {
+    width: auto;
+    min-width: 220px;
+}
+
+.ops-table td > details {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.settings-panel:not([hidden]),
+.site-card:has(> :is(.field, .field-check)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+:is(.settings-panel, .site-card:has(> :is(.field, .field-check))) > :is(.site-card-head, h2, p, .field, .ops-alert, .form-actions, .site-fact-list, .field-check) {
+    margin: 0;
+}
+
+:is(.settings-panel, .site-card:has(> :is(.field, .field-check))) > :is(h2, .site-card-head) + :is(.field-hint, p) {
+    margin-top: -12px;
+}
+
+.settings-panel > .btn,
+.ops-form > .btn,
+.ops-form-section > .btn,
+.ops-detail-section .ops-form > .btn {
+    justify-self: start;
+}
+
+.ops-form > .settings-panel {
+    margin-bottom: 0;
+}
+
+fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+:is(.ops-form, .ops-form-stack) > fieldset:not([class*="plane-"]) {
+    display: grid;
+    gap: 16px;
+    padding: 16px;
+    border-radius: var(--radius-xl);
+    box-shadow: var(--ring-card);
+}
+
+:is(.ops-form, .ops-form-stack) > fieldset > legend {
+    float: left;
+    padding: 0;
+    color: var(--card-foreground);
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 500;
+}
+
+/* Record facts sit on a card; a section that already holds a table keeps the table's card. */
+.ops-detail-section,
+.ops-panel {
+    margin-top: 24px;
+    padding-top: 0;
+    border-top: 0;
+}
+
+.ops-detail-section > h2,
+.ops-panel > h2 {
+    margin-bottom: 12px;
+    font-size: 18px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.45px;
+}
+
+:is(.ops-detail-section, .ops-panel) > :is(.site-fact-list, .ops-detail-list) {
+    margin-bottom: 16px;
+    padding: 4px 16px;
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    box-shadow: var(--ring-card);
+}
+
+.site-fact-list > div:first-child {
+    border-top: 0;
+}
+
+.site-fact-list dt,
+.site-fact-list dd {
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.site-metric-grid {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.site-overview-grid,
+.site-operations-grid,
+.site-operations-main,
+.site-operations-aside {
+    gap: 16px;
+}
+
+.site-overview-grid,
+.site-section > .site-next-action,
+.site-section > .site-card {
+    margin-top: 16px;
+}
+
+.site-section {
+    padding: 0 0 24px;
+}
+
+.site-section + .site-section {
+    padding-top: 24px;
+}
+
+.site-next-action:has(> div:first-child),
+.ops-next-action:has(> div:first-child) {
+    flex-wrap: wrap;
+}
+
+.site-overview-grid > .site-next-action {
+    align-content: start;
+    align-self: start;
+}
+
+.site-next-action > div {
+    flex: 1 1 200px;
+}
+
+.site-next-action .btn + .btn {
+    margin-left: 0;
+}
+
+.ops-form-stack + form {
+    margin-top: 12px;
+}
+
+.ops-dns-row,
+.ops-dns-row > form:first-child:has(.ops-dns-fields) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+}
+
+@media (max-width: 900px) {
+    .ops-dns-row,
+    .ops-dns-row > form:first-child:has(.ops-dns-fields) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.ops-jobs-panel {
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--popover);
+    box-shadow: var(--ui-ring-popover);
+}
+
+.ops-jobs-header {
+    padding: 8px 8px 8px 16px;
+}
+
+/* Title and count on the first line, how deep the queue is on the second. */
+.ops-jobs-summary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0 8px;
+}
+
+.ops-jobs-count {
+    justify-self: start;
+    grid-row: 1;
+    grid-column: 2;
+}
+
+.ops-jobs-queue {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* A tooltip that is not open takes no room, so it cannot widen the page. */
+html.ops-hints-ready :is(.ops-hint, .site-hint):not(.is-open) [role="tooltip"] {
+    display: none;
+}
+
+:is(h1, h2, h3, .plane-metric-top, .kpi-label) > :is(.ops-hint, .site-hint) {
+    vertical-align: middle;
+}
+
+/* The customer's mail panel inside Plane wears Plane's colours. */
+.ops-content .mail-panel,
+html.dark .ops-content .mail-panel {
+    --mp-bg: var(--background);
+    --mp-surface: var(--card);
+    --mp-text: var(--foreground);
+    --mp-muted: var(--muted-foreground);
+    --mp-line: var(--border);
+    --mp-field-line: var(--input);
+    --mp-fill: var(--muted);
+    --mp-hover: var(--row-hover);
+    --mp-faint: var(--muted-foreground);
+    --mp-accent: var(--primary);
+    --mp-accent-soft: var(--muted);
+    --mp-on-accent: var(--primary-foreground);
+    --mp-danger: var(--danger-text);
+    --mp-warn: var(--warning-text);
+    --mp-ok: var(--success-text);
+    --mp-radius: var(--radius-xl);
+    --mp-font: var(--font-sans);
+}
+
+/* ---------------------------------------------------------------- phone */
+@media (max-width: 767px) {
+    .site-section-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+
+    .site-section-heading > p {
+        text-align: left;
+    }
+
+    /* 16px keeps iOS from zooming into a focused field. */
+    .field-input,
+    .ops-search input,
+    .ops-select-search-input {
+        font-size: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .plane-metric,
+    .plane-segment-item,
+    .ops-table tbody tr,
+    .site-switch,
+    .site-switch-thumb {
+        transition: none;
+    }
+}
+
+/* ------------------------------------------------------------ form cards */
+/* As in the CMS a form is a card: two columns of fields, help under the input, actions on
+   the muted foot. A form made of sections or cards gives each of those its own card. */
+.ops-form-stack:not(:has(> :is(.site-card, .settings-panel, .ops-form-section))):not(.site-card *, .ops-panel *, .settings-panel *),
+.ops-form-stack > .ops-form-section {
+    display: grid;
+    gap: 16px;
+    padding: 16px;
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    box-shadow: var(--ring-card);
+}
+
+.ops-form-stack .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ops-form-stack .field > .field-hint {
+    order: 1;
+}
+
+.ops-form-stack .field > .field-error {
+    order: 2;
+}
+
+.ops-form-stack > .form-actions:last-child {
+    margin: 0;
+}
+
+.ops-form-stack:not(:has(> :is(.site-card, .settings-panel, .ops-form-section))):not(.site-card *, .ops-panel *, .settings-panel *) > .form-actions:last-child {
+    justify-content: flex-end;
+    margin: 0 -16px -16px;
+    padding: 16px;
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+.ops-form-stack:not(:has(> :is(.site-card, .settings-panel, .ops-form-section))) > fieldset:not([class*="plane-"]) {
+    padding: 16px 0 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+}
+
+@media (min-width: 1100px) {
+    .ops-form-stack:not(:has(> :is(.site-card, .settings-panel, .ops-form-section))),
+    .ops-form-stack > .ops-form-section,
+    .ops-form-stack > .site-card:has(> .field),
+    .ops-form-stack > fieldset:not([class*="plane-"]) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 16px;
+        align-items: start;
+    }
+
+    .ops-form-stack:not(:has(> :is(.site-card, .settings-panel, .ops-form-section))) > *,
+    .ops-form-stack > .ops-form-section > *,
+    .ops-form-stack > .site-card:has(> .field) > *,
+    .ops-form-stack > fieldset:not([class*="plane-"]) > * {
+        grid-column: 1 / -1;
+    }
+
+    .ops-form-stack > .field:not(:has(textarea)),
+    .ops-form-stack > :is(.ops-form-section, .site-card, fieldset) > .field:not(:has(textarea)) {
+        grid-column: auto;
+    }
+}
+
+/* A lone switch keeps its own row; two in a row sit side by side. */
+@media (min-width: 1100px) {
+    .ops-form-stack .field:has(> .field-check):has(+ .field:not(:has(> .field-check))):not(.field:has(> .field-check) + .field) {
+        grid-column: 1 / -1;
+    }
+}
+
+/* ---------------------------------------------------- rhythm and small parts */
+/* A path of one step only repeats the title. */
+.ops-breadcrumbs:not(:has(a)) {
+    display: none;
+}
+
+.ops-content :is(.field-hint, .page-lede, p, h2, h3, .btn, form, .site-section-heading) + :is(.sites-table-wrap, .ops-env-preview) {
+    margin-top: 12px;
+}
+
+:is(.site-card, .ops-panel, .site-fact-list, .sites-table-wrap, .ops-detail-section) + form {
+    margin-top: 16px;
+}
+
+.ops-app-health-fix-all,
+.ops-alert + form {
+    margin-top: 12px;
+}
+
+.ops-table td > form:has(> .btn) {
+    display: inline-block;
+    margin: 0;
+    vertical-align: middle;
+}
+
+.ops-table tr > td:last-child:has(> form > .btn + *, > form ~ form) {
+    white-space: nowrap;
+}
+
+/* Sections are tab panels: the tabs already part them, and opening one by its address
+   keeps the page title in view. */
+[data-site-panel] {
+    scroll-margin-top: 480px;
+}
+
+.site-section + .site-section[data-site-panel] {
+    border-top: 0;
+}
+
+.site-theme-layout,
+.site-section .ops-detail-grid {
+    align-items: start;
+}
+
+.ops-copy-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    vertical-align: middle;
+}
+
+.ops-copy-btn.is-copied {
+    color: var(--success-text, var(--foreground));
+}
+
+.ops-copy-btn.is-copied svg {
+    display: none;
+}
+
+.ops-copy-btn.is-copied::before {
+    content: "";
+    width: 11px;
+    height: 6px;
+    margin-top: -3px;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: rotate(-45deg);
+}
+
+/* The theme chip of a site breaks inside its card instead of pushing it wider. */
+@media (max-width: 760px) {
+    td[data-col="theme"] :is(.plane-theme, .plane-theme-version) {
+        flex-wrap: wrap;
+        min-width: 0;
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    td[data-col="site"] {
+        min-width: 0;
+    }
+}

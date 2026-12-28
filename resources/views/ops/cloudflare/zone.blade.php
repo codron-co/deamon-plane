@@ -37,7 +37,6 @@
             <div class="site-identity-mark" aria-hidden="true">{{ \App\Support\IdentityMark::letter((string) $zoneName) }}</div>
             <div class="site-identity-copy">
                 <div class="site-title-row">
-                    <h2>{{ $zoneName }}</h2>
                     <span class="status-chip status-{{ $statusActive ? 'active' : 'pending' }}">{{ $zoneStatus }}</span>
                 </div>
                 <div class="site-domain-row">
@@ -62,7 +61,6 @@
     <section id="overview" class="site-section" role="tabpanel" data-site-panel aria-labelledby="cf-zone-overview-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('cloudflare.zone_kicker') }}</span>
                 <h2 id="cf-zone-overview-heading">{{ __('cloudflare.tabs.overview') }} @include('ops.cloudflare._hint', ['text' => __('cloudflare.zone.lede')])</h2>
             </div>
         </div>
@@ -98,7 +96,6 @@
             <article class="site-card site-release-card">
                 <div class="site-card-head">
                     <div>
-                        <span class="site-section-kicker">{{ __('cloudflare.zones.ns') }}</span>
                         <h3>{{ $zoneName }}</h3>
                     </div>
                 </div>
@@ -115,7 +112,6 @@
             </article>
 
             <aside class="site-card site-next-action">
-                <span class="site-section-kicker">{{ __('cloudflare.next.kicker') }}</span>
                 @if ($nameservers !== [] && ! $statusActive)
                     <h3>{{ __('cloudflare.next.ns_title') }}</h3>
                     <p>{{ __('cloudflare.next.ns_hint') }}</p>
@@ -152,7 +148,6 @@
     <section id="dns" class="site-section" role="tabpanel" data-site-panel aria-labelledby="cf-dns-heading">
         <div class="site-section-heading">
             <div>
-                <span class="site-section-kicker">{{ __('cloudflare.tabs.dns') }}</span>
                 <h2 id="cf-dns-heading">{{ __('cloudflare.tabs.dns') }} @include('ops.cloudflare._hint', ['text' => __('cloudflare.zone.lede')])</h2>
             </div>
         </div>

@@ -19,7 +19,6 @@
         <div class="site-hero-main">
             <div class="site-identity-copy">
                 <div class="site-title-row">
-                    <h2>{{ $audit->actionLabel() }}</h2>
                     <span class="status-chip status-{{ $audit->outcome() === 'failed' ? 'failed' : 'ok' }}">{{ __('ops.activity.outcomes.'.$audit->outcome()) }}</span>
                 </div>
                 <div class="site-domain-row">
@@ -37,7 +36,6 @@
         <article class="site-card">
             <div class="site-card-head">
                 <div>
-                    <span class="site-section-kicker">{{ __('ops.activity.audit.kicker') }}</span>
                     <h3>{{ __('ops.activity.audit.summary') }}</h3>
                 </div>
             </div>

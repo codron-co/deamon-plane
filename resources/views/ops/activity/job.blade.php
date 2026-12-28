@@ -19,7 +19,6 @@
         <div class="site-hero-main">
             <div class="site-identity-copy">
                 <div class="site-title-row">
-                    <h2>{{ $job->kindLabel() }}</h2>
                     <span class="status-chip status-{{ $job->status === 'completed' && $job->triggersRemoteWork() ? 'in_progress' : $job->status }}">{{ $job->statusLabel() }}</span>
                 </div>
                 @if ($job->subjectLabel() !== '')
@@ -35,7 +34,6 @@
         <article class="site-card">
             <div class="site-card-head">
                 <div>
-                    <span class="site-section-kicker">{{ __('ops.activity.job.kicker') }}</span>
                     <h3>{{ __('ops.activity.job.summary') }}</h3>
                 </div>
             </div>

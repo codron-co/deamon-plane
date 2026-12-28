@@ -2,8 +2,6 @@
     "use strict";
 
     const contracts = window.PlaneOpsContracts;
-    const THEME_KEY = "plane-theme";
-    const THEMES = ["light", "semidark", "dark"];
     let openSelect = null;
 
     function csrfToken() {
@@ -11,105 +9,34 @@
         return meta ? meta.getAttribute("content") : "";
     }
 
-    function parseOptions(button) {
-        const raw = button.getAttribute("data-options") || "[]";
-        try {
-            const options = JSON.parse(raw);
-            if (Array.isArray(options) && options.length) {
-                return options;
-            }
-        } catch (error) {
-            /* Blade Js::from() is not JSON; fall through to data-current cycling. */
-        }
-
-        if (button.getAttribute("data-pref") === "appearance") {
-            return THEMES.map(function (value) {
-                return { value: value, label: value };
-            });
-        }
-
-        return [];
-    }
-
-    function optionIndex(options, value) {
-        const index = options.findIndex(function (item) {
-            return item && item.value === value;
-        });
-        return index >= 0 ? index : 0;
-    }
-
-    function setTheme(theme) {
-        const value = THEMES.indexOf(theme) !== -1 ? theme : "dark";
-        document.documentElement.dataset.theme = value;
-        try {
-            window.localStorage.setItem(THEME_KEY, value);
-            document.cookie = THEME_KEY + "=" + encodeURIComponent(value) + ";path=/;max-age=" + String(60 * 60 * 24 * 400) + ";samesite=lax";
-        } catch (error) {
-            /* localStorage can be unavailable in privacy-restricted contexts */
-        }
-    }
-
-    function syncCycleButton(button, nextInput, current) {
-        const options = parseOptions(button);
-        if (!options.length) {
-            return;
-        }
-
-        const index = optionIndex(options, current);
-        const selected = options[index];
-        const following = options[(index + 1) % options.length];
-
-        button.setAttribute("data-current", current);
-        const label = button.querySelector("[data-pref-label]");
-        if (label && selected) {
-            label.textContent = selected.label;
-        }
-
-        button.querySelectorAll("[data-icon]").forEach(function (icon) {
-            icon.hidden = icon.getAttribute("data-icon") !== current;
-        });
-
-        if (nextInput && following) {
-            nextInput.value = following.value;
-        }
-
-        if (selected) {
-            const template = button.getAttribute("data-aria-template");
-            button.setAttribute("aria-label", template ? template.replace(":mode", selected.label).replace(":locale", selected.label) : selected.label);
-        }
-    }
-
+    /**
+     * The shared shell (deamon/ui-shell.js) switches the theme and keeps it in this browser;
+     * the choice is also saved on the account so it follows the user.
+     */
     function setupThemeControls() {
-        setTheme(document.documentElement.dataset.theme || "dark");
-    }
-
-    function positionUserPopover(menu) {
-        const trigger = menu.querySelector(".ops-user-trigger");
-        const popover = menu.querySelector(".ops-user-popover");
-        if (!trigger || !popover || !menu.open) {
+        const control = document.querySelector("[data-ops-appearance-url]");
+        if (!control) {
             return;
         }
-
-        const rect = trigger.getBoundingClientRect();
-        if (window.innerWidth <= 768) {
-            popover.style.left = "12px";
-            popover.style.right = "12px";
-            popover.style.width = "auto";
-            popover.style.top = "auto";
-            popover.style.bottom = "12px";
-            return;
-        }
-
-        const sidebar = menu.closest(".ops-sidebar");
-        const gutter = sidebar ? parseFloat(window.getComputedStyle(sidebar).paddingLeft) || 12 : 12;
-        const left = sidebar ? sidebar.getBoundingClientRect().left + gutter : rect.left;
-        const width = Math.max(rect.width, 200);
-
-        popover.style.width = width + "px";
-        popover.style.left = left + "px";
-        popover.style.right = "auto";
-        popover.style.top = "auto";
-        popover.style.bottom = Math.max(8, window.innerHeight - rect.top + 8) + "px";
+        control.addEventListener("click", function (event) {
+            const item = event.target.closest("[data-ops-appearance]");
+            if (!item) {
+                return;
+            }
+            fetch(control.getAttribute("data-ops-appearance-url"), {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                    "X-CSRF-TOKEN": csrfToken(),
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+                credentials: "same-origin",
+                body: JSON.stringify({ appearance: item.getAttribute("data-ops-appearance") }),
+            }).catch(function () {
+                /* The theme already changed here; it is saved with the next choice. */
+            });
+        });
     }
 
     // Kept at module scope so menus rendered later — a swapped list region, for
@@ -166,10 +93,6 @@
                     return;
                 }
                 closeActionMenus(menu);
-                const userMenu = document.querySelector("[data-user-menu]");
-                if (userMenu) {
-                    userMenu.removeAttribute("open");
-                }
             });
         });
 
@@ -200,118 +123,6 @@
             if (summary) {
                 summary.focus();
             }
-        });
-    }
-
-    function setupUserMenu() {
-        const menu = document.querySelector("[data-user-menu]");
-        if (!menu) {
-            return;
-        }
-
-        function closeMenu() {
-            menu.removeAttribute("open");
-        }
-
-        menu.addEventListener("toggle", function () {
-            if (menu.open) {
-                positionUserPopover(menu);
-            }
-        });
-
-        window.addEventListener("resize", function () {
-            positionUserPopover(menu);
-        });
-
-        const popover = menu.querySelector(".ops-user-popover");
-        if (popover) {
-            popover.addEventListener("click", function (event) {
-                event.stopPropagation();
-            });
-        }
-
-        document.addEventListener("click", function (event) {
-            if (!menu.open) {
-                return;
-            }
-            if (event.target.closest("[data-user-menu]")) {
-                return;
-            }
-            closeMenu();
-        });
-
-        document.addEventListener("keydown", function (event) {
-            if (event.key !== "Escape" || !menu.open) {
-                return;
-            }
-            closeMenu();
-            const summary = menu.querySelector("summary");
-            if (summary) {
-                summary.focus();
-            }
-        });
-    }
-
-    function setupPrefForms() {
-        document.querySelectorAll("[data-pref-form]").forEach(function (form) {
-            const kind = form.getAttribute("data-pref-form");
-            const button = form.querySelector("[data-pref]");
-            const nextInput = form.querySelector("[data-pref-next]");
-            if (!button || !nextInput) {
-                return;
-            }
-
-            form.addEventListener("submit", function (event) {
-                event.preventDefault();
-                event.stopPropagation();
-                if (form.dataset.opsBusy === "1") {
-                    return;
-                }
-
-                const field = kind === "locale" ? "locale" : "appearance";
-                const value = nextInput.value;
-                if (!value) {
-                    return;
-                }
-
-                form.dataset.opsBusy = "1";
-                if (field === "appearance") {
-                    setTheme(value);
-                    syncCycleButton(button, nextInput, value);
-                }
-
-                fetch(form.action, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Accept: "application/json",
-                        "X-CSRF-TOKEN": csrfToken(),
-                        "X-Requested-With": "XMLHttpRequest",
-                    },
-                    credentials: "same-origin",
-                    body: JSON.stringify(Object.fromEntries([[field, value]])),
-                }).then(function (response) {
-                    if (!response.ok) {
-                        throw new Error("preference-failed");
-                    }
-                    return response.json();
-                }).then(function (payload) {
-                    if (field === "appearance") {
-                        const applied = payload.appearance || value;
-                        setTheme(applied);
-                        if (button.getAttribute("data-current") !== applied) {
-                            syncCycleButton(button, nextInput, applied);
-                        }
-                        return;
-                    }
-
-                    window.location.reload();
-                }).catch(function () {
-                    /* Keep the optimistic appearance; native submit would navigate away. */
-                }).finally(function () {
-                    form.dataset.opsBusy = "0";
-                });
-            });
         });
     }
 
@@ -811,6 +622,17 @@
             const original = button.textContent;
             const copied = button.getAttribute("data-copied-label") || "Copied";
             function markCopied() {
+                // An icon button keeps its icon: the tick is CSS, the words go to its name.
+                if (button.classList.contains("ops-copy-btn")) {
+                    const label = button.getAttribute("aria-label") || "";
+                    button.classList.add("is-copied");
+                    button.setAttribute("aria-label", copied);
+                    window.setTimeout(function () {
+                        button.classList.remove("is-copied");
+                        button.setAttribute("aria-label", label);
+                    }, 1600);
+                    return;
+                }
                 button.textContent = copied;
                 window.setTimeout(function () {
                     button.textContent = original;
@@ -1495,8 +1317,6 @@
 
     setupThemeControls();
     setupActionMenus();
-    setupUserMenu();
-    setupPrefForms();
     setupClickableRows();
     setupSelects();
     setupCopyButtons();

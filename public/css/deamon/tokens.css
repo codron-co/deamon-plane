@@ -1,0 +1,172 @@
+/* Synced from codron-co/deamon resources/css/admin/ui/tokens.css @ 0726e148d by tools/sync-deamon-ui.mjs. Do not edit here. */
+/*
+ * Deamon admin design tokens.
+ * Ported from OrbynAdmin (https://github.com/masondevx/orbynadmin, commit 6c2796f),
+ * MIT License, Copyright (c) 2026 OrbynAdmin. See docs/admin-ui/THIRD_PARTY_LICENSES.md.
+ *
+ * Rules for every file under resources/css/admin/ui/:
+ * - Sizes in px (the legacy root font-size is 125%; rem would scale by 20px).
+ * - Colors only through these tokens. Dark mode = html.dark.
+ */
+/* Geist is linked from admin/partials/head-fonts.blade.php: an @import here would only start after this file. */
+
+:root {
+    color-scheme: light;
+
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --chart-1: oklch(0.55 0.22 264);
+    --chart-2: oklch(0.7 0.16 162);
+    --chart-3: oklch(0.72 0.17 65);
+    --chart-4: oklch(0.65 0.24 16);
+    --chart-5: oklch(0.62 0.21 305);
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
+
+    /* Semantic soft-badge hues (Tailwind v4 palette): *-500 = bg at 10%, *-text = 600 light / 400 dark */
+    --success-500: oklch(0.696 0.17 162.48);
+    --success-text: oklch(0.508 0.118 165.612);
+    --warning-500: oklch(0.769 0.188 70.08);
+    --warning-text: oklch(0.666 0.179 58.318);
+    --danger-500: oklch(0.645 0.246 16.439);
+    --danger-text: oklch(0.586 0.253 17.585);
+    --neutral-500: oklch(0.554 0.046 257.417);
+    --neutral-text: oklch(0.446 0.043 257.281);
+    --info-500: oklch(0.623 0.214 259.815);
+    --info-text: oklch(0.546 0.245 262.881);
+    --violet-500: oklch(0.606 0.25 292.717);
+    --violet-text: oklch(0.541 0.281 293.009);
+
+    --radius: 10.4px;
+    --radius-sm: 6.24px;
+    --radius-md: 8.32px;
+    --radius-lg: 10.4px;
+    --radius-xl: 14.56px;
+    --radius-2xl: 18.72px;
+
+    --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / .1), 0 1px 2px -1px rgb(0 0 0 / .1);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / .1), 0 2px 4px -2px rgb(0 0 0 / .1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1);
+    --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / .1), 0 8px 10px -6px rgb(0 0 0 / .1);
+    --ring-card: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
+    --ring-focus: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+
+    --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --duration: 150ms;
+}
+
+/*
+ * Dark tokens. Semi-dark theme (html.semi-dark): the page stays light and only the
+ * sidebar ([data-theme-scope="dark"]) takes the dark tokens.
+ */
+html.dark,
+html.semi-dark [data-theme-scope="dark"] {
+    color-scheme: dark;
+
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.62 0.2 264);
+    --chart-2: oklch(0.72 0.15 162);
+    --chart-3: oklch(0.77 0.16 65);
+    --chart-4: oklch(0.68 0.22 16);
+    --chart-5: oklch(0.67 0.2 305);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+
+    --success-text: oklch(0.765 0.177 163.223);
+    --warning-text: oklch(0.828 0.189 84.429);
+    --danger-text: oklch(0.712 0.194 13.428);
+    --neutral-text: oklch(0.704 0.04 256.788);
+    --info-text: oklch(0.707 0.165 254.624);
+    --violet-text: oklch(0.702 0.183 293.541);
+}
+
+/* Semi-dark: the frame around the content card matches the dark sidebar (html.dark --sidebar). */
+html.semi-dark {
+    --shell-frame: oklch(0.205 0 0);
+}
+
+/*
+ * Legacy aliases (admin.css and module CSS read these names). Declared again on the
+ * semi-dark scope so they resolve against the dark tokens there.
+ */
+:root,
+html.semi-dark [data-theme-scope="dark"] {
+    --surface: var(--card);
+    --foreground-muted: var(--muted-foreground);
+    --primary-light: var(--accent);
+    --topbar: var(--background);
+    --topbar-border: var(--border);
+    --success: var(--success-500);
+    --success-bg: color-mix(in oklab, var(--success-500) 10%, transparent);
+    --success-foreground: var(--success-text);
+    --warning: var(--warning-500);
+    --warning-bg: color-mix(in oklab, var(--warning-500) 10%, transparent);
+    --warning-foreground: var(--warning-text);
+    --danger: var(--destructive);
+    --danger-bg: color-mix(in oklab, var(--danger-500) 10%, transparent);
+    --danger-foreground: var(--danger-text);
+    --info-bg: color-mix(in oklab, var(--info-500) 10%, transparent);
+    --info-foreground: var(--info-text);
+    --scrollbar-thumb: color-mix(in oklch, var(--muted-foreground) 30%, transparent);
+    --scrollbar-thumb-hover: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
+    --scrollbar-thumb-active: color-mix(in oklch, var(--muted-foreground) 60%, transparent);
+    --admin-border: var(--border);
+    --admin-primary: var(--primary);
+    --admin-surface-muted: var(--muted);
+    --admin-text-muted: var(--muted-foreground);
+}
+
+/* Theme switch must not animate (next-themes disableTransitionOnChange). */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+    transition: none !important;
+}
