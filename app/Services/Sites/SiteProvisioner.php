@@ -767,7 +767,7 @@ class SiteProvisioner
             healthCheckPath: (string) ($health['path'] ?? '/up'),
             healthCheckInterval: (int) ($health['interval'] ?? 5),
             healthCheckTimeout: (int) ($health['timeout'] ?? 5),
-            healthCheckRetries: (int) ($health['retries'] ?? 36),
+            healthCheckRetries: (int) ($health['retries'] ?? 180),
             healthCheckStartPeriod: (int) ($health['start_period'] ?? 5),
         );
     }

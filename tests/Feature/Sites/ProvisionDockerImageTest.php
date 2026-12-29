@@ -120,7 +120,7 @@ class ProvisionDockerImageTest extends TestCase
             'health_check_port' => '8080',
             'health_check_interval' => 5,
             'health_check_timeout' => 5,
-            'health_check_retries' => 36,
+            'health_check_retries' => 180,
             'health_check_start_period' => 5,
             'is_auto_deploy_enabled' => false,
             'autogenerate_domain' => false,
