@@ -54,6 +54,21 @@ class GatewayProxyTest extends DeamonMcpGatewayTestCase
         $this->rpc($access, 'tools/call')->assertStatus(429)->assertHeader('Retry-After', '60')->assertJsonPath('error.message', 'Günlük sınır doldu');
     }
 
+    public function test_method_and_name_headers_of_newer_clients_reach_the_site(): void
+    {
+        $this->site();
+        [$access] = $this->connect();
+
+        $this->mcpAnswers[] = ['status' => 200, 'body' => ['jsonrpc' => '2.0', 'id' => 7, 'result' => ['content' => []]]];
+        $this->rpc($access, 'tools/call', ['MCP-Protocol-Version' => '2026-07-28', 'Mcp-Method' => 'tools/call', 'Mcp-Name' => 'get_site_info'])
+            ->assertOk();
+
+        Http::assertSent(fn (Request $r): bool => $r->url() === self::SITE.'/mcp/admin'
+            && $r->hasHeader('Mcp-Protocol-Version', '2026-07-28')
+            && $r->hasHeader('Mcp-Method', 'tools/call')
+            && $r->hasHeader('Mcp-Name', 'get_site_info'));
+    }
+
     public function test_sse_answers_pass_through(): void
     {
         $this->site();

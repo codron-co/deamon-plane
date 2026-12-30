@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "deamon",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Manage a website built on Deamon from ChatGPT: pages, products, blog, media, SEO and design settings, with every change recorded and undoable.",
   "author": {
     "name": "CodRon",
@@ -13,7 +13,7 @@
       "interface": {
         "displayName": "Deamon",
         "shortDescription": "Manage your Deamon website",
-        "longDescription": "Deamon is a website platform for businesses. This plugin lets the administrator of a Deamon website manage it by chatting with ChatGPT.\n\nAsk ChatGPT to show your pages, update a headline, write a blog post draft, add a product, fix a menu, improve SEO titles and descriptions, translate content, upload images or adjust theme colors. ChatGPT reads the current content first and tells you exactly what it changed.\n\nHow it connects: you enter your website address, sign in on your own website's admin panel and approve the connection. ChatGPT then works only on that website and only with your administrator permissions. It cannot install or switch themes, change passwords or reach other websites.\n\nEvery change is recorded on your website under Settings → MCP Connection and can be undone there or by asking ChatGPT to undo it. You can revoke the connection at any time.\n\nRequires a website on Deamon 2.0 or later. Usage limits depend on your Deamon package; a free tier is included.",
+        "longDescription": "Deamon is a website platform for businesses. This plugin lets the administrator of a Deamon website manage it by chatting with ChatGPT.\n\nAsk ChatGPT to show your pages, update a headline, write a blog post draft, add a product, fix a menu, improve SEO titles and descriptions, translate content, upload images or adjust theme colors. ChatGPT reads the current content first and tells you exactly what it changed.\n\nHow it connects: you enter your website address, sign in on your own website's admin panel and approve the connection. ChatGPT then works only on that website and only with your administrator permissions. It cannot install or switch themes, change passwords or reach other websites.\n\nEvery change is recorded on your website under Settings → MCP Connection and can be undone there or by asking ChatGPT to undo it. You can revoke the connection at any time.\n\nRequires a website on Deamon 2.0 or later.",
         "developerName": "CodRon",
         "category": "Productivity",
         "capabilities": [

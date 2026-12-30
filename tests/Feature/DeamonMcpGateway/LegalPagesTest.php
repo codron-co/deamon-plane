@@ -28,9 +28,9 @@ class LegalPagesTest extends DeamonMcpGatewayTestCase
 
     public function test_demo_page_embeds_the_recording_in_both_languages(): void
     {
-        $this->get('/deamon/demo')->assertOk()->assertSee('Tanıtım')->assertSee('deamon-mcp/demo.mp4');
+        $this->get('/deamon/demo')->assertOk()->assertSee('Tanıtım')->assertSee('deamon-mcp-media/demo.mp4');
         $this->get('/deamon/demo', ['Accept-Language' => 'en-US'])->assertOk()->assertSee('Undo that change')->assertSee('<video', false);
-        $this->assertFileExists(public_path('deamon-mcp/demo.mp4'));
+        $this->assertFileExists(public_path('deamon-mcp-media/demo.mp4'));
     }
 
     public function test_unknown_page_is_not_found_and_gateway_routes_are_untouched(): void

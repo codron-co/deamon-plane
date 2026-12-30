@@ -68,7 +68,9 @@ DCR caps on never-used registrations (pruned after 1 h): 20 per IPv4 /24 or IPv6
 `App\Services\DeamonMcp\DeamonMcpGateway`: bearer (checked before the body is read) → active connection → site
 (re-checked eligible, origin still one of its hosts and equal to the origin stored on the connection, else the
 connection turns `broken` with `origin_changed` and the customer links again) → `POST <site origin>/mcp/admin` with the site bearer, `Accept: application/json, text/event-stream`,
-body unchanged, `Mcp-Session-Id` / `Mcp-Protocol-Version` / `Last-Event-ID` forwarded. The answer comes back with
+body unchanged, `Mcp-Session-Id` / `Mcp-Protocol-Version` / `Mcp-Method` / `Mcp-Name` / `Last-Event-ID` forwarded
+(MCP 2026-07-28 clients such as OpenAI's plugin scanner send `Mcp-Method`/`Mcp-Name`; the site rejects their
+requests with 400 "header mismatch" when these are missing). The answer comes back with
 its status, body, `Content-Type` (only `application/json` or `text/event-stream`; anything else is a 502), `Mcp-Session-Id`, `Mcp-Protocol-Version`, `Retry-After`, plus `X-Content-Type-Options: nosniff`.
 Responses are buffered (not streamed): fine for the CMS, which answers JSON/short SSE.
 

@@ -44,8 +44,12 @@ final class DeamonMcpGateway
     /** Site answer types passed through; anything else is a 502. */
     private const ALLOWED_RESPONSE_TYPES = ['application/json', 'text/event-stream'];
 
-    /** Request headers passed to the site (besides Authorization, Content-Type and Accept). */
-    private const FORWARD_REQUEST_HEADERS = ['Mcp-Session-Id', 'Mcp-Protocol-Version', 'Last-Event-ID'];
+    /**
+     * Request headers passed to the site (besides Authorization, Content-Type and Accept).
+     * Mcp-Method and Mcp-Name are required by MCP 2026-07-28 clients (stateless discovery,
+     * e.g. OpenAI's plugin scanner): the site answers 400 "header mismatch" without them.
+     */
+    private const FORWARD_REQUEST_HEADERS = ['Mcp-Session-Id', 'Mcp-Protocol-Version', 'Mcp-Method', 'Mcp-Name', 'Last-Event-ID'];
 
     /** Response headers passed back to the client (besides Content-Type). */
     private const FORWARD_RESPONSE_HEADERS = ['Mcp-Session-Id', 'Mcp-Protocol-Version', 'Retry-After'];
