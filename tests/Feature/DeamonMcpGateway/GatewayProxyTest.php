@@ -82,6 +82,113 @@ class GatewayProxyTest extends DeamonMcpGatewayTestCase
         $this->assertSame($sse, $response->getContent());
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function toolsAnswer(): array
+    {
+        $tools = array_map(fn (string $name): array => ['name' => $name, 'inputSchema' => ['type' => 'object', 'properties' => new \stdClass]], array_merge(['get_site_info'], DeamonMcpGateway::CLAUDE_HIDDEN_TOOLS, ['list_pages']));
+
+        return ['jsonrpc' => '2.0', 'id' => 7, 'result' => ['tools' => $tools]];
+    }
+
+    private function makeClaude(): void
+    {
+        DeamonMcpConnection::query()->firstOrFail()->client->forceFill(['redirect_kind' => 'claude'])->save();
+    }
+
+    public function test_claude_connection_does_not_list_hidden_tools_json(): void
+    {
+        $this->site();
+        [$access] = $this->connect();
+        $this->makeClaude();
+
+        $this->mcpAnswers[] = ['status' => 200, 'body' => $this->toolsAnswer()];
+        $response = $this->rpc($access)->assertOk();
+
+        $this->assertSame(['get_site_info', 'list_pages'], array_column($response->json('result.tools'), 'name'));
+        $this->assertStringContainsString('"properties":{}', (string) $response->getContent());
+    }
+
+    public function test_claude_connection_does_not_list_hidden_tools_sse_and_batch(): void
+    {
+        $this->site();
+        [$access] = $this->connect();
+        $this->makeClaude();
+
+        $sse = "event: message\ndata: ".json_encode($this->toolsAnswer())."\n\n";
+        $this->mcpAnswers[] = ['status' => 200, 'body' => $sse, 'headers' => ['Content-Type' => 'text/event-stream']];
+        $content = (string) $this->rpc($access)->assertOk()->getContent();
+        $this->assertStringStartsWith("event: message\ndata: {", $content);
+        $this->assertStringEndsWith("}\n\n", $content);
+        foreach (DeamonMcpGateway::CLAUDE_HIDDEN_TOOLS as $name) {
+            $this->assertStringNotContainsString($name, $content);
+        }
+        $this->assertStringContainsString('list_pages', $content);
+
+        $this->mcpAnswers[] = ['status' => 200, 'body' => [$this->toolsAnswer(), ['jsonrpc' => '2.0', 'id' => 8, 'result' => ['ok' => true]]]];
+        $batch = $this->rpc($access)->assertOk()->json();
+        $this->assertSame(['get_site_info', 'list_pages'], array_column($batch[0]['result']['tools'], 'name'));
+        $this->assertTrue($batch[1]['result']['ok']);
+
+        // Unparseable answers pass through untouched.
+        $broken = "data: {\"tools\":[\"scraping_start\"\n\n";
+        $this->mcpAnswers[] = ['status' => 200, 'body' => $broken, 'headers' => ['Content-Type' => 'text/event-stream']];
+        $this->assertSame($broken, $this->rpc($access)->assertOk()->getContent());
+    }
+
+    public function test_chatgpt_connection_still_lists_every_tool(): void
+    {
+        $this->site();
+        [$access] = $this->connect();
+
+        $this->mcpAnswers[] = ['status' => 200, 'body' => $this->toolsAnswer()];
+        $names = array_column($this->rpc($access)->assertOk()->json('result.tools'), 'name');
+        $this->assertContains('scraping_start', $names);
+        $this->assertContains('set_product_image_from_chat', $names);
+        $this->assertCount(8, $names);
+    }
+
+    public function test_claude_call_to_a_hidden_tool_never_reaches_the_site(): void
+    {
+        $this->site();
+        [$access] = $this->connect();
+        $this->makeClaude();
+        $before = count(Http::recorded());
+
+        $headers = ['Authorization' => 'Bearer '.$access, 'Accept' => 'application/json, text/event-stream'];
+        $this->postJson('/deamon/mcp', ['jsonrpc' => '2.0', 'id' => 'c1', 'method' => 'tools/call', 'params' => ['name' => 'scraping_start', 'arguments' => []]], $headers)
+            ->assertOk()
+            ->assertJsonPath('id', 'c1')
+            ->assertJsonPath('error.code', -32602)
+            ->assertJsonPath('error.message', 'Unknown tool: scraping_start');
+
+        // A batch touching a hidden tool is refused as a whole.
+        $this->postJson('/deamon/mcp', [
+            ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'get_site_info']],
+            ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'set_product_image_from_chat']],
+        ], $headers)->assertOk()->assertJsonPath('id', null)->assertJsonPath('error.message', 'Unknown tool: set_product_image_from_chat');
+
+        $this->assertCount($before, Http::recorded());
+        Http::assertNotSent(fn (Request $r): bool => $r->url() === self::SITE.'/mcp/admin');
+
+        // Other tools still go through.
+        $this->mcpAnswers[] = ['status' => 200, 'body' => ['jsonrpc' => '2.0', 'id' => 7, 'result' => ['content' => []]]];
+        $this->postJson('/deamon/mcp', ['jsonrpc' => '2.0', 'id' => 7, 'method' => 'tools/call', 'params' => ['name' => 'get_site_info']], $headers)->assertOk();
+        Http::assertSent(fn (Request $r): bool => $r->url() === self::SITE.'/mcp/admin');
+    }
+
+    public function test_chatgpt_call_to_a_scraping_tool_is_forwarded(): void
+    {
+        $this->site();
+        [$access] = $this->connect();
+
+        $this->mcpAnswers[] = ['status' => 200, 'body' => ['jsonrpc' => '2.0', 'id' => 7, 'result' => ['content' => []]]];
+        $this->postJson('/deamon/mcp', ['jsonrpc' => '2.0', 'id' => 7, 'method' => 'tools/call', 'params' => ['name' => 'scraping_start']], ['Authorization' => 'Bearer '.$access])
+            ->assertOk()->assertJsonPath('result.content', []);
+        Http::assertSent(fn (Request $r): bool => $r->url() === self::SITE.'/mcp/admin' && str_contains($r->body(), 'scraping_start'));
+    }
+
     public function test_site_401_refreshes_once_and_retries(): void
     {
         $this->site();

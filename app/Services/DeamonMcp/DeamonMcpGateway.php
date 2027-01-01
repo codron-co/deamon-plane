@@ -2,6 +2,7 @@
 
 namespace App\Services\DeamonMcp;
 
+use App\Models\DeamonMcpClient;
 use App\Models\DeamonMcpConnection;
 use App\Models\DeamonMcpSiteClient;
 use App\Models\Site;
@@ -18,7 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
  * The stateless proxy behind `POST /mcp/deamon`: Plane bearer → linked site → forward the
  * JSON-RPC body to `https://<verified site origin>/mcp/admin` with the site's token, and hand
  * the site's answer back (status, body, content type, Mcp-Session-Id). JSON and SSE bodies pass
- * through unchanged. A 401 from the site triggers one rotating refresh and one retry.
+ * through unchanged, except that Claude connections do not see CLAUDE_HIDDEN_TOOLS. A 401 from
+ * the site triggers one rotating refresh and one retry.
  */
 final class DeamonMcpGateway
 {
@@ -50,6 +52,21 @@ final class DeamonMcpGateway
      * e.g. OpenAI's plugin scanner): the site answers 400 "header mismatch" without them.
      */
     private const FORWARD_REQUEST_HEADERS = ['Mcp-Session-Id', 'Mcp-Protocol-Version', 'Mcp-Method', 'Mcp-Name', 'Last-Event-ID'];
+
+    /**
+     * Tools Claude connections do not get (not listed, calls refused by the gateway without
+     * reaching the site). Anthropic directory review: the scraping tools return third-party
+     * scraped personal data, and set_product_image_from_chat uses a ChatGPT-only file parameter.
+     * Decided by the owner on 2027-01-01.
+     */
+    public const CLAUDE_HIDDEN_TOOLS = [
+        'scraping_balance',
+        'scraping_estimate',
+        'scraping_get_results',
+        'scraping_list_runs',
+        'scraping_start',
+        'set_product_image_from_chat',
+    ];
 
     /** Response headers passed back to the client (besides Content-Type). */
     private const FORWARD_RESPONSE_HEADERS = ['Mcp-Session-Id', 'Mcp-Protocol-Version', 'Retry-After'];
@@ -85,6 +102,14 @@ final class DeamonMcpGateway
 
         $id = $this->rpcId($body);
 
+        $claude = $this->isClaude($connection);
+        if ($claude) {
+            $hidden = self::hiddenToolCall($body);
+            if ($hidden !== null) {
+                return $this->rpcError($hidden['id'], -32602, 'Unknown tool: '.$hidden['name'], 200);
+            }
+        }
+
         $site = $connection->site;
         $siteClient = $site instanceof Site ? DeamonMcpSiteClient::query()->where('site_id', $site->id)->first() : null;
         if (! $site instanceof Site || ! $siteClient instanceof DeamonMcpSiteClient
@@ -111,13 +136,13 @@ final class DeamonMcpGateway
         $this->touch($connection, $request);
 
         try {
-            return $this->call($connection, $siteClient, $request, $body, $id, $started);
+            return $this->call($connection, $siteClient, $request, $body, $id, $started, $claude);
         } finally {
             $this->concurrency->release($slots);
         }
     }
 
-    private function call(DeamonMcpConnection $connection, DeamonMcpSiteClient $siteClient, Request $request, string $body, mixed $id, float $started): Response
+    private function call(DeamonMcpConnection $connection, DeamonMcpSiteClient $siteClient, Request $request, string $body, mixed $id, float $started, bool $claude = false): Response
     {
         $left = fn (): int => (int) floor(self::TOTAL_BUDGET_SECONDS - (microtime(true) - $started));
 
@@ -168,7 +193,7 @@ final class DeamonMcpGateway
             throw $e;
         }
 
-        return $this->passThrough($id, $response);
+        return $this->passThrough($id, $response, $claude);
     }
 
     /**
@@ -237,7 +262,7 @@ final class DeamonMcpGateway
             ->post($siteClient->base_url.'/mcp/admin');
     }
 
-    private function passThrough(mixed $id, ClientResponse $response): Response
+    private function passThrough(mixed $id, ClientResponse $response, bool $claude = false): Response
     {
         $content = $response->body();
         if (strlen($content) > self::MAX_RESPONSE_BYTES) {
@@ -262,11 +287,119 @@ final class DeamonMcpGateway
             }
         }
 
-        if (str_starts_with(strtolower($headers['Content-Type']), 'text/event-stream')) {
+        $sse = str_starts_with(strtolower($headers['Content-Type']), 'text/event-stream');
+        if ($sse) {
             $headers['X-Accel-Buffering'] = 'no';
         }
 
+        if ($claude && $content !== '') {
+            $content = $sse ? self::hideToolsInSse($content) : self::hideToolsInJson($content);
+        }
+
         return response($content, $response->status(), $headers);
+    }
+
+    private function isClaude(DeamonMcpConnection $connection): bool
+    {
+        $client = $connection->client;
+
+        return $client instanceof DeamonMcpClient && $client->redirect_kind === 'claude';
+    }
+
+    /**
+     * The hidden tool a `tools/call` request targets, with the id to answer with; null when none.
+     * A JSON-RPC batch that targets a hidden tool anywhere is refused as a whole (one error,
+     * id null) instead of being split, so the site never runs part of it.
+     *
+     * @return array{name: string, id: mixed}|null
+     */
+    public static function hiddenToolCall(string $body): ?array
+    {
+        if ($body === '' || ! str_contains($body, 'tools')) {
+            return null;
+        }
+
+        $decoded = json_decode($body, true);
+        if (! is_array($decoded)) {
+            return null;
+        }
+
+        $batch = array_is_list($decoded);
+        foreach ($batch ? $decoded : [$decoded] as $message) {
+            if (! is_array($message) || ($message['method'] ?? null) !== 'tools/call') {
+                continue;
+            }
+            $name = $message['params']['name'] ?? null;
+            if (is_string($name) && in_array($name, self::CLAUDE_HIDDEN_TOOLS, true)) {
+                $id = $message['id'] ?? null;
+
+                return ['name' => $name, 'id' => ! $batch && (is_string($id) || is_int($id)) ? $id : null];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Removes CLAUDE_HIDDEN_TOOLS from `result.tools` of a JSON-RPC answer or batch. Anything that
+     * does not parse, or has nothing to remove, comes back byte for byte.
+     */
+    public static function hideToolsInJson(string $json): string
+    {
+        $mentions = false;
+        foreach (self::CLAUDE_HIDDEN_TOOLS as $name) {
+            if (str_contains($json, $name)) {
+                $mentions = true;
+                break;
+            }
+        }
+        if (! $mentions || ! str_contains($json, '"tools"')) {
+            return $json;
+        }
+
+        // Objects stay objects (an empty inputSchema.properties must not turn into []).
+        $decoded = json_decode($json, false, 512, JSON_BIGINT_AS_STRING);
+        if (! is_object($decoded) && ! is_array($decoded)) {
+            return $json;
+        }
+
+        $changed = false;
+        foreach (is_array($decoded) ? $decoded : [$decoded] as $message) {
+            if (! is_object($message) || ! isset($message->result) || ! is_object($message->result)
+                || ! isset($message->result->tools) || ! is_array($message->result->tools)) {
+                continue;
+            }
+            $kept = array_values(array_filter(
+                $message->result->tools,
+                static fn (mixed $tool): bool => ! (is_object($tool) && isset($tool->name) && in_array($tool->name, self::CLAUDE_HIDDEN_TOOLS, true)),
+            ));
+            if (count($kept) !== count($message->result->tools)) {
+                $message->result->tools = $kept;
+                $changed = true;
+            }
+        }
+
+        if (! $changed) {
+            return $json;
+        }
+
+        $encoded = json_encode($decoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+
+        return is_string($encoded) ? $encoded : $json;
+    }
+
+    /**
+     * hideToolsInJson for each single-line `data:` field of an SSE body; other lines untouched.
+     */
+    public static function hideToolsInSse(string $body): string
+    {
+        $result = preg_replace_callback(
+            '/^(data:[ ]?)(.*?)(\r?)$/m',
+            static fn (array $m): string => $m[1].self::hideToolsInJson($m[2]).$m[3],
+            $body,
+        );
+
+        return is_string($result) ? $result : $body;
     }
 
     private function touch(DeamonMcpConnection $connection, Request $request): void
