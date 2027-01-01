@@ -67,7 +67,6 @@ class LegalPagesTest extends DeamonMcpGatewayTestCase
     {
         $html = $this->get('/deamon/privacy?lang=en&app=claude')->assertOk()->getContent();
         $this->assertStringContainsString('lang=tr&amp;app=claude', $html);
-        $this->assertStringContainsString('page=support', preg_replace('#/deamon/(\w+)\?#', 'page=$1&', $html));
         $this->assertMatchesRegularExpression('#/deamon/support\?[^"]*app=claude#', $html);
     }
 
