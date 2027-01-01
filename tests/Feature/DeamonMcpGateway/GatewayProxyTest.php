@@ -137,18 +137,29 @@ class GatewayProxyTest extends DeamonMcpGatewayTestCase
         $this->assertSame($broken, $this->rpc($access)->assertOk()->getContent());
     }
 
-    public function test_chatgpt_connection_still_lists_every_tool(): void
+    public function test_chatgpt_connection_hides_its_own_list_only(): void
     {
         $this->site();
         [$access] = $this->connect();
+        $this->assertSame('chatgpt', DeamonMcpConnection::query()->firstOrFail()->client->redirect_kind);
 
         $this->mcpAnswers[] = ['status' => 200, 'body' => $this->toolsAnswer()];
         $names = array_column($this->rpc($access)->assertOk()->json('result.tools'), 'name');
-        $this->assertContains('scraping_start', $names);
-        $this->assertContains('set_product_image_from_chat', $names);
-        $this->assertCount(8, $names);
+        foreach (DeamonMcpGateway::CHATGPT_HIDDEN_TOOLS as $name) {
+            $this->assertNotContains($name, $names);
+        }
+        $this->assertSame(['get_site_info', 'set_product_image_from_chat', 'list_pages'], $names);
     }
 
+    public function test_other_clients_list_every_tool(): void
+    {
+        $this->site();
+        [$access] = $this->connect();
+        DeamonMcpConnection::query()->firstOrFail()->client->forceFill(['redirect_kind' => 'extra'])->save();
+
+        $this->mcpAnswers[] = ['status' => 200, 'body' => $this->toolsAnswer()];
+        $this->assertCount(count(DeamonMcpGateway::CLAUDE_HIDDEN_TOOLS) + 2, $this->rpc($access)->assertOk()->json('result.tools'));
+    }
     public function test_claude_call_to_a_hidden_tool_never_reaches_the_site(): void
     {
         $this->site();
@@ -178,17 +189,23 @@ class GatewayProxyTest extends DeamonMcpGatewayTestCase
         Http::assertSent(fn (Request $r): bool => $r->url() === self::SITE.'/mcp/admin');
     }
 
-    public function test_chatgpt_call_to_a_scraping_tool_is_forwarded(): void
+    public function test_chatgpt_call_to_a_hidden_tool_is_refused_but_chat_image_is_forwarded(): void
     {
         $this->site();
         [$access] = $this->connect();
+        $headers = ['Authorization' => 'Bearer '.$access];
+
+        foreach (['scraping_start', 'newsletter_send_campaign'] as $name) {
+            $this->postJson('/deamon/mcp', ['jsonrpc' => '2.0', 'id' => 5, 'method' => 'tools/call', 'params' => ['name' => $name]], $headers)
+                ->assertOk()->assertJsonPath('error.message', 'Unknown tool: '.$name);
+        }
+        Http::assertNotSent(fn (Request $r): bool => $r->url() === self::SITE.'/mcp/admin');
 
         $this->mcpAnswers[] = ['status' => 200, 'body' => ['jsonrpc' => '2.0', 'id' => 7, 'result' => ['content' => []]]];
-        $this->postJson('/deamon/mcp', ['jsonrpc' => '2.0', 'id' => 7, 'method' => 'tools/call', 'params' => ['name' => 'scraping_start']], ['Authorization' => 'Bearer '.$access])
+        $this->postJson('/deamon/mcp', ['jsonrpc' => '2.0', 'id' => 7, 'method' => 'tools/call', 'params' => ['name' => 'set_product_image_from_chat']], $headers)
             ->assertOk()->assertJsonPath('result.content', []);
-        Http::assertSent(fn (Request $r): bool => $r->url() === self::SITE.'/mcp/admin' && str_contains($r->body(), 'scraping_start'));
+        Http::assertSent(fn (Request $r): bool => $r->url() === self::SITE.'/mcp/admin' && str_contains($r->body(), 'set_product_image_from_chat'));
     }
-
     public function test_site_401_refreshes_once_and_retries(): void
     {
         $this->site();

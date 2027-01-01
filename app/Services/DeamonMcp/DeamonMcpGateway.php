@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
  * The stateless proxy behind `POST /mcp/deamon`: Plane bearer → linked site → forward the
  * JSON-RPC body to `https://<verified site origin>/mcp/admin` with the site's token, and hand
  * the site's answer back (status, body, content type, Mcp-Session-Id). JSON and SSE bodies pass
- * through unchanged, except that Claude connections do not see CLAUDE_HIDDEN_TOOLS. A 401 from
+ * through unchanged, except that Claude and ChatGPT connections do not see their hidden tools. A 401 from
  * the site triggers one rotating refresh and one retry.
  */
 final class DeamonMcpGateway
@@ -56,16 +56,34 @@ final class DeamonMcpGateway
     /**
      * Tools Claude connections do not get (not listed, calls refused by the gateway without
      * reaching the site). Anthropic directory review: the scraping tools return third-party
-     * scraped personal data, and set_product_image_from_chat uses a ChatGPT-only file parameter.
+     * scraped personal data, the newsletter tools send bulk email to real people (hidden on both
+     * clients on the owner's request), and set_product_image_from_chat uses a ChatGPT-only file parameter.
      * Decided by the owner on 2027-01-01.
      */
     public const CLAUDE_HIDDEN_TOOLS = [
+        'newsletter_save_campaign',
+        'newsletter_send_campaign',
         'scraping_balance',
         'scraping_estimate',
         'scraping_get_results',
         'scraping_list_runs',
         'scraping_start',
         'set_product_image_from_chat',
+    ];
+
+    /**
+     * Tools ChatGPT connections do not get, the same way. OpenAI app review flagged them on
+     * 2027-01-01: scraping returns third-party contact data and spends paid credits, and the
+     * newsletter tools prepare and send bulk email to real people.
+     */
+    public const CHATGPT_HIDDEN_TOOLS = [
+        'newsletter_save_campaign',
+        'newsletter_send_campaign',
+        'scraping_balance',
+        'scraping_estimate',
+        'scraping_get_results',
+        'scraping_list_runs',
+        'scraping_start',
     ];
 
     /** Response headers passed back to the client (besides Content-Type). */
@@ -102,9 +120,9 @@ final class DeamonMcpGateway
 
         $id = $this->rpcId($body);
 
-        $claude = $this->isClaude($connection);
-        if ($claude) {
-            $hidden = self::hiddenToolCall($body);
+        $hiddenTools = $this->hiddenToolsFor($connection);
+        if ($hiddenTools !== []) {
+            $hidden = self::hiddenToolCall($body, $hiddenTools);
             if ($hidden !== null) {
                 return $this->rpcError($hidden['id'], -32602, 'Unknown tool: '.$hidden['name'], 200);
             }
@@ -136,13 +154,13 @@ final class DeamonMcpGateway
         $this->touch($connection, $request);
 
         try {
-            return $this->call($connection, $siteClient, $request, $body, $id, $started, $claude);
+            return $this->call($connection, $siteClient, $request, $body, $id, $started, $hiddenTools);
         } finally {
             $this->concurrency->release($slots);
         }
     }
 
-    private function call(DeamonMcpConnection $connection, DeamonMcpSiteClient $siteClient, Request $request, string $body, mixed $id, float $started, bool $claude = false): Response
+    private function call(DeamonMcpConnection $connection, DeamonMcpSiteClient $siteClient, Request $request, string $body, mixed $id, float $started, array $hiddenTools = []): Response
     {
         $left = fn (): int => (int) floor(self::TOTAL_BUDGET_SECONDS - (microtime(true) - $started));
 
@@ -193,7 +211,7 @@ final class DeamonMcpGateway
             throw $e;
         }
 
-        return $this->passThrough($id, $response, $claude);
+        return $this->passThrough($id, $response, $hiddenTools);
     }
 
     /**
@@ -262,7 +280,7 @@ final class DeamonMcpGateway
             ->post($siteClient->base_url.'/mcp/admin');
     }
 
-    private function passThrough(mixed $id, ClientResponse $response, bool $claude = false): Response
+    private function passThrough(mixed $id, ClientResponse $response, array $hiddenTools = []): Response
     {
         $content = $response->body();
         if (strlen($content) > self::MAX_RESPONSE_BYTES) {
@@ -292,18 +310,23 @@ final class DeamonMcpGateway
             $headers['X-Accel-Buffering'] = 'no';
         }
 
-        if ($claude && $content !== '') {
-            $content = $sse ? self::hideToolsInSse($content) : self::hideToolsInJson($content);
+        if ($hiddenTools !== [] && $content !== '') {
+            $content = $sse ? self::hideToolsInSse($content, $hiddenTools) : self::hideToolsInJson($content, $hiddenTools);
         }
 
         return response($content, $response->status(), $headers);
     }
 
-    private function isClaude(DeamonMcpConnection $connection): bool
+    /** @return list<string> */
+    private function hiddenToolsFor(DeamonMcpConnection $connection): array
     {
         $client = $connection->client;
 
-        return $client instanceof DeamonMcpClient && $client->redirect_kind === 'claude';
+        return match ($client instanceof DeamonMcpClient ? $client->redirect_kind : null) {
+            'claude' => self::CLAUDE_HIDDEN_TOOLS,
+            'chatgpt' => self::CHATGPT_HIDDEN_TOOLS,
+            default => [],
+        };
     }
 
     /**
@@ -313,7 +336,7 @@ final class DeamonMcpGateway
      *
      * @return array{name: string, id: mixed}|null
      */
-    public static function hiddenToolCall(string $body): ?array
+    public static function hiddenToolCall(string $body, array $hiddenTools = self::CLAUDE_HIDDEN_TOOLS): ?array
     {
         if ($body === '' || ! str_contains($body, 'tools')) {
             return null;
@@ -330,7 +353,7 @@ final class DeamonMcpGateway
                 continue;
             }
             $name = $message['params']['name'] ?? null;
-            if (is_string($name) && in_array($name, self::CLAUDE_HIDDEN_TOOLS, true)) {
+            if (is_string($name) && in_array($name, $hiddenTools, true)) {
                 $id = $message['id'] ?? null;
 
                 return ['name' => $name, 'id' => ! $batch && (is_string($id) || is_int($id)) ? $id : null];
@@ -341,13 +364,13 @@ final class DeamonMcpGateway
     }
 
     /**
-     * Removes CLAUDE_HIDDEN_TOOLS from `result.tools` of a JSON-RPC answer or batch. Anything that
+     * Removes the given hidden tools from `result.tools` of a JSON-RPC answer or batch. Anything that
      * does not parse, or has nothing to remove, comes back byte for byte.
      */
-    public static function hideToolsInJson(string $json): string
+    public static function hideToolsInJson(string $json, array $hiddenTools = self::CLAUDE_HIDDEN_TOOLS): string
     {
         $mentions = false;
-        foreach (self::CLAUDE_HIDDEN_TOOLS as $name) {
+        foreach ($hiddenTools as $name) {
             if (str_contains($json, $name)) {
                 $mentions = true;
                 break;
@@ -371,7 +394,7 @@ final class DeamonMcpGateway
             }
             $kept = array_values(array_filter(
                 $message->result->tools,
-                static fn (mixed $tool): bool => ! (is_object($tool) && isset($tool->name) && in_array($tool->name, self::CLAUDE_HIDDEN_TOOLS, true)),
+                static fn (mixed $tool): bool => ! (is_object($tool) && isset($tool->name) && in_array($tool->name, $hiddenTools, true)),
             ));
             if (count($kept) !== count($message->result->tools)) {
                 $message->result->tools = $kept;
@@ -391,11 +414,11 @@ final class DeamonMcpGateway
     /**
      * hideToolsInJson for each single-line `data:` field of an SSE body; other lines untouched.
      */
-    public static function hideToolsInSse(string $body): string
+    public static function hideToolsInSse(string $body, array $hiddenTools = self::CLAUDE_HIDDEN_TOOLS): string
     {
         $result = preg_replace_callback(
             '/^(data:[ ]?)(.*?)(\r?)$/m',
-            static fn (array $m): string => $m[1].self::hideToolsInJson($m[2]).$m[3],
+            static fn (array $m): string => $m[1].self::hideToolsInJson($m[2], $hiddenTools).$m[3],
             $body,
         );
 
