@@ -34,7 +34,7 @@ Every advertised URL is built from the base; the routes themselves answer on any
 | `POST /deamon/oauth/token` | `authorization_code` (PKCE S256) and `refresh_token`, 60/min per IP. |
 | `POST /deamon/oauth/revoke` | RFC 7009, always 200. |
 | `GET /.well-known/openai-apps-challenge` and `/deamon/.well-known/openai-apps-challenge` | OpenAI apps domain verification: plain text, 404 when unset. |
-| `GET /deamon/privacy`, `/deamon/terms`, `/deamon/support` | Plugin listing pages (`LegalController`, views `deamon-mcp/legal/*`): English for non-Turkish browsers, Turkish otherwise; `?lang=en\|tr` gives a stable link per language. These are the privacy, terms and support URLs of the ChatGPT plugin listing. |
+| `GET /deamon/privacy`, `/deamon/terms`, `/deamon/support` | Plugin listing pages (`LegalController`, views `deamon-mcp/legal/*`): English for non-Turkish browsers, Turkish otherwise; `?lang=en\|tr` gives a stable link per language. These are the privacy, terms and support URLs of the ChatGPT plugin listing (OpenAI links the `?lang=en` URLs; keep them unchanged). `?app=claude` (values `chatgpt` default, `claude`) renders the same pages for the Claude Connectors Directory: "Deamon for Claude", Anthropic instead of OpenAI on the privacy page, Claude connection steps on the support page (directory, custom connector `https://mcp.codron.co/deamon/mcp`, Claude Code); layout links keep `app=claude`. The demo page ignores `app` and is not linked from the Claude pages. |
 
 Plane's root `/.well-known/oauth-*` stay unused (shared host). Plane's staff MCP (`/mcp`, bearer
 `plane_mcp_…`) is separate and unchanged. All routes are in `routes/deamon-mcp.php`, outside the `web` group:
@@ -51,7 +51,7 @@ Only these, exact match (`DeamonMcpOAuthServer::KNOWN_REDIRECT_URIS`):
 
 Anything else: 400 `invalid_redirect_uri`. Brand names (ChatGPT, OpenAI, Claude, Anthropic) in `client_name` are refused with an extra URI. The authorize page names the app from the redirect URI only (ChatGPT / Claude / "bu bilgisayardaki bir uygulama" / the extra URI's host), never from `client_name`, and warns for loopback and extra URIs.
 
-DCR caps on never-used registrations (pruned after 1 h): 20 per IPv4 /24 or IPv6 /64 per day; per redirect target ChatGPT 200, Claude 200, extra 50, loopback 50 (a registration counts under its least trusted URI), so local apps cannot use up the room ChatGPT needs.
+DCR caps on never-used registrations (pruned after 1 h): 20 per IPv4 /24 or IPv6 /64 per day; per redirect target ChatGPT 200, Claude 200, extra 50, loopback 50 (a registration counts under its least trusted URI), so local apps cannot use up the room ChatGPT needs. Exception: claude.ai registers a new client per connection, server side, from Anthropic's published egress (`160.79.104.0/21`, `153.61.208.0/20`, [source](https://platform.claude.com/docs/en/api/ip-addresses); `DeamonMcpOAuthServer::ANTHROPIC_EGRESS_RANGES`), so a registration whose redirect kind is `claude` from an IPv4 address in those ranges skips the per-network cap; the Claude per-kind cap of 200 still applies. Other kinds from those ranges, and Claude registrations from other networks, are capped as usual. Update the constant if Anthropic changes the list.
 
 ## Flow
 

@@ -332,6 +332,51 @@ class OAuthFlowTest extends DeamonMcpGatewayTestCase
         $this->assertSame(1, DeamonMcpClient::query()->count());
     }
 
+    public function test_claude_registrations_from_anthropic_egress_skip_the_network_cap(): void
+    {
+        $claude = ['client_name' => 'Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']];
+        $cap = DeamonMcpOAuthServer::MAX_UNUSED_CLIENTS_PER_NET_PER_DAY;
+
+        // Anthropic egress (160.79.104.0/21, 153.61.208.0/20): more than the per-/24 cap is fine.
+        for ($i = 1; $i <= $cap + 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '160.79.104.'.$i])->registerClient($claude)->assertCreated();
+            $this->app['cache']->store()->flush();
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '153.61.223.254'])->registerClient($claude)->assertCreated();
+
+        // A ChatGPT (or any non-Claude) registration from the same /24 is still capped.
+        $this->withServerVariables(['REMOTE_ADDR' => '160.79.104.200'])->registerClient()->assertStatus(429)->assertJsonPath('error', 'too_many_registrations');
+
+        $this->assertTrue(DeamonMcpOAuthServer::skipsNetworkCap('claude', '160.79.111.255'));
+        $this->assertFalse(DeamonMcpOAuthServer::skipsNetworkCap('claude', '160.79.112.1'));
+        $this->assertFalse(DeamonMcpOAuthServer::skipsNetworkCap('chatgpt', '160.79.104.1'));
+        $this->assertFalse(DeamonMcpOAuthServer::skipsNetworkCap('claude', '2001:db8::1'));
+        $this->assertFalse(DeamonMcpOAuthServer::skipsNetworkCap('claude', null));
+    }
+
+    public function test_claude_registrations_from_other_networks_are_still_capped(): void
+    {
+        $claude = ['client_name' => 'Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']];
+        for ($i = 1; $i <= DeamonMcpOAuthServer::MAX_UNUSED_CLIENTS_PER_NET_PER_DAY; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.'.$i])->registerClient($claude)->assertCreated();
+            $this->app['cache']->store()->flush();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.99'])->registerClient($claude)->assertStatus(429)->assertJsonPath('error', 'too_many_registrations');
+    }
+
+    public function test_claude_per_kind_cap_still_applies_from_anthropic_egress(): void
+    {
+        $max = DeamonMcpOAuthServer::MAX_UNUSED_CLIENTS_PER_KIND['claude'];
+        for ($i = 0; $i < $max; $i++) {
+            DeamonMcpClient::query()->create(['client_id' => 'dgwc_c'.$i, 'name' => 'Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback'], 'redirect_kind' => 'claude']);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '160.79.104.10'])
+            ->registerClient(['client_name' => 'Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']])
+            ->assertStatus(429);
+    }
+
     public function test_loopback_registrations_cannot_use_up_chatgpt_room(): void
     {
         $max = DeamonMcpOAuthServer::MAX_UNUSED_CLIENTS_PER_KIND['loopback'];

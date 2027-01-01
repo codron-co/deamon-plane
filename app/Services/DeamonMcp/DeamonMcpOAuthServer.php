@@ -9,6 +9,7 @@ use App\Models\DeamonMcpRefreshToken;
 use App\Models\DeamonMcpSetting;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * Plane's OAuth 2.1 authorization server for the Deamon MCP gateway, mirroring the CMS one
@@ -45,6 +46,19 @@ final class DeamonMcpOAuthServer
 
     /** Unused registrations per IPv4 /24 or IPv6 /64 per day. */
     public const MAX_UNUSED_CLIENTS_PER_NET_PER_DAY = 20;
+
+    /**
+     * Anthropic's published outbound IP ranges. claude.ai registers a new client per connection
+     * (DCR, server side) from these addresses, so many unrelated Claude users share a few /24s.
+     * Claude registrations from here skip the per-network cap; the per-kind cap still applies.
+     * Source: https://platform.claude.com/docs/en/api/ip-addresses (checked 2027-01-01).
+     *
+     * @var list<string>
+     */
+    public const ANTHROPIC_EGRESS_RANGES = [
+        '160.79.104.0/21',
+        '153.61.208.0/20',
+    ];
 
     /**
      * Unused registrations per redirect target, so loopback or extra apps cannot use up the
@@ -181,7 +195,7 @@ final class DeamonMcpOAuthServer
 
         $net = self::networkOf($ip);
         $this->pruneUnused();
-        $this->assertRegistrationCapacity($net, (string) $kind);
+        $this->assertRegistrationCapacity($net, (string) $kind, self::skipsNetworkCap((string) $kind, $ip));
 
         $client = DeamonMcpClient::query()->create([
             'client_id' => 'dgwc_'.Str::random(40),
@@ -748,11 +762,23 @@ final class DeamonMcpOAuthServer
         }
     }
 
-    private function assertRegistrationCapacity(?string $net, string $kind): void
+    /**
+     * True for a Claude registration coming from Anthropic's own egress (IPv4 only).
+     */
+    public static function skipsNetworkCap(string $kind, ?string $ip): bool
+    {
+        if ($kind !== 'claude' || $ip === null || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+            return false;
+        }
+
+        return IpUtils::checkIp($ip, self::ANTHROPIC_EGRESS_RANGES);
+    }
+
+    private function assertRegistrationCapacity(?string $net, string $kind, bool $skipNetworkCap = false): void
     {
         $unused = DeamonMcpClient::query()->whereNull('last_used_at');
 
-        if ($net !== null && (clone $unused)->where('registered_net', $net)->where('created_at', '>', now()->subDay())->count() >= self::MAX_UNUSED_CLIENTS_PER_NET_PER_DAY) {
+        if (! $skipNetworkCap && $net !== null && (clone $unused)->where('registered_net', $net)->where('created_at', '>', now()->subDay())->count() >= self::MAX_UNUSED_CLIENTS_PER_NET_PER_DAY) {
             throw new DeamonMcpOAuthException('too_many_registrations', 'Too many unused client registrations from this network; try again later.', 429);
         }
 

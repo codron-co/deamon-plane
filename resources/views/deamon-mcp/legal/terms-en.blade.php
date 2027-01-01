@@ -3,7 +3,7 @@
 @section('title', 'Terms of Use')
 
 @section('content')
-<p>These terms apply to the Deamon plugin for ChatGPT and other AI assistants and to the connection service at <strong>mcp.codron.co</strong> (together, “the service”), provided by Mehmet Emin İnci (CodRon), Kuruköprü Mah., Seyhan / Adana, Türkiye (“CodRon”, “we”). By connecting a website you accept these terms.</p>
+<p>These terms apply to the Deamon {{ $term }} for {{ $brand }} and other AI assistants and to the connection service at <strong>mcp.codron.co</strong> (together, “the service”), provided by Mehmet Emin İnci (CodRon), Kuruköprü Mah., Seyhan / Adana, Türkiye (“CodRon”, “we”). By connecting a website you accept these terms.</p>
 
 <h2>Who can use it</h2>
 <p>The service is for administrators of websites built on Deamon. You may connect only a website you are authorized to manage, with your own administrator account. Your agreement with CodRon for the website (package, add-ons and fees) continues to apply.</p>
@@ -31,7 +31,7 @@
 <p>To the extent permitted by law, CodRon is not liable for indirect or consequential damages, or for changes made on your instructions through the assistant. Nothing in these terms limits liability that cannot be limited by law.</p>
 
 <h2>Third-party services</h2>
-<p>ChatGPT and other assistants are provided by their own companies under their own terms. We are not responsible for their services.</p>
+<p>{{ $brand }} and other assistants are provided by their own companies under their own terms. We are not responsible for their services.</p>
 
 <h2>Governing law</h2>
 <p>These terms are governed by the laws of the Republic of Türkiye. The courts and enforcement offices of Adana have jurisdiction, without prejudice to mandatory consumer rules.</p>

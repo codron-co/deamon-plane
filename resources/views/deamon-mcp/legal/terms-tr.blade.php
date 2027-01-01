@@ -3,7 +3,7 @@
 @section('title', 'Kullanım Koşulları')
 
 @section('content')
-<p>Bu koşullar, ChatGPT ve diğer yapay zekâ asistanları için Deamon eklentisine ve <strong>mcp.codron.co</strong> bağlantı hizmetine (birlikte “hizmet”) uygulanır. Hizmeti Mehmet Emin İnci (CodRon), Kuruköprü Mah., Seyhan / Adana, Türkiye (“CodRon”, “biz”) sunar. Bir site bağladığınızda bu koşulları kabul etmiş olursunuz.</p>
+<p>Bu koşullar, {{ $brand }} ve diğer yapay zekâ asistanları için Deamon {{ $claude ? 'bağlayıcısına' : 'eklentisine' }} ve <strong>mcp.codron.co</strong> bağlantı hizmetine (birlikte “hizmet”) uygulanır. Hizmeti Mehmet Emin İnci (CodRon), Kuruköprü Mah., Seyhan / Adana, Türkiye (“CodRon”, “biz”) sunar. Bir site bağladığınızda bu koşulları kabul etmiş olursunuz.</p>
 
 <h2>Kimler kullanabilir</h2>
 <p>Hizmet, Deamon ile kurulmuş sitelerin yöneticileri içindir. Yalnız yönetmeye yetkili olduğunuz bir siteyi, kendi yönetici hesabınızla bağlayabilirsiniz. Site için CodRon ile yaptığınız sözleşme (paket, ek paketler ve ücretler) geçerliliğini korur.</p>
@@ -31,7 +31,7 @@
 <p>Yasanın izin verdiği ölçüde CodRon, dolaylı zararlardan ve asistan aracılığıyla sizin talimatınızla yapılan değişikliklerden sorumlu değildir. Bu koşullar, yasaya göre sınırlanamayan sorumluluğu sınırlamaz.</p>
 
 <h2>Üçüncü taraf hizmetler</h2>
-<p>ChatGPT ve diğer asistanlar kendi şirketlerince, kendi koşullarıyla sunulur. Onların hizmetlerinden sorumlu değiliz.</p>
+<p>{{ $brand }} ve diğer asistanlar kendi şirketlerince, kendi koşullarıyla sunulur. Onların hizmetlerinden sorumlu değiliz.</p>
 
 <h2>Uygulanacak hukuk</h2>
 <p>Bu koşullar Türkiye Cumhuriyeti hukukuna tabidir. Tüketici mevzuatının emredici hükümleri saklı kalmak kaydıyla Adana mahkemeleri ve icra daireleri yetkilidir.</p>

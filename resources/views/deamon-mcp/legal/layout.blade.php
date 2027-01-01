@@ -1,5 +1,7 @@
 @php
     $other = $lang === 'en' ? 'tr' : 'en';
+    $appQuery = $claude ? '&app=claude' : '';
+    $appParams = $claude ? ['app' => 'claude'] : [];
     $labels = $lang === 'en'
         ? ['privacy' => 'Privacy', 'terms' => 'Terms', 'support' => 'Support', 'switch' => 'Türkçe', 'updated' => 'Last updated: 21 December 2026']
         : ['privacy' => 'Gizlilik', 'terms' => 'Koşullar', 'support' => 'Destek', 'switch' => 'English', 'updated' => 'Son güncelleme: 21 Aralık 2026'];
@@ -9,8 +11,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title') — Deamon for ChatGPT</title>
-    <link rel="alternate" hreflang="{{ $other }}" href="{{ url()->current() }}?lang={{ $other }}">
+    <title>@yield('title') — Deamon for {{ $brand }}</title>
+    <link rel="alternate" hreflang="{{ $other }}" href="{{ url()->current() }}?lang={{ $other }}{{ $appQuery }}">
     <style>
         :root { --bg: #ffffff; --fg: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --accent: #4f46e5; }
         @media (prefers-color-scheme: dark) {
@@ -28,6 +30,8 @@
         h1 { font-size: 28px; line-height: 1.25; margin: 32px 0 4px; }
         .updated { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
         h2 { font-size: 19px; margin: 32px 0 8px; }
+        h3 { font-size: 16px; margin: 24px 0 4px; }
+        code { font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
         p, li { overflow-wrap: anywhere; }
         ul { padding-left: 20px; }
         a { color: var(--accent); }
@@ -37,12 +41,12 @@
 <body>
 <div class="wrap">
     <header>
-        <a class="brand" href="?lang={{ $lang }}">Deamon for ChatGPT</a>
+        <a class="brand" href="?lang={{ $lang }}{{ $appQuery }}">Deamon for {{ $brand }}</a>
         <nav aria-label="{{ $lang === 'en' ? 'Pages' : 'Sayfalar' }}">
             @foreach (['privacy', 'terms', 'support'] as $p)
-                <a href="{{ route('deamon-mcp.legal', ['page' => $p, 'lang' => $lang]) }}" @if ($p === $page) aria-current="page" @endif>{{ $labels[$p] }}</a>
+                <a href="{{ route('deamon-mcp.legal', ['page' => $p, 'lang' => $lang] + $appParams) }}" @if ($p === $page) aria-current="page" @endif>{{ $labels[$p] }}</a>
             @endforeach
-            <a href="{{ route('deamon-mcp.legal', ['page' => $page, 'lang' => $other]) }}" lang="{{ $other }}">{{ $labels['switch'] }}</a>
+            <a href="{{ route('deamon-mcp.legal', ['page' => $page, 'lang' => $other] + $appParams) }}" lang="{{ $other }}">{{ $labels['switch'] }}</a>
         </nav>
     </header>
     <main>

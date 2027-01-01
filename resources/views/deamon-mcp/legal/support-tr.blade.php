@@ -3,6 +3,9 @@
 @section('title', 'Destek')
 
 @section('content')
+@if ($claude)
+@include('deamon-mcp.legal.support-claude-tr')
+@else
 <p>Deamon eklentisiyle ilgili yardım için <a href="mailto:info@codron.co">info@codron.co</a> adresine yazın. Hafta içi 09:00–18:00 (Türkiye saati) arasında, genellikle bir iş günü içinde dönüyoruz. Lütfen sitenizin adresini ve bir sorun olduysa zamanını ve asistana ne istediğinizi yazın.</p>
 
 <h2>Sitenizi bağlayın</h2>
@@ -21,4 +24,5 @@
 
 <h2>Diğer</h2>
 <p><a href="{{ route('deamon-mcp.legal', ['page' => 'privacy', 'lang' => 'tr']) }}">Gizlilik Politikası</a> · <a href="{{ route('deamon-mcp.legal', ['page' => 'terms', 'lang' => 'tr']) }}">Kullanım Koşulları</a> · <a href="https://deamon.codron.co">deamon.codron.co</a></p>
+@endif
 @endsection
